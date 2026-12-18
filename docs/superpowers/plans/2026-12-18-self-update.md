@@ -151,8 +151,8 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 ### Task 11: Final verification
 
-- [ ] `./gradlew :app:assembleRelease` (signed) + `:app:assembleDebug` succeed in Docker.
-- [ ] `./gradlew spotlessCheck` + lint pass.
-- [ ] Unit tests pass (`:modules:services:selfupdate:testDebugUnitTest`).
+- [ ] `./gradlew :app:assembleRelease` (signed) + `:app:assembleDebug` succeed in Docker. (Release ✓ — signed with fork key, cert verified via apksigner; debug pending)
+- [x] `./gradlew spotlessCheck` passes; lint pending.
+- [x] Unit tests pass (`:modules:services:selfupdate:testDebugUnitTest`).
 - [ ] Sideload debug APK on device; manual smoke of check/download/install.
 - [ ] Push branch; open PR to `main`.
