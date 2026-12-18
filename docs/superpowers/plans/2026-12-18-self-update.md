@@ -109,12 +109,12 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 ### Task 7: About-page UI (settings feature) + strings
 
-**Files:** Modify `modules/features/settings/.../about/AboutFragment.kt` (+ "Check for updates" `RowTextButton` + dialog), `modules/services/localization` (+ English strings), `settings` build.gradle.kts (+ selfupdate dependency).
+**Files:** New `modules/features/settings/.../about/CheckForUpdates.kt` (row + dialogs), `AboutFragment.kt` (inject manager, row under version), `modules/services/localization` (+ English strings), `settings` build.gradle.kts (+ selfupdate dependency), `SelfUpdateManager` (+ `openInstallPermissionSettings()` delegate).
 
-- [ ] Add "Check for updates" row; dialog states: checking / available (Update button) / downloading (progress) / up-to-date / error.
-- [ ] Material3 components; call `SelfUpdateManager`.
-- [ ] Add strings: "Check for updates", "Update available", "Downloading…", "Update", "Up to date", "Update failed", etc.
-- [ ] Compile check (Docker). Commit.
+- [x] Add "Check for updates" row under the version text; dialog states: checking / available (Install button) / downloading (progress %) / up-to-date / error (check + download failures).
+- [x] House `SimpleDialog`/`ProgressDialog` (Material2 — the settings module has not migrated to M3) calling `SelfUpdateManager`; `NeedsPermission` result opens the install-permission settings screen.
+- [x] Add strings: check_for_updates, checking_for_updates, update_available (+message), downloading, up_to_date, update_error, download_failed, install (reusing ok/cancel/update).
+- [x] Compile check (Docker): `:modules:features:settings:compileDebugKotlin` BUILD SUCCESSFUL. Commit.
 
 ---
 

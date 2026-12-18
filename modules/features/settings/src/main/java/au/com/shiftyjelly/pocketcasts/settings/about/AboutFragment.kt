@@ -60,6 +60,7 @@ import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedI
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.localization.BuildConfig
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
+import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
 import au.com.shiftyjelly.pocketcasts.settings.LicensesFragment
 import au.com.shiftyjelly.pocketcasts.settings.R
 import au.com.shiftyjelly.pocketcasts.settings.components.RowTextButton
@@ -94,6 +95,8 @@ class AboutFragment : BaseFragment() {
 
     @Inject lateinit var settings: Settings
 
+    @Inject lateinit var selfUpdateManager: SelfUpdateManager
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -106,6 +109,7 @@ class AboutFragment : BaseFragment() {
 
         AppThemeWithBackground(theme.activeTheme) {
             AboutPage(
+                selfUpdateManager = selfUpdateManager,
                 openFragment = { fragment ->
                     eventHorizon.track(
                         SettingsAboutLegalAndMoreTappedEvent(
@@ -231,6 +235,7 @@ private fun AboutPage(
     onInstagramClick: () -> Unit,
     onXClick: () -> Unit,
     openFragment: (Fragment) -> Unit,
+    selfUpdateManager: SelfUpdateManager? = null,
     onAutomatticFamilyClick: () -> Unit = {},
     onWorkWithUsClick: () -> Unit = {},
     onTermsOfServiceClick: () -> Unit = {},
@@ -264,6 +269,11 @@ private fun AboutPage(
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.theme.colors.primaryText02,
                 )
+            }
+            item {
+                if (selfUpdateManager != null) {
+                    CheckForUpdatesButton(selfUpdateManager = selfUpdateManager)
+                }
             }
             item {
                 HorizontalDivider(
