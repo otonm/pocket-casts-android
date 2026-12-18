@@ -1,36 +1,31 @@
 {
   "project_info": {
-    "project_number": "219484810371",
-    "project_id": "pocket-casts-debug",
-    "storage_bucket": "pocket-casts-debug.appspot.com"
+    "project_number": "123456789012",
+    "project_id": "pocket-casts-fork",
+    "storage_bucket": "pocket-casts-fork.appspot.com"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:219484810371:android:7502b372956eb312fc3fb6",
+        "mobilesdk_app_id": "1:123456789012:android:0000000000000000000000",
         "android_client_info": {
-          "package_name": "au.com.shiftyjelly.pocketcasts.debug"
+          "package_name": "com.otonm.pocketcasts.debug"
         }
       },
       "oauth_client": [
         {
-          "client_id": "219484810371-dq2i74pgo8p71n072hjj1fk63mt1vap4.apps.googleusercontent.com",
+          "client_id": "123456789012-abcdefghijklmnopqrstuvwxyz00.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyBguqVfwriVWjnSqRg50XPfZZH5r1VumNM"
+          "current_key": "AIzaSyABCDEFGHIJKLMNOPQRSTUVWXYZ0123456"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "219484810371-dq2i74pgo8p71n072hjj1fk63mt1vap4.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

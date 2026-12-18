@@ -1,0 +1,53 @@
+name: Follow upstream releases
+
+# Publishes a fork release when Automattic/pocket-casts-android's latest release
+# version is one the fork's code has already reached (version.properties) and
+# that version has not been published yet. The build and signing live in
+# release.yml; this workflow only decides when to run it. See
+# docs/superpowers/specs/2026-12-18-fork-package-and-release-follow-design.md.
+#
+# shortcut: a push and the hourly cron firing in the same minute can
+# double-dispatch; the second release run fails harmlessly (tag exists).
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dispatch release when upstream version matches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          UPSTREAM="Automattic/pocket-casts-android"
+          if ! UP_TAG="$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)" || [ -z "$UP_TAG" ]; then
+            echo "::notice::Could not fetch upstream latest release; skipping"
+            exit 0
+          fi
+          UP_VERSION="${UP_TAG#v}"
+          UP_VERSION="${UP_VERSION#V}"
+          FORK_VERSION="$(sed -n 's/^versionName=//p' version.properties)"
+          if [ "$UP_VERSION" != "$FORK_VERSION" ]; then
+            echo "Upstream latest $UP_VERSION != fork $FORK_VERSION; nothing to publish"
+            exit 0
+          fi
+          TAG="v$FORK_VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; nothing to publish"
+            exit 0
+          fi
+          echo "Upstream $UP_VERSION matches fork; dispatching release.yml"
+          gh workflow run release.yml --ref main
