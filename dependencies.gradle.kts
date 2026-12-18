@@ -59,7 +59,7 @@ val getBuildPlatform = {
 project.apply {
     extra.apply {
         // Application
-        set("applicationId", "au.com.shiftyjelly.pocketcasts")
+        set("applicationId", "com.otonm.pocketcasts")
 
         set("versionName", getVersionName())
         set("versionCode", getVersionCode())
