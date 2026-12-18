@@ -96,6 +96,9 @@ class SelfUpdateManager @Inject constructor(
     /** Hands a downloaded APK to the system installer; see [ApkInstaller.Result]. */
     fun install(info: UpdateInfo, apk: File): ApkInstaller.Result = apkInstaller.install(apk, info.versionName)
 
+    /** Opens the system screen where the user can allow this app to install updates. */
+    fun openInstallPermissionSettings() = apkInstaller.openInstallPermissionSettings()
+
     private suspend fun expectedChecksum(info: UpdateInfo): String? {
         info.sha256?.let { return it }
         val url = info.checksumUrl ?: return null
