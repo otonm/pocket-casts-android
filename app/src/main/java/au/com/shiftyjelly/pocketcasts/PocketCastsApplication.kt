@@ -42,6 +42,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.support.DatabaseExportHelper
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
+import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
 import au.com.shiftyjelly.pocketcasts.shared.AppLifecycleObserver
 import au.com.shiftyjelly.pocketcasts.shared.DownloadStatisticsReporter
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
@@ -161,6 +162,8 @@ class PocketCastsApplication :
 
     @Inject lateinit var lustroWorkTab: WorkDebugTab
 
+    @Inject lateinit var selfUpdateManager: SelfUpdateManager
+
     override fun onCreate() {
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
@@ -269,6 +272,9 @@ class PocketCastsApplication :
                 LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "Failed to seed the default playlists")
             }
         }
+
+        // Silent, throttled (once/day) check for a newer release on GitHub.
+        applicationScope.launch { selfUpdateManager.checkIfStale() }
 
         runBlocking {
             applySelectedAppIconWhenBackgrounded()

@@ -35,7 +35,30 @@ class SelfUpdateManager @Inject constructor(
     /** Download fraction 0f..1f while downloading, null otherwise. */
     val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
 
-    suspend fun check(): UpdateState = updateChecker.check()
+    private val _lastCheck = MutableStateFlow<UpdateState?>(null)
+
+    /** Outcome of the most recent check that actually ran; null before the first one. */
+    val lastCheck: StateFlow<UpdateState?> = _lastCheck.asStateFlow()
+
+    suspend fun check(): UpdateState = updateChecker.check().also { _lastCheck.value = it }
+
+    /**
+     * Runs [check] at most once per [maxAgeMillis] (throttled silent check on app
+     * launch). Skipped checks leave the timestamp untouched; failed checks are
+     * retried on the next launch. Returns the state, or the cached one when skipped.
+     */
+    suspend fun checkIfStale(maxAgeMillis: Long = DEFAULT_CHECK_MAX_AGE_MILLIS): UpdateState? {
+        val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - preferences.getLong(KEY_LAST_SUCCESSFUL_CHECK, 0) < maxAgeMillis) {
+            return _lastCheck.value
+        }
+        val state = check()
+        if (state !is UpdateState.Error) {
+            preferences.edit().putLong(KEY_LAST_SUCCESSFUL_CHECK, now).apply()
+        }
+        return state
+    }
 
     /**
      * Downloads [info]'s APK into the cache and verifies its SHA-256 — the asset's
@@ -90,5 +113,8 @@ class SelfUpdateManager @Inject constructor(
 
     private companion object {
         const val DOWNLOAD_DIRECTORY = "selfupdate"
+        const val PREFERENCES_NAME = "selfupdate"
+        const val KEY_LAST_SUCCESSFUL_CHECK = "last_successful_check"
+        const val DEFAULT_CHECK_MAX_AGE_MILLIS = 24 * 60 * 60 * 1000L
     }
 }

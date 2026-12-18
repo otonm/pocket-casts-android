@@ -97,13 +97,13 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 ### Task 6: app integration — manifest, FileProvider, BuildConfig, launch check
 
-**Files:** Modify `app/src/main/AndroidManifest.xml` (+ `REQUEST_INSTALL_PACKAGES`), `modules/services/localization/.../xml/file_paths.xml` (+ cache-path for APK dir), `app/build.gradle.kts` (+ signing config reading env/gradle properties; repo fields already live in the selfupdate module's BuildConfig), launch path (throttled once/day check via WorkManager), `modules/services/selfupdate` dependency in `app`.
+**Files:** Modify `app/src/main/AndroidManifest.xml` (+ `REQUEST_INSTALL_PACKAGES`), `app/src/main/java/.../PocketCastsApplication.kt` (launch hook), `app/build.gradle.kts` (+ selfupdate dependency).
 
-- [ ] Add permission + FileProvider `<cache-path>` entry.
-- [ ] Add `modules/services/selfupdate` dependency to `app`.
-- [ ] Add signingConfigs block reading `SELFUPDATE_*` from env/gradle properties (no secrets in repo).
-- [ ] Wire throttled launch check (once/day) + manual trigger entry point.
-- [ ] Compile check (Docker). Commit.
+- [x] Add `REQUEST_INSTALL_PACKAGES` permission. (No `file_paths.xml` change needed: the existing `<cache-path path="."/>` already covers the APK download dir.)
+- [x] Add `modules/services/selfupdate` dependency to `app`.
+- [x] Signing: **no gradle change needed** — the root build already signs `release` when `~/.a8c-secrets/<repo-id>/upload.jks` + `secrets.properties` (`signingKeyStorePassword`/`signingKeyAlias`/`signingKeyPassword`) exist. CI (Task 9) decodes the keystore secret into that layout.
+- [x] Wire throttled launch check: `SelfUpdateManager.checkIfStale()` (SharedPreferences, 24h) launched from `PocketCastsApplication` via `applicationScope` — no WorkManager needed for a launch-time check. Manual trigger entry point comes with the About page (Task 7).
+- [x] Compile check (Docker): `:app:compileDebugKotlin` BUILD SUCCESSFUL (validates the aggregated Hilt graph).
 
 ---
 
