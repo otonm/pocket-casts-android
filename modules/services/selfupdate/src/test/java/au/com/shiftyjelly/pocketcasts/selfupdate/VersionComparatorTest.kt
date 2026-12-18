@@ -1,0 +1,48 @@
+package au.com.shiftyjelly.pocketcasts.selfupdate
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VersionComparatorTest {
+
+    @Test
+    fun `compares numeric segments numerically not as strings`() {
+        assertTrue(VersionComparator.isNewer("8.26.10", "8.26.5"))
+        assertFalse(VersionComparator.isNewer("8.26.5", "8.26.10"))
+    }
+
+    @Test
+    fun `higher minor version is newer`() {
+        assertTrue(VersionComparator.isNewer("8.27.0", "8.26.99"))
+    }
+
+    @Test
+    fun `strips leading v from release tags`() {
+        assertTrue(VersionComparator.isNewer("v8.26.5", "8.26.4"))
+        assertTrue(VersionComparator.isNewer("V8.26.5", "8.26.4"))
+    }
+
+    @Test
+    fun `equal versions are not newer`() {
+        assertFalse(VersionComparator.isNewer("8.26.4", "8.26.4"))
+    }
+
+    @Test
+    fun `missing trailing segments are treated as zero`() {
+        assertFalse(VersionComparator.isNewer("8.26", "8.26.0"))
+        assertTrue(VersionComparator.isNewer("8.26.1", "8.26"))
+    }
+
+    @Test
+    fun `blank version is not newer and does not crash`() {
+        assertFalse(VersionComparator.isNewer("", "8.26.4"))
+        assertFalse(VersionComparator.isNewer("   ", "8.26.4"))
+    }
+
+    @Test
+    fun `unparseable version is not newer and does not crash`() {
+        assertFalse(VersionComparator.isNewer("abc", "8.26.4"))
+        assertFalse(VersionComparator.isNewer("8.26.x", "8.26.4"))
+    }
+}
