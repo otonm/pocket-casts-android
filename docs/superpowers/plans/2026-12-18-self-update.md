@@ -131,10 +131,12 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 ### Task 9: CI release pipeline
 
-**Files:** Create `.github/workflows/release.yml`.
+**Files:** Create `.github/workflows/release.yml` + `.github/google-services-dummy.json`.
 
-- [ ] Trigger on tag `v*` (+ `workflow_dispatch`). setup JDK 21 + Android SDK (compileSdk 37). Decode keystore from `SELFUPDATE_KEYSTORE_BASE64` secret. `./gradlew :app:assembleRelease` (signing from env). Compute `sha256`. `gh release create` with `.apk` + `.sha256`. Tag must equal `v<versionName>`.
-- [ ] Commit.
+- [x] Trigger on tag `v*` (+ `workflow_dispatch`). setup JDK 21 + Android SDK (compileSdk 37). Decode keystore from `SELFUPDATE_KEYSTORE_BASE64` secret. `./gradlew :app:assembleRelease` (signing from env). Compute `sha256`. `gh release create` with `.apk` + `.sha256`. Tag must equal `v<versionName>` (verified on push).
+- [x] google-services for release: the fork has no Automattic Firebase project and their release file is encrypted for their key. Decision (user): commit an inert dummy (`.github/google-services-dummy.json`, fabricated project/API key for the release package) and have CI place it at `~/.a8c-secrets/<repo-id>/google-services.json`, where `applyReleaseGoogleServicesJson` reads it. Firebase SDK initialises but analytics/Remote Config traffic goes nowhere; flags use code defaults. No build-file changes needed. (A true "remove the plugin" was rejected: Firebase Analytics + Remote Config are injected non-null app-wide and would crash at startup.)
+- [x] Workflow mirrors `verify-baseline.sh`: `CI=false` (scoped to the gradle step so setup-gradle still sees CI), `developer.properties` created, heap capped at 4g, `--no-daemon --no-configuration-cache`, Kotlin in-process.
+- [x] Commit.
 
 ---
 
