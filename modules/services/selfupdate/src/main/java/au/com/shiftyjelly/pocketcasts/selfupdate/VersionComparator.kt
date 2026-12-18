@@ -5,8 +5,10 @@ package au.com.shiftyjelly.pocketcasts.selfupdate
  * ("v8.26.5") against the installed [android BuildConfig.VERSION_NAME] ("8.26.4").
  *
  * Comparison is segment-wise and numeric, not lexicographic: "8.26.10" is newer
- * than "8.26.5". A leading "v"/"V" is ignored. Unparseable or blank input never
- * counts as newer (so a malformed release can't trigger a bogus update).
+ * than "8.26.5". A leading "v"/"V" is ignored. Segments with a suffix compare
+ * by their leading integer ("27-rc-3" → 27), so an rc-suffixed installed
+ * version can still be offered a numeric release. Unparseable or blank input
+ * never counts as newer (so a malformed release can't trigger a bogus update).
  */
 object VersionComparator {
 
@@ -29,6 +31,8 @@ object VersionComparator {
     private fun parse(version: String): List<Int>? {
         val cleaned = version.trim().removePrefix("v").removePrefix("V")
         if (cleaned.isEmpty()) return null
-        return cleaned.split(".").map { segment -> segment.trim().toIntOrNull() ?: return null }
+        return cleaned.split(".").map { segment ->
+            segment.trim().takeWhile { it.isDigit() }.toIntOrNull() ?: return null
+        }
     }
 }
