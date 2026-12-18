@@ -33,11 +33,11 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 **Files:** Create `docker/android-build/Dockerfile`, `docker/android-build/verify-baseline.sh`.
 
-- [ ] Dockerfile on `eclipse-temurin:21-jdk` (build JDK must be 21 — deps like crashlogging 6.0.9 ship Java 21 classes) + Android SDK (`platform-tools`, `build-tools;37.0.0`, `platforms;android-37.0` — API 37 is published only as minor platforms), accept licenses, set `ANDROID_HOME`/`ANDROID_SDK_ROOT`. Also create gitignored `developer.properties` (`use_remote_build_cache_locally=false`) or settings.gradle.kts NPEs at configuration time.
-- [ ] `docker build -t pc-android-build docker/android-build` (via `sudo docker`).
-- [ ] Mount repo, run `./gradlew :app:compileDebugKotlin --no-daemon` in container (background; first run downloads Gradle + deps, 20–60 min).
-- [ ] If SDK versions unavailable, read exact from `dependencies.gradle.kts` / `gradle/libs.versions.toml` and adjust. Record working image tag.
-- [ ] Commit Dockerfile + script.
+- [x] Dockerfile on `eclipse-temurin:21-jdk` (build JDK must be 21 — deps like crashlogging 6.0.9 ship Java 21 classes) + Android SDK (`platform-tools`, `build-tools;37.0.0`, `platforms;android-37.0` — API 37 is published only as minor platforms), accept licenses, set `ANDROID_HOME`/`ANDROID_SDK_ROOT`. Also create gitignored `developer.properties` (`use_remote_build_cache_locally=false`) or settings.gradle.kts NPEs at configuration time.
+- [x] `docker build -t pc-android-build docker/android-build` (via `sudo docker`).
+- [x] Mount repo, run `./gradlew :app:compileDebugKotlin --no-daemon` in container (background; first run downloads Gradle + deps, 20–60 min).
+- [x] If SDK versions unavailable, read exact from `dependencies.gradle.kts` / `gradle/libs.versions.toml` and adjust. Record working image tag.
+- [x] Commit Dockerfile + script.
 
 **Verify:** `:app:compileDebugKotlin` succeeds on unmodified code. If not, STOP and reassess before feature code.
 
@@ -47,10 +47,10 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 **Files:** Create `modules/services/selfupdate/build.gradle.kts` (model on a small existing service module), modify `settings.gradle.kts` (include module), create `VersionComparator.kt` + test.
 
-- [ ] Failing tests: `8.26.10` vs `8.26.5`→true; reverse→false; `8.27.0` vs `8.26.99`→true; `v8.26.5` strips v→true; equal→false; `""`→false; `"abc"`→false (no crash).
-- [ ] Run test task (Docker). Expect FAIL (class missing).
-- [ ] Implement `object VersionComparator { fun isNewer(releaseVersion, installedVersion): Boolean }` — strip leading `v`, dot-split, numeric element-wise, missing segment = 0, `toIntOrNull` guard, false if invalid or release ≤ installed.
-- [ ] Re-run. Expect PASS. `spotlessApply` then commit.
+- [x] Failing tests: `8.26.10` vs `8.26.5`→true; reverse→false; `8.27.0` vs `8.26.99`→true; `v8.26.5` strips v→true; equal→false; `""`→false; `"abc"`→false (no crash).
+- [x] Run test task (Docker). Expect FAIL (class missing).
+- [x] Implement `object VersionComparator { fun isNewer(releaseVersion, installedVersion): Boolean }` — strip leading `v`, dot-split, numeric element-wise, missing segment = 0, `toIntOrNull` guard, false if invalid or release ≤ installed.
+- [x] Re-run. Expect PASS. `spotlessApply` then commit.
 
 ---
 
@@ -58,10 +58,10 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 **Files:** Create `github/GitHubReleasesApi.kt` (Retrofit), `github/model/{ReleaseResponse,AssetResponse}.kt` (Moshi), `github/GitHubModule.kt` (Hilt, base url `https://api.github.com/`), `UpdateChecker.kt`, `UpdateState.kt`.
 
-- [ ] Failing tests (MockWebServer): 200 with tag `v9.0.0` → newer available; 200 tag == installed → up to date; 404/403/500 → `Error`; malformed body → `Error`.
-- [ ] Run. Expect FAIL.
-- [ ] Implement Retrofit interface `@GET("repos/{owner}/{repo}/releases/latest")`, Moshi models (`tag_name`, `assets[]`, `assets[].name/digest`), `UpdateChecker` maps response → `UpdateState` (sealed: `UpToDate`, `Available(info)`, `Error`). Wire `UpdateState` to own version-compare via Task 1.
-- [ ] Re-run. Expect PASS. `spotlessApply` then commit.
+- [x] Failing tests (MockWebServer): 200 with tag `v9.0.0` → newer available; 200 tag == installed → up to date; 404/403/500 → `Error`; malformed body → `Error`.
+- [x] Run. Expect FAIL.
+- [x] Implement Retrofit interface `@GET("repos/{owner}/{repo}/releases/latest")`, Moshi models (`tag_name`, `assets[]`, `assets[].name/digest`), `UpdateChecker` maps response → `UpdateState` (sealed: `UpToDate`, `Available(info)`, `Error`). Wire `UpdateState` to own version-compare via Task 1.
+- [x] Re-run. Expect PASS. `spotlessApply` then commit.
 
 ---
 
@@ -97,10 +97,10 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 ### Task 6: app integration — manifest, FileProvider, BuildConfig, launch check
 
-**Files:** Modify `app/src/main/AndroidManifest.xml` (+ `REQUEST_INSTALL_PACKAGES`), `modules/services/localization/.../xml/file_paths.xml` (+ cache-path for APK dir), `app/build.gradle.kts` (+ `GITHUB_UPDATE_OWNER`/`GITHUB_UPDATE_REPO` BuildConfig, + signing config reading env/gradle properties), launch path (throttled once/day check via WorkManager), `modules/services/selfupdate` dependency in `app`.
+**Files:** Modify `app/src/main/AndroidManifest.xml` (+ `REQUEST_INSTALL_PACKAGES`), `modules/services/localization/.../xml/file_paths.xml` (+ cache-path for APK dir), `app/build.gradle.kts` (+ signing config reading env/gradle properties; repo fields already live in the selfupdate module's BuildConfig), launch path (throttled once/day check via WorkManager), `modules/services/selfupdate` dependency in `app`.
 
 - [ ] Add permission + FileProvider `<cache-path>` entry.
-- [ ] Add BuildConfig fields (defaults `otonm` / `pocket-casts-android`).
+- [ ] Add `modules/services/selfupdate` dependency to `app`.
 - [ ] Add signingConfigs block reading `SELFUPDATE_*` from env/gradle properties (no secrets in repo).
 - [ ] Wire throttled launch check (once/day) + manual trigger entry point.
 - [ ] Compile check (Docker). Commit.

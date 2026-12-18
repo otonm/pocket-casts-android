@@ -100,8 +100,7 @@ new APK directly — so updates no longer depend on the Play Store's update chan
 
 ### Configuration
 
-- BuildConfig fields in `app/build.gradle.kts`: `GITHUB_UPDATE_OWNER` / `GITHUB_UPDATE_REPO`
-  (default `otonm` / `pocket-casts-android`). Keeps the repo swappable per build.
+- BuildConfig fields in the **selfupdate module's** `build.gradle.kts` (not `app`): `GITHUB_UPDATE_OWNER` / `GITHUB_UPDATE_REPO` (default `otonm` / `pocket-casts-android`). The root build already injects `VERSION_NAME` into every module, so the module is fully self-contained — no app-side DI wiring. Keeps the repo swappable per build.
 
 ### CI release pipeline — `.github/workflows/release.yml`
 
