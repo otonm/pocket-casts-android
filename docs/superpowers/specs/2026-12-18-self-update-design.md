@@ -38,7 +38,7 @@ new APK directly — so updates no longer depend on the Play Store's update chan
    the Play version first. Fresh installs of the fork are unaffected.
 3. **Public repo → no token.** The app queries the GitHub API unauthenticated
    (60 req/hr per IP). Fine for a per-launch check. We do **not** embed a token.
-4. **Toolchain:** JDK 17, AGP 9.5.3, Gradle 9.9.4, compileSdk 37, minSdk 24, Kotlin 2.5.
+4. **Toolchain:** JDK 21, AGP 9.5.3, Gradle 9.9.4, compileSdk 37, minSdk 24, Kotlin 2.5.
 5. **License:** MPL 2.0. Modified files stay MPL; source is available via this repo.
 
 ## Approaches considered
@@ -106,7 +106,7 @@ new APK directly — so updates no longer depend on the Play Store's update chan
 ### CI release pipeline — `.github/workflows/release.yml`
 
 - **Trigger:** push of tag `v*` (and manual `workflow_dispatch`).
-- **Steps:** setup JDK 17 + Android SDK (compileSdk 37) → decode keystore from secret
+- **Steps:** setup JDK 21 + Android SDK (compileSdk 37) → decode keystore from secret
   (base64) → `./gradlew :app:assembleRelease` (signing from env/gradle properties) →
   compute `sha256` → `gh release create` with the `.apk` + `.sha256` as assets.
 - **Signing config:** add a `signingConfigs` block to `app/build.gradle.kts` reading from
@@ -135,7 +135,7 @@ needs the real keystore.
 ## Left to the builder
 
 - Exact Hilt module wiring, notification channel setup, and download-progress UX.
-- Docker build environment (Android SDK + JDK 17) to compile and verify — per your instruction,
+- Docker build environment (Android SDK + JDK 21) to compile and verify — per your instruction,
   builds happen in a container.
 - Tests: version-compare unit tests; download/install are integration-level (manual/device).
 

@@ -4,7 +4,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-18-self-update-design.md`
 
-**Tech:** Kotlin 2.5, Hilt, Coroutines/Flow, Retrofit + OkHttp + Moshi, Compose (Material3), WorkManager. JDK 17, AGP 9.5.3, Gradle 9.9.4, compileSdk 37, minSdk 24.
+**Tech:** Kotlin 2.5, Hilt, Coroutines/Flow, Retrofit + OkHttp + Moshi, Compose (Material3), WorkManager. JDK 21 (build toolchain; project targets Java 17 bytecode but some deps ship Java 21 classes), AGP 9.5.3, Gradle 9.9.4, compileSdk 37, minSdk 24.
 
 ## Global Constraints
 
@@ -33,7 +33,7 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 **Files:** Create `docker/android-build/Dockerfile`, `docker/android-build/verify-baseline.sh`.
 
-- [ ] Dockerfile on `eclipse-temurin:17-jdk` + Android SDK (`platform-tools`, `build-tools`, `platforms;android-37`), accept licenses, set `ANDROID_HOME`/`ANDROID_SDK_ROOT`.
+- [ ] Dockerfile on `eclipse-temurin:21-jdk` (build JDK must be 21 — deps like crashlogging 6.0.9 ship Java 21 classes) + Android SDK (`platform-tools`, `build-tools;37.0.0`, `platforms;android-37.0` — API 37 is published only as minor platforms), accept licenses, set `ANDROID_HOME`/`ANDROID_SDK_ROOT`. Also create gitignored `developer.properties` (`use_remote_build_cache_locally=false`) or settings.gradle.kts NPEs at configuration time.
 - [ ] `docker build -t pc-android-build docker/android-build` (via `sudo docker`).
 - [ ] Mount repo, run `./gradlew :app:compileDebugKotlin --no-daemon` in container (background; first run downloads Gradle + deps, 20–60 min).
 - [ ] If SDK versions unavailable, read exact from `dependencies.gradle.kts` / `gradle/libs.versions.toml` and adjust. Record working image tag.
@@ -131,7 +131,7 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 **Files:** Create `.github/workflows/release.yml`.
 
-- [ ] Trigger on tag `v*` (+ `workflow_dispatch`). setup JDK 17 + Android SDK (compileSdk 37). Decode keystore from `SELFUPDATE_KEYSTORE_BASE64` secret. `./gradlew :app:assembleRelease` (signing from env). Compute `sha256`. `gh release create` with `.apk` + `.sha256`. Tag must equal `v<versionName>`.
+- [ ] Trigger on tag `v*` (+ `workflow_dispatch`). setup JDK 21 + Android SDK (compileSdk 37). Decode keystore from `SELFUPDATE_KEYSTORE_BASE64` secret. `./gradlew :app:assembleRelease` (signing from env). Compute `sha256`. `gh release create` with `.apk` + `.sha256`. Tag must equal `v<versionName>`.
 - [ ] Commit.
 
 ---
