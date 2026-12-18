@@ -45,4 +45,14 @@ class VersionComparatorTest {
         assertFalse(VersionComparator.isNewer("abc", "8.26.4"))
         assertFalse(VersionComparator.isNewer("8.26.x", "8.26.4"))
     }
+
+    @Test
+    fun `rc-suffixed installed version compares by leading integer`() {
+        // version.properties at merge time: versionName=8.27-rc-3
+        assertTrue(VersionComparator.isNewer("8.27.1", "8.27-rc-3"))
+        assertTrue(VersionComparator.isNewer("v8.28.0", "8.27-rc-3"))
+        assertFalse(VersionComparator.isNewer("8.26.5", "8.27-rc-3"))
+        // rc and the final of the same series compare equal by leading integer
+        assertFalse(VersionComparator.isNewer("8.27.0", "8.27-rc-3"))
+    }
 }
