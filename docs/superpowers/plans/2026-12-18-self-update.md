@@ -90,8 +90,8 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 **Files:** Create `SelfUpdateManager.kt` (facade), Hilt module if needed.
 
-- [ ] Orchestrate: `check()` → UpdateChecker; `download()` → ApkDownloader + ChecksumVerifier; `install()` → ApkInstaller. Expose `StateFlow<UpdateState>` + download progress.
-- [ ] Compile check (Docker). Commit.
+- [x] Orchestrate: `check()` → UpdateChecker; `download()` → ApkDownloader + ChecksumVerifier; `install()` → ApkInstaller. Expose `StateFlow<UpdateState>` + download progress.
+- [x] Compile check (Docker). Commit.
 
 ---
 
