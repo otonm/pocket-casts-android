@@ -2021,6 +2021,13 @@
     <string name="settings_about_download_failed">Couldn\'t download the update</string>
     <string name="settings_about_install">Install</string>
     <string name="update_notification_message">Pocket Casts %1$s is available.</string>
+    <string name="settings_title_update">Update</string>
+    <string name="settings_update_interval">Update interval</string>
+    <string name="settings_update_interval_daily">Daily</string>
+    <string name="settings_update_interval_weekly">Weekly</string>
+    <string name="settings_update_interval_monthly">Monthly</string>
+    <string name="settings_update_interval_never">Never</string>
+    <string name="settings_update_notify">Notify about updates</string>
     <string name="settings_about_instagram">Instagram</string>
     <string name="settings_about_x" translatable="false">X</string>
     <string name="settings_about_work_with_us">Work with us</string>

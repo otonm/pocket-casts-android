@@ -1,4 +1,4 @@
-package au.com.shiftyjelly.pocketcasts.settings.about
+package au.com.shiftyjelly.pocketcasts.settings.update
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
