@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -69,13 +68,13 @@ private fun IntervalRow(
     state: UpdateSettingsViewModel.State,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    val intervalLabels = UpdateCheckInterval.entries.associateWith { stringResource(it.labelRes()) }
     SettingRadioDialogRow(
         primaryText = stringResource(LR.string.settings_update_interval),
-        secondaryText = stringResource(state.interval.labelRes()),
+        secondaryText = intervalLabels.getValue(state.interval),
         options = UpdateCheckInterval.entries,
         savedOption = state.interval,
-        optionToLocalisedString = { context.getString(it.labelRes()) },
+        optionToLocalisedString = { intervalLabels.getValue(it) },
         onSave = state.onIntervalChange,
         modifier = modifier,
         indent = false,
