@@ -16,6 +16,7 @@ import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateInfo
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateState
 import au.com.shiftyjelly.pocketcasts.settings.components.RowTextButton
+import java.io.File
 import kotlinx.coroutines.launch
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -30,7 +31,28 @@ fun CheckForUpdatesButton(selfUpdateManager: SelfUpdateManager) {
     val updateErrorTitle = stringResource(LR.string.settings_about_update_error)
     val downloadFailedTitle = stringResource(LR.string.settings_about_download_failed)
     var uiState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Hidden) }
+    // Keeps the downloaded APK so a retry after granting install permission skips the download.
+    var downloadedApk by remember { mutableStateOf<Pair<String, File>?>(null) }
     val progress by selfUpdateManager.downloadProgress.collectAsState()
+
+    val startInstall: (UpdateInfo) -> Unit = { update ->
+        uiState = UpdateUiState.Downloading(update)
+        scope.launch {
+            val apk = downloadedApk?.takeIf { it.first == update.versionName && it.second.exists() }?.second
+                ?: selfUpdateManager.download(update)?.also { downloadedApk = update.versionName to it }
+            if (apk == null) {
+                uiState = UpdateUiState.Failed(
+                    title = downloadFailedTitle,
+                    message = "",
+                )
+            } else if (selfUpdateManager.install(update, apk) == ApkInstaller.Result.NeedsPermission) {
+                selfUpdateManager.openInstallPermissionSettings()
+                uiState = UpdateUiState.NeedsPermission(update)
+            } else {
+                uiState = UpdateUiState.Hidden
+            }
+        }
+    }
 
     RowTextButton(
         text = stringResource(LR.string.settings_about_check_for_updates),
@@ -80,23 +102,23 @@ fun CheckForUpdatesButton(selfUpdateManager: SelfUpdateManager) {
                 ),
                 DialogButtonProperties(
                     text = stringResource(LR.string.settings_about_install),
-                    onClick = {
-                        uiState = UpdateUiState.Downloading(state.update)
-                        scope.launch {
-                            val apk = selfUpdateManager.download(state.update)
-                            if (apk == null) {
-                                uiState = UpdateUiState.Failed(
-                                    title = downloadFailedTitle,
-                                    message = "",
-                                )
-                            } else {
-                                if (selfUpdateManager.install(state.update, apk) == ApkInstaller.Result.NeedsPermission) {
-                                    selfUpdateManager.openInstallPermissionSettings()
-                                }
-                                uiState = UpdateUiState.Hidden
-                            }
-                        }
-                    },
+                    onClick = { startInstall(state.update) },
+                ),
+            ),
+            onDismissRequest = { uiState = UpdateUiState.Hidden },
+        )
+
+        is UpdateUiState.NeedsPermission -> SimpleDialog(
+            title = stringResource(LR.string.settings_update_permission_required),
+            body = stringResource(LR.string.settings_update_permission_message),
+            buttonProperties = listOf(
+                DialogButtonProperties(
+                    text = stringResource(LR.string.cancel),
+                    onClick = { uiState = UpdateUiState.Hidden },
+                ),
+                DialogButtonProperties(
+                    text = stringResource(LR.string.settings_about_install),
+                    onClick = { startInstall(state.update) },
                 ),
             ),
             onDismissRequest = { uiState = UpdateUiState.Hidden },
@@ -125,6 +147,7 @@ private sealed interface UpdateUiState {
     data object Checking : UpdateUiState
     data object UpToDate : UpdateUiState
     data class Available(val update: UpdateInfo) : UpdateUiState
+    data class NeedsPermission(val update: UpdateInfo) : UpdateUiState
     data class Downloading(val update: UpdateInfo) : UpdateUiState
     data class Failed(val title: String, val message: String) : UpdateUiState
 }
