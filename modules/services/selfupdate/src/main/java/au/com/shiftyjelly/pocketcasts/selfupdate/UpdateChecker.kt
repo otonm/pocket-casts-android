@@ -32,6 +32,9 @@ class UpdateChecker(
                         apkName = apk.name.orEmpty(),
                         apkDownloadUrl = apk.browserDownloadUrl.orEmpty(),
                         sha256 = apk.digest?.removePrefix("sha256:"),
+                        checksumUrl = release.assets
+                            .firstOrNull { it.name == "${apk.name}.sha256" }
+                            ?.browserDownloadUrl,
                     ),
                 )
             }

@@ -69,9 +69,9 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 **Files:** Create `ApkDownloader.kt`, `ChecksumVerifier.kt`.
 
-- [ ] Failing tests: download streams to cache; checksum mismatch → throws/no install; matching → success. (MockWebServer for asset + `.sha256`.)
-- [ ] Implement: stream chosen `.apk` asset to cache dir (Flow<Progress>); verify SHA-256 vs asset `digest` (sha256:) or sibling `.sha256`; reject on mismatch.
-- [ ] Re-run. Expect PASS. `spotlessApply` then commit.
+- [x] Failing tests: download streams to cache; checksum mismatch → throws/no install; matching → success. (MockWebServer for asset + `.sha256`.)
+- [x] Implement: stream chosen `.apk` asset to cache dir (Flow<Progress>); verify SHA-256 vs asset `digest` (sha256:) or sibling `.sha256`; reject on mismatch.
+- [x] Re-run. Expect PASS. `spotlessApply` then commit.
 
 ---
 
