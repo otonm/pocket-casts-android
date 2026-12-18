@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import au.com.shiftyjelly.pocketcasts.compose.components.DialogButtonProperties
 import au.com.shiftyjelly.pocketcasts.compose.components.ProgressDialog
@@ -27,8 +26,9 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
  */
 @Composable
 fun CheckForUpdatesButton(selfUpdateManager: SelfUpdateManager) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val updateErrorTitle = stringResource(LR.string.settings_about_update_error)
+    val downloadFailedTitle = stringResource(LR.string.settings_about_download_failed)
     var uiState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Hidden) }
     val progress by selfUpdateManager.downloadProgress.collectAsState()
 
@@ -43,7 +43,7 @@ fun CheckForUpdatesButton(selfUpdateManager: SelfUpdateManager) {
                     is UpdateState.Available -> UpdateUiState.Available(state.update)
 
                     is UpdateState.Error -> UpdateUiState.Failed(
-                        title = context.getString(LR.string.settings_about_update_error),
+                        title = updateErrorTitle,
                         message = state.message,
                     )
                 }
@@ -86,7 +86,7 @@ fun CheckForUpdatesButton(selfUpdateManager: SelfUpdateManager) {
                             val apk = selfUpdateManager.download(state.update)
                             if (apk == null) {
                                 uiState = UpdateUiState.Failed(
-                                    title = context.getString(LR.string.settings_about_download_failed),
+                                    title = downloadFailedTitle,
                                     message = "",
                                 )
                             } else {

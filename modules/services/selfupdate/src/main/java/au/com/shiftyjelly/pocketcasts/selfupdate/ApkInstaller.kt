@@ -3,6 +3,7 @@ package au.com.shiftyjelly.pocketcasts.selfupdate
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,7 +35,9 @@ class ApkInstaller @Inject constructor(
         val decision = installDecision(
             downloadedVersion = downloadedVersion,
             installedVersion = BuildConfig.VERSION_NAME,
-            canInstall = context.packageManager.canRequestPackageInstalls(),
+            // Pre-O has no per-app install permission; the system installer handles it.
+            canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                context.packageManager.canRequestPackageInstalls(),
         )
         if (decision != Result.Launched) {
             return decision
