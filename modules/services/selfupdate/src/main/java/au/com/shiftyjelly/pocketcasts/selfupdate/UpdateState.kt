@@ -18,4 +18,6 @@ data class UpdateInfo(
     val apkDownloadUrl: String,
     /** Expected SHA-256 hex digest from the release asset's `digest`, when GitHub provides one. */
     val sha256: String?,
+    /** URL of a sibling `.sha256` asset, used when [sha256] is absent. */
+    val checksumUrl: String?,
 )

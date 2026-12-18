@@ -62,6 +62,10 @@ class UpdateCheckerTest {
                   "name": "app-release.apk",
                   "browser_download_url": "https://example.com/app-release.apk",
                   "digest": "sha256:abc123"
+                },
+                {
+                  "name": "app-release.apk.sha256",
+                  "browser_download_url": "https://example.com/app-release.apk.sha256"
                 }
               ]
             }
@@ -74,6 +78,7 @@ class UpdateCheckerTest {
         assertEquals("app-release.apk", update.apkName)
         assertEquals("https://example.com/app-release.apk", update.apkDownloadUrl)
         assertEquals("abc123", update.sha256)
+        assertEquals("https://example.com/app-release.apk.sha256", update.checksumUrl)
     }
 
     @Test
