@@ -32,6 +32,7 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.settings.privacy.PrivacyFragment
+import au.com.shiftyjelly.pocketcasts.settings.update.UpdateSettingsFragment
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.extensions.getActivity
 import au.com.shiftyjelly.pocketcasts.views.fragments.BatteryRestrictionsSettingsFragment
@@ -124,6 +125,9 @@ fun SettingsFragmentPage(
             }
             item {
                 RestoreFromLocalHistoryRow(onClick = { openFragment(HistoryFragment()) })
+            }
+            item {
+                UpdateRow(onClick = { openFragment(UpdateSettingsFragment()) })
             }
             item {
                 AdvancedRow(onClick = { openFragment(AdvancedSettingsFragment()) })
@@ -295,6 +299,15 @@ private fun RestoreFromLocalHistoryRow(onClick: () -> Unit) {
     SettingRow(
         primaryText = stringResource(LR.string.restore_from_local_history),
         icon = painterResource(IR.drawable.ic_history),
+        modifier = Modifier.rowModifier(onClick),
+    )
+}
+
+@Composable
+private fun UpdateRow(onClick: () -> Unit) {
+    SettingRow(
+        primaryText = stringResource(LR.string.settings_title_update),
+        icon = painterResource(SR.drawable.settings_update),
         modifier = Modifier.rowModifier(onClick),
     )
 }
