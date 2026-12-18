@@ -120,10 +120,12 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 ### Task 8: Notification
 
-**Files:** Create `UpdateNotifier.kt` (reuse notification infra), notification channel setup.
+**Files:** New `modules/services/selfupdate/.../UpdateNotifier.kt` (+ module-local notification icon), `PocketCastsApplication.kt` (notify on launch-check result), localization (+1 string).
 
-- [ ] Post "update available" system notification; tap opens app About.
-- [ ] Compile check. Commit.
+- [x] `UpdateNotifier` posts "update available" once per version (SharedPreferences dedupe, so an ignored update doesn't nag daily); creates its own channel (house channels hardcode English names too); tap opens the app (no About deeplink — kept simple); respects POST_NOTIFICATIONS.
+- [x] Launch hook in `PocketCastsApplication` notifies when the throttled check returns `Available`.
+- [x] Module-local vector icon instead of the `images` module dependency (images drags in Compose via an unapplied BOM; a service module shouldn't depend on Compose UI).
+- [x] Compile check (`:modules:services:selfupdate` + `:app:compileDebugKotlin`). Commit.
 
 ---
 

@@ -43,6 +43,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateNotifier
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateState
 import au.com.shiftyjelly.pocketcasts.shared.AppLifecycleObserver
 import au.com.shiftyjelly.pocketcasts.shared.DownloadStatisticsReporter
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
@@ -164,6 +166,8 @@ class PocketCastsApplication :
 
     @Inject lateinit var selfUpdateManager: SelfUpdateManager
 
+    @Inject lateinit var updateNotifier: UpdateNotifier
+
     override fun onCreate() {
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
@@ -274,7 +278,12 @@ class PocketCastsApplication :
         }
 
         // Silent, throttled (once/day) check for a newer release on GitHub.
-        applicationScope.launch { selfUpdateManager.checkIfStale() }
+        applicationScope.launch {
+            val state = selfUpdateManager.checkIfStale()
+            if (state is UpdateState.Available) {
+                updateNotifier.showUpdateAvailable(state.update)
+            }
+        }
 
         runBlocking {
             applySelectedAppIconWhenBackgrounded()

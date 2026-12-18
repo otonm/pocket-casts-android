@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.moshi)
     implementation(libs.timber)
+    implementation(projects.modules.services.localization)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

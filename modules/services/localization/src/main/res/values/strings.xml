@@ -2020,6 +2020,7 @@
     <string name="settings_about_update_error">Couldn\'t check for updates</string>
     <string name="settings_about_download_failed">Couldn\'t download the update</string>
     <string name="settings_about_install">Install</string>
+    <string name="update_notification_message">Pocket Casts %1$s is available.</string>
     <string name="settings_about_instagram">Instagram</string>
     <string name="settings_about_x" translatable="false">X</string>
     <string name="settings_about_work_with_us">Work with us</string>
