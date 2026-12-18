@@ -20,12 +20,18 @@ echo ">> Repo:  $REPO"
 echo ">> Task:  $TASK"
 echo ">> Cache: $GRADLE_CACHE_HOST"
 
+# If the host has signing secrets (~/.a8c-secrets), expose them at the container's
+# user home so release builds find the keystore (HOME=/tmp inside the container).
+SECRETS_MOUNT=()
+[ -d "$HOME/.a8c-secrets" ] && SECRETS_MOUNT=(-v "$HOME/.a8c-secrets:/tmp/.a8c-secrets:ro")
+
 sudo docker run --rm \
     --user "${UID_NUM}:${GID_NUM}" \
     -e HOME=/tmp \
     -e GRADLE_USER_HOME=/gradle \
     -v "$REPO:/w" \
     -v "$GRADLE_CACHE_HOST:/gradle" \
+    "${SECRETS_MOUNT[@]}" \
     -w /w \
     pc-android-build \
     bash -euo pipefail -c '
