@@ -33,8 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           UPSTREAM="Automattic/pocket-casts-android"
-          UP_TAG="$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name 2>/dev/null || true)"
-          if [ -z "$UP_TAG" ]; then
+          if ! UP_TAG="$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)" || [ -z "$UP_TAG" ]; then
             echo "::notice::Could not fetch upstream latest release; skipping"
             exit 0
           fi
