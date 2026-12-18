@@ -1,0 +1,153 @@
+# Self-Update Mechanism (GitHub Releases) — Implementation Plan
+
+**Goal:** Check the fork's GitHub repo for a newer release, notify, and install the new APK via the Android system installer — removing the Play Store dependency for updates.
+
+**Spec:** `docs/superpowers/specs/2026-12-18-self-update-design.md`
+
+**Tech:** Kotlin 2.5, Hilt, Coroutines/Flow, Retrofit + OkHttp + Moshi, Compose (Material3), WorkManager. JDK 17, AGP 9.5.3, Gradle 9.9.4, compileSdk 37, minSdk 24.
+
+## Global Constraints
+
+- Repo `otonm/pocket-casts-android` (public). Owner/repo via BuildConfig, defaults to these.
+- Current version `versionName=8.26.4`, `versionCode=9477` (`version.properties`).
+- Phone `:app` only. Never touch `automotive` / `wear` / `tv`.
+- No silent install → always hand off to system installer (`ACTION_VIEW` + `application/vnd.android.package-archive`).
+- Public repo → GitHub API unauthenticated. Never embed a token. Never commit keystore/secrets (repo is PUBLIC).
+- New UI = Material3. New code = Kotlin, Coroutines over RxJava, 120-col, must pass `spotlessCheck`.
+- English strings only in `modules/services/localization`. Images in `modules/services/images`.
+- All builds/verification in Docker (host has no Android SDK/JDK).
+
+## Review Focus (each pinned by a test)
+
+1. Version compare: `8.26.10` > `8.26.5` (numeric, not string); malformed tag → no crash, no false "update".
+2. GitHub API failure (403 rate-limit, 404, network) → `UpdateState.Error`, never crash or false update.
+3. APK integrity: corrupted/checksum-mismatch download must NOT be offered for install.
+4. Install permission denied (`canRequestPackageInstalls()` false) → route to unknown-apps settings, not silent fail.
+5. No downgrade: never install older than installed; rely on system installer's versionCode/signature gate.
+
+---
+
+### Task 0: Build environment + baseline (PREREQUISITE)
+
+Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core before any feature code is trustworthy.
+
+**Files:** Create `docker/android-build/Dockerfile`, `docker/android-build/verify-baseline.sh`.
+
+- [ ] Dockerfile on `eclipse-temurin:17-jdk` + Android SDK (`platform-tools`, `build-tools`, `platforms;android-37`), accept licenses, set `ANDROID_HOME`/`ANDROID_SDK_ROOT`.
+- [ ] `docker build -t pc-android-build docker/android-build` (via `sudo docker`).
+- [ ] Mount repo, run `./gradlew :app:compileDebugKotlin --no-daemon` in container (background; first run downloads Gradle + deps, 20–60 min).
+- [ ] If SDK versions unavailable, read exact from `dependencies.gradle.kts` / `gradle/libs.versions.toml` and adjust. Record working image tag.
+- [ ] Commit Dockerfile + script.
+
+**Verify:** `:app:compileDebugKotlin` succeeds on unmodified code. If not, STOP and reassess before feature code.
+
+---
+
+### Task 1: `selfupdate` module scaffold + VersionComparator (TDD)
+
+**Files:** Create `modules/services/selfupdate/build.gradle.kts` (model on a small existing service module), modify `settings.gradle.kts` (include module), create `VersionComparator.kt` + test.
+
+- [ ] Failing tests: `8.26.10` vs `8.26.5`→true; reverse→false; `8.27.0` vs `8.26.99`→true; `v8.26.5` strips v→true; equal→false; `""`→false; `"abc"`→false (no crash).
+- [ ] Run test task (Docker). Expect FAIL (class missing).
+- [ ] Implement `object VersionComparator { fun isNewer(releaseVersion, installedVersion): Boolean }` — strip leading `v`, dot-split, numeric element-wise, missing segment = 0, `toIntOrNull` guard, false if invalid or release ≤ installed.
+- [ ] Re-run. Expect PASS. `spotlessApply` then commit.
+
+---
+
+### Task 2: GitHubReleasesApi + UpdateChecker (TDD, MockWebServer)
+
+**Files:** Create `github/GitHubReleasesApi.kt` (Retrofit), `github/model/{ReleaseResponse,AssetResponse}.kt` (Moshi), `github/GitHubModule.kt` (Hilt, base url `https://api.github.com/`), `UpdateChecker.kt`, `UpdateState.kt`.
+
+- [ ] Failing tests (MockWebServer): 200 with tag `v9.0.0` → newer available; 200 tag == installed → up to date; 404/403/500 → `Error`; malformed body → `Error`.
+- [ ] Run. Expect FAIL.
+- [ ] Implement Retrofit interface `@GET("repos/{owner}/{repo}/releases/latest")`, Moshi models (`tag_name`, `assets[]`, `assets[].name/digest`), `UpdateChecker` maps response → `UpdateState` (sealed: `UpToDate`, `Available(info)`, `Error`). Wire `UpdateState` to own version-compare via Task 1.
+- [ ] Re-run. Expect PASS. `spotlessApply` then commit.
+
+---
+
+### Task 3: ApkDownloader + checksum verify (TDD)
+
+**Files:** Create `ApkDownloader.kt`, `ChecksumVerifier.kt`.
+
+- [ ] Failing tests: download streams to cache; checksum mismatch → throws/no install; matching → success. (MockWebServer for asset + `.sha256`.)
+- [ ] Implement: stream chosen `.apk` asset to cache dir (Flow<Progress>); verify SHA-256 vs asset `digest` (sha256:) or sibling `.sha256`; reject on mismatch.
+- [ ] Re-run. Expect PASS. `spotlessApply` then commit.
+
+---
+
+### Task 4: ApkInstaller + permission flow
+
+**Files:** Create `ApkInstaller.kt`.
+
+- [ ] Implement: check `canRequestPackageInstalls()`; if false → `ACTION_MANAGE_UNKNOWN_APP_SOURCES` with package URI, return "needs permission" state. If true → FileProvider `content://` URI for cached APK → `ACTION_VIEW` + MIME `application/vnd.android.package-archive` + `FLAG_GRANT_READ_URI_PERMISSION`.
+- [ ] Guard: never launch if downloaded version < installed (downgrade guard).
+- [ ] Unit-test the pure decision logic (permission granted/denied branch, downgrade branch) with a thin Android seam; device-level install is manual.
+- [ ] `spotlessApply` then commit.
+
+---
+
+### Task 5: SelfUpdateManager facade + Hilt wiring
+
+**Files:** Create `SelfUpdateManager.kt` (facade), Hilt module if needed.
+
+- [ ] Orchestrate: `check()` → UpdateChecker; `download()` → ApkDownloader + ChecksumVerifier; `install()` → ApkInstaller. Expose `StateFlow<UpdateState>` + download progress.
+- [ ] Compile check (Docker). Commit.
+
+---
+
+### Task 6: app integration — manifest, FileProvider, BuildConfig, launch check
+
+**Files:** Modify `app/src/main/AndroidManifest.xml` (+ `REQUEST_INSTALL_PACKAGES`), `modules/services/localization/.../xml/file_paths.xml` (+ cache-path for APK dir), `app/build.gradle.kts` (+ `GITHUB_UPDATE_OWNER`/`GITHUB_UPDATE_REPO` BuildConfig, + signing config reading env/gradle properties), launch path (throttled once/day check via WorkManager), `modules/services/selfupdate` dependency in `app`.
+
+- [ ] Add permission + FileProvider `<cache-path>` entry.
+- [ ] Add BuildConfig fields (defaults `otonm` / `pocket-casts-android`).
+- [ ] Add signingConfigs block reading `SELFUPDATE_*` from env/gradle properties (no secrets in repo).
+- [ ] Wire throttled launch check (once/day) + manual trigger entry point.
+- [ ] Compile check (Docker). Commit.
+
+---
+
+### Task 7: About-page UI (settings feature) + strings
+
+**Files:** Modify `modules/features/settings/.../about/AboutFragment.kt` (+ "Check for updates" `RowTextButton` + dialog), `modules/services/localization` (+ English strings), `settings` build.gradle.kts (+ selfupdate dependency).
+
+- [ ] Add "Check for updates" row; dialog states: checking / available (Update button) / downloading (progress) / up-to-date / error.
+- [ ] Material3 components; call `SelfUpdateManager`.
+- [ ] Add strings: "Check for updates", "Update available", "Downloading…", "Update", "Up to date", "Update failed", etc.
+- [ ] Compile check (Docker). Commit.
+
+---
+
+### Task 8: Notification
+
+**Files:** Create `UpdateNotifier.kt` (reuse notification infra), notification channel setup.
+
+- [ ] Post "update available" system notification; tap opens app About.
+- [ ] Compile check. Commit.
+
+---
+
+### Task 9: CI release pipeline
+
+**Files:** Create `.github/workflows/release.yml`.
+
+- [ ] Trigger on tag `v*` (+ `workflow_dispatch`). setup JDK 17 + Android SDK (compileSdk 37). Decode keystore from `SELFUPDATE_KEYSTORE_BASE64` secret. `./gradlew :app:assembleRelease` (signing from env). Compute `sha256`. `gh release create` with `.apk` + `.sha256`. Tag must equal `v<versionName>`.
+- [ ] Commit.
+
+---
+
+### Task 10: Keystore + secrets
+
+- [ ] Generate keystore with `keytool` (in container). User safeguards `.jks` + passwords.
+- [ ] Add GitHub Secrets via `gh`: `SELFUPDATE_KEYSTORE_BASE64`, `SELFUPDATE_STORE_PASSWORD`, `SELFUPDATE_KEY_ALIAS`, `SELFUPDATE_KEY_PASSWORD`.
+- [ ] Confirm no secret committed to repo.
+
+---
+
+### Task 11: Final verification
+
+- [ ] `./gradlew :app:assembleRelease` (signed) + `:app:assembleDebug` succeed in Docker.
+- [ ] `./gradlew spotlessCheck` + lint pass.
+- [ ] Unit tests pass (`:modules:services:selfupdate:testDebugUnitTest`).
+- [ ] Sideload debug APK on device; manual smoke of check/download/install.
+- [ ] Push branch; open PR to `main`.
