@@ -142,9 +142,10 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 ### Task 10: Keystore + secrets
 
-- [ ] Generate keystore with `keytool` (in container). User safeguards `.jks` + passwords.
-- [ ] Add GitHub Secrets via `gh`: `SELFUPDATE_KEYSTORE_BASE64`, `SELFUPDATE_STORE_PASSWORD`, `SELFUPDATE_KEY_ALIAS`, `SELFUPDATE_KEY_PASSWORD`.
-- [ ] Confirm no secret committed to repo.
+- [x] Generated keystore with `keytool` (in container): RSA 2048 / SHA256withRSA, alias `upload`, validity 10000 days, PKCS12. Placed at `~/.a8c-secrets/<repo-id>/upload.jks` (outside the repo; where gradle expects it, so local release builds sign too) with `secrets.properties` alongside (chmod 600). Verified it loads.
+- [x] Added GitHub Secrets via `gh` (authenticated as otonm): `SELFUPDATE_KEYSTORE_BASE64`, `SELFUPDATE_STORE_PASSWORD`, `SELFUPDATE_KEY_ALIAS`, `SELFUPDATE_KEY_PASSWORD`.
+- [x] Confirmed no secret committed to repo (working tree clean; repo `.a8c-secrets/` holds only upstream `.age` files + `repo-id`; tracked `upload.jks.age` is encrypted for Automattic's key, `debug.keystore` is the standard public debug key).
+- [ ] User safeguards the keystore + passwords (copy `~/.a8c-secrets/<repo-id>/` off-machine; losing it means losing the ability to publish updates under the same signature).
 
 ---
 
