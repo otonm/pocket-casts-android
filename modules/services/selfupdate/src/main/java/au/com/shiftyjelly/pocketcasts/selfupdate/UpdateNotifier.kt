@@ -23,11 +23,15 @@ import au.com.shiftyjelly.pocketcasts.selfupdate.R as SR
  */
 class UpdateNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val preferences: SelfUpdatePreferences,
 ) {
 
     fun showUpdateAvailable(info: UpdateInfo) {
-        val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-        if (preferences.getString(KEY_NOTIFIED_VERSION, null) == info.versionName) {
+        if (!preferences.isNotifyEnabled()) {
+            return
+        }
+        val sharedPreferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        if (sharedPreferences.getString(KEY_NOTIFIED_VERSION, null) == info.versionName) {
             return
         }
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -53,7 +57,7 @@ class UpdateNotifier @Inject constructor(
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-        preferences.edit().putString(KEY_NOTIFIED_VERSION, info.versionName).apply()
+        sharedPreferences.edit().putString(KEY_NOTIFIED_VERSION, info.versionName).apply()
     }
 
     private companion object {
