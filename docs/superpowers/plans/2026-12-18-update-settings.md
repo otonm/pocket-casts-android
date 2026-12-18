@@ -44,7 +44,7 @@
   - `@Singleton class SelfUpdatePreferences @Inject constructor(@ApplicationContext context: Context)` with `fun getInterval(): UpdateCheckInterval`, `fun setInterval(interval: UpdateCheckInterval)`, `fun isNotifyEnabled(): Boolean` (default `true`), `fun setNotifyEnabled(enabled: Boolean)`.
   - `SelfUpdateManager.checkIfStale(): UpdateState?` — no parameters anymore (the `maxAgeMillis` parameter and `DEFAULT_CHECK_MAX_AGE_MILLIS` constant are removed; `PocketCastsApplication` calls it with no args, so the call site is unchanged).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `UpdateCheckIntervalTest.kt`:
 
@@ -74,12 +74,12 @@ class UpdateCheckIntervalTest {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `./docker/android-build/verify-baseline.sh :modules:services:selfupdate:testDebugUnitTest`
 Expected: FAIL — unresolved `UpdateCheckInterval`.
 
-- [ ] **Step 3: Implement `UpdateCheckInterval`**
+- [x] **Step 3: Implement `UpdateCheckInterval`**
 
 ```kotlin
 package au.com.shiftyjelly.pocketcasts.selfupdate
@@ -98,16 +98,16 @@ enum class UpdateCheckInterval(val maxAgeMillis: Long?) {
 }
 ```
 
-- [ ] **Step 4: Implement `SelfUpdatePreferences`**
+- [x] **Step 4: Implement `SelfUpdatePreferences`**
 
 `@Singleton`, injects `@ApplicationContext context: Context`, uses `context.getSharedPreferences("selfupdate", Context.MODE_PRIVATE)` (same file the manager and notifier already use). Keys: `"update_interval"` (string, via `UpdateCheckInterval.fromName`), `"notify_enabled"` (boolean, default `true`). Methods per the Interfaces block. No Flow — plain get/set; the ViewModel owns reactive state.
 
-- [ ] **Step 5: Run test to verify it passes**
+- [x] **Step 5: Run test to verify it passes**
 
 Run: `./docker/android-build/verify-baseline.sh :modules:services:selfupdate:testDebugUnitTest`
 Expected: PASS (3 new tests + existing 26).
 
-- [ ] **Step 6: Wire `SelfUpdateManager.checkIfStale`**
+- [x] **Step 6: Wire `SelfUpdateManager.checkIfStale`**
 
 Inject `SelfUpdatePreferences` (constructor). Replace the signature and body opening:
 
@@ -124,7 +124,7 @@ suspend fun checkIfStale(): UpdateState? {
 
 (Keep the rest of the existing body — including `timestampPreferences.edit().putLong(...)` on success. Delete `DEFAULT_CHECK_MAX_AGE_MILLIS` from the companion. First `grep -rn "checkIfStale" --include=*.kt` to confirm the only caller is `PocketCastsApplication`.)
 
-- [ ] **Step 7: Gate `UpdateNotifier`**
+- [x] **Step 7: Gate `UpdateNotifier`**
 
 Inject `SelfUpdatePreferences`; first line of `showUpdateAvailable`:
 
@@ -134,7 +134,7 @@ if (!preferences.isNotifyEnabled()) {
 }
 ```
 
-- [ ] **Step 8: Verify + commit**
+- [x] **Step 8: Verify + commit**
 
 Run: `./docker/android-build/verify-baseline.sh :modules:services:selfupdate:testDebugUnitTest` then, as its own invocation, `./docker/android-build/verify-baseline.sh spotlessCheck`. Both BUILD SUCCESSFUL.
 
@@ -161,7 +161,7 @@ git commit -m "Self-update: configurable check interval and notify preference"
 - Consumes (Task 1): `UpdateCheckInterval` (entries + `maxAgeMillis`), `SelfUpdatePreferences` (`getInterval`/`setInterval`/`isNotifyEnabled`/`setNotifyEnabled`), `SelfUpdateManager` (unchanged public API).
 - Produces: `UpdateSettingsFragment()` (no-arg, `@AndroidEntryPoint`, openable via `(activity as? FragmentHostListener)?.addFragment(...)`); strings `settings_title_update`, `settings_update_interval`, `settings_update_interval_daily`, `settings_update_interval_weekly`, `settings_update_interval_monthly`, `settings_update_interval_never`, `settings_update_notify`.
 
-- [ ] **Step 1: Add strings**
+- [x] **Step 1: Add strings**
 
 Append to `strings.xml` (after `update_notification_message`):
 
@@ -177,7 +177,7 @@ Append to `strings.xml` (after `update_notification_message`):
 
 Keep all existing `settings_about_check_for_updates` / `..._checking_for_updates` / `..._update_available*` / `..._downloading` / `..._up_to_date` / `..._update_error` / `..._download_failed` / `..._install` strings — `CheckForUpdatesButton` still uses them.
 
-- [ ] **Step 2: Add the row icon**
+- [x] **Step 2: Add the row icon**
 
 Create `settings_update.xml` in the settings module drawable dir, same wrapper pattern as `settings_advanced.xml` (`android:tint="#000000"`, 24dp, white path), reusing the download-arrow path from the selfupdate notification icon:
 
@@ -189,11 +189,11 @@ Create `settings_update.xml` in the settings module drawable dir, same wrapper p
 </vector>
 ```
 
-- [ ] **Step 3: Move `CheckForUpdates.kt`**
+- [x] **Step 3: Move `CheckForUpdates.kt`**
 
 `git mv modules/features/settings/src/main/java/au/com/shiftyjelly/pocketcasts/settings/about/CheckForUpdates.kt modules/features/settings/src/main/java/au/com/shiftyjelly/pocketcasts/settings/update/CheckForUpdates.kt` and change only the package declaration to `au.com.shiftyjelly.pocketcasts.settings.update`. The composable stays `CheckForUpdatesButton(selfUpdateManager: SelfUpdateManager)` with identical behavior.
 
-- [ ] **Step 4: Create `UpdateSettingsViewModel`**
+- [x] **Step 4: Create `UpdateSettingsViewModel`**
 
 Mirror `AdvancedSettingsViewModel` (`@HiltViewModel`, `MutableStateFlow(initState())`, re-read after each write):
 
@@ -231,7 +231,7 @@ class UpdateSettingsViewModel @Inject constructor(
 }
 ```
 
-- [ ] **Step 5: Create `UpdateSettingsPage`**
+- [x] **Step 5: Create `UpdateSettingsPage`**
 
 Structure mirrors `AdvancedSettingsPage`: `ThemedTopAppBar(title = stringResource(LR.string.settings_title_update), onNavigationClick = onBackPress)` + `LazyColumn(contentPadding = PaddingValues(bottom = bottomInset))` with:
 
@@ -242,11 +242,11 @@ Structure mirrors `AdvancedSettingsPage`: `ThemedTopAppBar(title = stringResourc
    - `NotifyRow`: exact pattern of `SyncOnMeteredRow` in `AdvancedSettingsPage.kt:110-126` — `SettingRow(primaryText = stringResource(LR.string.settings_update_notify), toggle = SettingRowToggle.Switch(state.notifyEnabled), indent = false, modifier = modifier.toggleable(value = state.notifyEnabled, role = Role.Switch, onValueChange = state.onNotifyChange))`.
 - Signature: `fun UpdateSettingsPage(viewModel: UpdateSettingsViewModel, selfUpdateManager: SelfUpdateManager, onBackPress: () -> Unit, bottomInset: Dp)`. Include a `@Preview` like `AdvancedSettingsPreview` (construct the ViewModel is not possible — instead preview `UpdateSettingsPage` with a fake: simplest is to make the preview call the private row composables, or skip preview if constructing state is awkward; builder's call, keep it compiling).
 
-- [ ] **Step 6: Create `UpdateSettingsFragment`**
+- [x] **Step 6: Create `UpdateSettingsFragment`**
 
 Clone `AdvancedSettingsFragment` (read it first): `@AndroidEntryPoint`, `@Inject lateinit var settings: Settings` (for `bottomInset`), `@Inject lateinit var selfUpdateManager: SelfUpdateManager`, `private val viewModel: UpdateSettingsViewModel by viewModels()`, `onCreateView` = `contentWithoutConsumedInsets { ... AppThemeWithBackground(theme.activeTheme) { UpdateSettingsPage(viewModel, selfUpdateManager, onBackPress = { activity?.onBackPressedDispatcher?.onBackPressed() }, bottomInset = bottomInset.value.pxToDp(LocalContext.current).dp) } }`.
 
-- [ ] **Step 7: Add the main-list row**
+- [x] **Step 7: Add the main-list row**
 
 In `SettingsFragmentPage.kt`: insert an `item { UpdateRow(onClick = { openFragment(UpdateSettingsFragment()) }) }` directly **before** the existing `AdvancedRow` item (~line 128), and add the private composable next to `AdvancedRow`:
 
@@ -261,11 +261,11 @@ private fun UpdateRow(onClick: () -> Unit) {
 }
 ```
 
-- [ ] **Step 8: Remove the About row**
+- [x] **Step 8: Remove the About row**
 
 In `AboutFragment.kt`: delete the `@Inject lateinit var selfUpdateManager: SelfUpdateManager` field, the `selfUpdateManager = selfUpdateManager` argument, the `AboutPage` parameter `selfUpdateManager: SelfUpdateManager? = null`, the `item { if (selfUpdateManager != null) { CheckForUpdatesButton(...) } }` block (~lines 273-277), and the now-unused `SelfUpdateManager` import. `AboutPagePreview` needs no change (parameter had a default).
 
-- [ ] **Step 9: Verify + commit**
+- [x] **Step 9: Verify + commit**
 
 Run: `./docker/android-build/verify-baseline.sh :modules:features:settings:compileDebugKotlin` → BUILD SUCCESSFUL. Then own invocation: `./docker/android-build/verify-baseline.sh spotlessCheck` → BUILD SUCCESSFUL. (If KSP snapshot error appears, clear `kspCaches` per Global Constraints and retry.)
 
@@ -284,15 +284,15 @@ git commit -m "Settings: Update screen with check interval, notify toggle, manua
 **Interfaces:**
 - Consumes: everything from Tasks 1-2.
 
-- [ ] **Step 1: App + module checks**
+- [x] **Step 1: App + module checks**
 
 Run: `./docker/android-build/verify-baseline.sh :app:compileDebugKotlin :modules:services:selfupdate:testDebugUnitTest` → BUILD SUCCESSFUL (confirms the unchanged `checkIfStale()` call site in `PocketCastsApplication` and all module tests).
 
-- [ ] **Step 2: Lint**
+- [x] **Step 2: Lint**
 
 Run: `./docker/android-build/verify-baseline.sh :app:lintRelease` → BUILD SUCCESSFUL, 0 errors in `app/build/reports/lint-results-release.txt` (`grep -c "Error:"` → 0). New UI code is the likely lint target (NewApi, LocalContextGetResourceValueCall patterns from the previous round); fix any findings the same way.
 
-- [ ] **Step 3: Commit + push**
+- [x] **Step 3: Commit + push**
 
 ```bash
 git add docs/superpowers/plans

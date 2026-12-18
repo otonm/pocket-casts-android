@@ -156,3 +156,12 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 - [x] Unit tests pass (`:modules:services:selfupdate:testDebugUnitTest`).
 - [ ] Sideload debug APK on device; manual smoke of check/download/install (user).
 - [x] Push branch; open PR to `main`.
+---
+
+### Follow-up: Update settings screen (done)
+
+Shipped in `docs/superpowers/plans/2026-12-18-update-settings.md`: Update entry in the
+main settings list (above Advanced) with check interval (daily/weekly/monthly/never),
+notify toggle, and the manual "Check for updates" row moved out of About. The silent
+launch check now honors the configured interval; "never" disables it. Defaults stay
+daily + notify-on, matching the behavior this plan shipped.
