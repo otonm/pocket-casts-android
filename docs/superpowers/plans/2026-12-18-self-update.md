@@ -79,10 +79,10 @@ Biggest risk: 40+ module Gradle project must compile in Docker on 8 GB / 2-core 
 
 **Files:** Create `ApkInstaller.kt`.
 
-- [ ] Implement: check `canRequestPackageInstalls()`; if false → `ACTION_MANAGE_UNKNOWN_APP_SOURCES` with package URI, return "needs permission" state. If true → FileProvider `content://` URI for cached APK → `ACTION_VIEW` + MIME `application/vnd.android.package-archive` + `FLAG_GRANT_READ_URI_PERMISSION`.
-- [ ] Guard: never launch if downloaded version < installed (downgrade guard).
-- [ ] Unit-test the pure decision logic (permission granted/denied branch, downgrade branch) with a thin Android seam; device-level install is manual.
-- [ ] `spotlessApply` then commit.
+- [x] Implement: check `canRequestPackageInstalls()`; if false → `ACTION_MANAGE_UNKNOWN_APP_SOURCES` with package URI, return "needs permission" state. If true → FileProvider `content://` URI for cached APK → `ACTION_VIEW` + MIME `application/vnd.android.package-archive` + `FLAG_GRANT_READ_URI_PERMISSION`.
+- [x] Guard: never launch if downloaded version < installed (downgrade guard).
+- [x] Unit-test the pure decision logic (permission granted/denied branch, downgrade branch) with a thin Android seam; device-level install is manual.
+- [x] `spotlessApply` then commit.
 
 ---
 

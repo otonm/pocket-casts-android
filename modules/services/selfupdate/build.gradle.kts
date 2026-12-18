@@ -23,6 +23,7 @@ dependencies {
 
     api(libs.dagger.hilt.android)
     api(libs.okhttp)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.coroutines.core)
     implementation(libs.moshi)
     implementation(libs.retrofit)
