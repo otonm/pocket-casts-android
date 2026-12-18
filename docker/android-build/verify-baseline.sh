@@ -40,6 +40,15 @@ sudo docker run --rm \
         # NPEs if a key is missing. It is gitignored, so create it for a fresh clone.
         [ -f developer.properties ] || printf "use_remote_build_cache_locally=false\n" > developer.properties
 
+        # The JVM resolves user.home from the passwd database (UID 1000 maps to
+        # /home/ubuntu in this image), not from $HOME, and settings.gradle.kts looks
+        # for signing secrets under user.home. Link the mounted directory there.
+        USER_HOME="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6 || true)"
+        if [ -n "$USER_HOME" ]; then
+            mkdir -p "$USER_HOME"
+            ln -sfn /tmp/.a8c-secrets "$USER_HOME/.a8c-secrets"
+        fi
+
         # Idempotent: make sure the base API-37 platform + build-tools are present.
         sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" >/dev/null 2>&1 \
           || echo "WARN: sdkmanager could not pre-install API 37; AGP will try to fetch."
