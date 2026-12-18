@@ -26,6 +26,7 @@ class SelfUpdateManager @Inject constructor(
     private val apkDownloader: ApkDownloader,
     private val checksumVerifier: ChecksumVerifier,
     private val apkInstaller: ApkInstaller,
+    private val preferences: SelfUpdatePreferences,
     @SelfUpdateOkHttp private val okHttpClient: OkHttpClient,
     @ApplicationContext private val context: Context,
 ) {
@@ -43,19 +44,21 @@ class SelfUpdateManager @Inject constructor(
     suspend fun check(): UpdateState = updateChecker.check().also { _lastCheck.value = it }
 
     /**
-     * Runs [check] at most once per [maxAgeMillis] (throttled silent check on app
-     * launch). Skipped checks leave the timestamp untouched; failed checks are
-     * retried on the next launch. Returns the state, or the cached one when skipped.
+     * Runs [check] at most as often as the configured [UpdateCheckInterval] allows
+     * (throttled silent check on app launch); NEVER skips it entirely. Skipped
+     * checks leave the timestamp untouched; failed checks are retried on the next
+     * launch. Returns the state, or the cached one when skipped.
      */
-    suspend fun checkIfStale(maxAgeMillis: Long = DEFAULT_CHECK_MAX_AGE_MILLIS): UpdateState? {
-        val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    suspend fun checkIfStale(): UpdateState? {
+        val maxAge = preferences.getInterval().maxAgeMillis ?: return null
+        val timestampPreferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (now - preferences.getLong(KEY_LAST_SUCCESSFUL_CHECK, 0) < maxAgeMillis) {
+        if (now - timestampPreferences.getLong(KEY_LAST_SUCCESSFUL_CHECK, 0) < maxAge) {
             return _lastCheck.value
         }
         val state = check()
         if (state !is UpdateState.Error) {
-            preferences.edit().putLong(KEY_LAST_SUCCESSFUL_CHECK, now).apply()
+            timestampPreferences.edit().putLong(KEY_LAST_SUCCESSFUL_CHECK, now).apply()
         }
         return state
     }
@@ -118,6 +121,5 @@ class SelfUpdateManager @Inject constructor(
         const val DOWNLOAD_DIRECTORY = "selfupdate"
         const val PREFERENCES_NAME = "selfupdate"
         const val KEY_LAST_SUCCESSFUL_CHECK = "last_successful_check"
-        const val DEFAULT_CHECK_MAX_AGE_MILLIS = 24 * 60 * 60 * 1000L
     }
 }
