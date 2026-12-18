@@ -1,11 +1,16 @@
 package au.com.shiftyjelly.pocketcasts.selfupdate
 
 import au.com.shiftyjelly.pocketcasts.selfupdate.github.GitHubReleasesApi
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -115,6 +120,20 @@ class UpdateCheckerTest {
     fun `malformed body returns Error`() = runTest {
         enqueue("this is not json")
         assertTrue(checker().check() is UpdateState.Error)
+    }
+
+    @Test
+    fun `cancellation propagates instead of becoming an Error`() = runTest {
+        // Real dispatcher: the request must reach the server while the test thread waits.
+        var result: UpdateState? = null
+        val job = launch(Dispatchers.IO) {
+            result = runCatching { checker().check() }.getOrThrow()
+        }
+        // No response enqueued: the request hangs and the coroutine suspends mid-call.
+        assertNotNull(server.takeRequest(10, TimeUnit.SECONDS))
+        job.cancel()
+        job.join()
+        assertNull("cancellation must not produce an Error state, got $result", result)
     }
 
     private fun releaseJson(tagName: String) = """{"tag_name": "$tagName", "assets": [{"name": "app-release.apk", "browser_download_url": "https://example.com/app-release.apk"}]}"""

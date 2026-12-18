@@ -2,11 +2,13 @@ package au.com.shiftyjelly.pocketcasts.selfupdate
 
 import au.com.shiftyjelly.pocketcasts.selfupdate.github.GitHubReleasesApi
 import au.com.shiftyjelly.pocketcasts.selfupdate.github.model.AssetResponse
+import kotlinx.coroutines.CancellationException
 
 /**
  * Maps the latest GitHub release to an [UpdateState] by comparing its tag against
  * [installedVersion]. Never throws: any failure (network, HTTP status, malformed
- * payload, missing APK asset) becomes [UpdateState.Error].
+ * payload, missing APK asset) becomes [UpdateState.Error]. Coroutine cancellation
+ * is rethrown, not converted to an Error.
  */
 class UpdateChecker(
     private val api: GitHubReleasesApi,
@@ -38,6 +40,8 @@ class UpdateChecker(
                     ),
                 )
             }
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             UpdateState.Error(exception.message ?: exception::class.java.simpleName)
         }
