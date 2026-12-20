@@ -123,6 +123,11 @@ Shared rules for every Phase A task (repeat verbatim in each brief):
   events, make the `Cancelled` branch a no-op and delete `synthesizeFailure()`; if Failure
   feeds real behavior, keep Failure but remove only the `EpisodeDownloadError` field usage
   and report what you found.
+- `modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/bookmark/BookmarkGenerationAnalytics.kt`:
+  analytics-only helper (imports eventhorizon events + `SourceViewType`); delete it and its
+  injections. The `SourceViewType` usages in `BookmarkManager`/`BookmarkManagerImpl` exist
+  only to build those events — remove them with the events (grep `SourceViewType` in the
+  bookmark package to confirm nothing else consumes it).
 - Tests in `modules/services/repositories/src/test/` and `src/androidTest/` that use
   `EventHorizon`/`TestEventSink`/`AnalyticsTracker` (see the 125-file list from recon;
   repositories has a large share).
@@ -231,6 +236,30 @@ Strip analytics call sites under each of `modules/features/{reimagine,referrals,
 - `transcripts`: `TranscriptViewModel` ExPlat call (~line 103) — leave for B1.
 **Verify:** `compileDebugKotlin` + `testDebugUnitTest` for each touched module.
 **Commit:** `small features: remove analytics call sites`
+### Task A13 — move SourceView to utils (key-only)
+
+`SourceView` (analytics module) is used by ~232 files for real behavior (e.g.
+`ChatFragment` force-dark check, nav args, `DownloadManager`), not just analytics. It must
+survive the analytics module deletion.
+
+**Create:**
+- `modules/services/utils/src/main/java/au/com/shiftyjelly/pocketcasts/utils/SourceView.kt`:
+  copy of the analytics `SourceView` enum with package `au.com.shiftyjelly.pocketcasts.utils`,
+  keeping ALL entries, the `key` property, and `fromString()` — DROP the `analyticsValue`
+  property and the `com.automattic.eventhorizon.SourceViewType` import (the `analyticsValue`
+  of each entry is only read by analytics code — grep to confirm).
+
+**Edit:**
+- Switch the import in all consumer files from
+  `au.com.shiftyjelly.pocketcasts.analytics.SourceView` to
+  `au.com.shiftyjelly.pocketcasts.utils.SourceView` (grep repo-wide; ~232 files across
+  features, repositories, ui, app, automotive, wear, tv — includes
+  `modules/services/ui/.../helper/FragmentHostListener.kt`).
+- LEAVE `modules/services/analytics/.../SourceView.kt` in place — B2 deletes the module.
+
+**Verify:** `./gradlew :modules:services:utils:compileDebugKotlin :modules:services:ui:compileDebugKotlin :modules:services:repositories:compileDebugKotlin :app:compileDebugKotlin :automotive:compileDebugKotlin :wear:compileDebugKotlin :tv:compileDebugKotlin`
+plus `grep -rn "analytics.SourceView" --include="*.kt" modules app automotive wear tv | grep -v /build/ | grep -v services/analytics` returns nothing.
+**Commit:** `move SourceView to utils (key-only) and update all consumers`
 ## Phase B — remove modules and infrastructure
 
 ### Task B1 — ExPlat experiments removal
@@ -245,12 +274,16 @@ Strip analytics call sites under each of `modules/features/{reimagine,referrals,
 - `modules/features/transcripts/.../TranscriptViewModel.kt` (~line 103)
 - `modules/services/utils/src/main/java/au/com/shiftyjelly/pocketcasts/utils/featureflag/Feature.kt`: delete enum entries `EXPLAT_EXPERIMENT` (~line 101) and `LIVE_ANALYTICS` (~line 228); grep consumers of both (recon found only ExperimentProvider + AnalyticsLiveDebugListener [gone in A1] + Feature.kt — re-verify).
 - Remove ALL remaining `experimentProvider` / `VariationsRepository` references repo-wide (grep), including `initialize()` calls left in Application classes by Phase A.
+- `modules/services/analytics/src/main/java/au/com/shiftyjelly/pocketcasts/analytics/di/AnalyticsModule.kt`: remove the `ExperimentProvider`/`VariationsRepository` Hilt wiring so the analytics module still compiles (B2 deletes the module later; it must not break before then).
 - `PocketCastsApplication.setupAnalytics()`: if `experimentProvider.initialize()` was the last line and the function is now empty, delete the function + call site.
 
-**Verify:** `./gradlew :modules:features:account:compileDebugKotlin :modules:features:referrals:compileDebugKotlin :modules:features:transcripts:compileDebugKotlin :modules:services:utils:compileDebugKotlin :app:compileDebugKotlin`
+**Verify:** `./gradlew :modules:features:account:compileDebugKotlin :modules:features:referrals:compileDebugKotlin :modules:features:transcripts:compileDebugKotlin :modules:services:utils:compileDebugKotlin :modules:services:analytics:compileDebugKotlin :app:compileDebugKotlin`
 **Commit:** `remove ExPlat experiments; resolve experiment call sites to Control`
 
 ### Task B2 — delete analytics modules
+
+**Prerequisites:** A13 done (SourceView moved out) and B5 done (privacy screen deleted —
+`PrivacyViewModel` still imports analytics and would break this module's compile).
 
 **Delete:**
 - `modules/services/analytics/` (entire module, all variant source sets: main/debug/prototype/release)
@@ -412,7 +445,9 @@ Also: `grep -rn "analytics\|crashlogging" settings.gradle.kts` empty; no `includ
   skill's batching reference, but never batch tasks with different file ownership.
 - Per task: task-brief file → implementer → review package → task reviewer → fix loop if
   needed → ledger line.
-- Order is load-bearing: A* → B1 → B2 → B3 → B4 → B5 → C1 → C2 → C3 → C4 → D1 → D2.
+- Order is load-bearing: A1…A12 → A13 → B1 → B5 → B2 → B3 → B4 → C1 → C2 → C3 → C4 → D1 → D2.
+  (B5 before B2: PrivacyViewModel imports analytics. A13 before B2: SourceView must be moved
+  out before the module is deleted.)
 - Task 0 result (the working `sudo -n docker exec pc-build ./gradlew ...` invocation, or
   "toolchain unavailable") goes in the ledger and every dispatch prompt.
 - Never run `./gradlew` on the host — no host JDK exists and the user forbade installing
