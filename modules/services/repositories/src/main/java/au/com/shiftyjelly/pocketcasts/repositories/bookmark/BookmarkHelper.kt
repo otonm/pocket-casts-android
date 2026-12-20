@@ -56,7 +56,7 @@ class BookmarkHelper(
                 timeSecs = timeInSecs,
             )
 
-            val source = bookmarkSource(
+            val creationSource = bookmarkSource(
                 fromMediaAction = fromMediaAction,
                 isAutomotive = Util.isAutomotive(context),
                 isAndroidAutoConnected = isAndroidAutoConnected,
@@ -67,12 +67,12 @@ class BookmarkHelper(
                     episode = episode,
                     timeSecs = timeInSecs,
                     title = context.getString(LR.string.bookmark),
-                    creationSource = source.creationSource,
+                    creationSource = creationSource,
                 )
             }
 
             if (isNew && FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS)) {
-                bookmarkManager.enrichBookmark(bookmark, source.sourceView.analyticsValue)
+                bookmarkManager.enrichBookmark(bookmark)
             }
             if (settings.headphoneControlsPlayBookmarkConfirmationSound.value) {
                 playbackManager.playBookmarkTone()
@@ -85,20 +85,15 @@ class BookmarkHelper(
     private fun shouldAllowAddBookmark() = settings.cachedSubscription.value != null
 }
 
-internal data class BookmarkSource(
-    val creationSource: BookmarkSourceType,
-    val sourceView: SourceView,
-)
-
 internal fun bookmarkSource(
     fromMediaAction: Boolean,
     isAutomotive: Boolean,
     isAndroidAutoConnected: Boolean,
-) = when {
-    !fromMediaAction -> BookmarkSource(BookmarkSourceType.Headphones, SourceView.HEADPHONES)
-    isAutomotive -> BookmarkSource(BookmarkSourceType.Automotive, SourceView.AUTOMOTIVE)
-    isAndroidAutoConnected -> BookmarkSource(BookmarkSourceType.AndroidAuto, SourceView.ANDROID_AUTO)
-    else -> BookmarkSource(BookmarkSourceType.Unknown, SourceView.NOTIFICATION)
+): BookmarkSourceType = when {
+    !fromMediaAction -> BookmarkSourceType.Headphones
+    isAutomotive -> BookmarkSourceType.Automotive
+    isAndroidAutoConnected -> BookmarkSourceType.AndroidAuto
+    else -> BookmarkSourceType.Unknown
 }
 
 private fun buildAndShowNotification(

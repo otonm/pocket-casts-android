@@ -15,7 +15,6 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.TokenHandler
 import au.com.shiftyjelly.pocketcasts.servers.sync.exception.RefreshTokenExpiredException
 import au.com.shiftyjelly.pocketcasts.utils.extensions.findParcelable
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.SignInSourceType
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -179,10 +178,10 @@ open class SyncAccountManagerImpl @Inject constructor(
 }
 
 sealed class SignInSource {
-    sealed class UserInitiated(val analyticsValue: SignInSourceType) : SignInSource() {
-        object SignInViewModel : UserInitiated(SignInSourceType.SignInViewModel)
-        object Onboarding : UserInitiated(SignInSourceType.Onboarding)
-        object Watch : UserInitiated(SignInSourceType.Watch)
+    sealed class UserInitiated : SignInSource() {
+        object SignInViewModel : UserInitiated()
+        object Onboarding : UserInitiated()
+        object Watch : UserInitiated()
     }
     object WatchPhoneSync : SignInSource()
 }

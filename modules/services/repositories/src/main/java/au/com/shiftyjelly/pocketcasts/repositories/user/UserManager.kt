@@ -3,10 +3,7 @@ package au.com.shiftyjelly.pocketcasts.repositories.user
 import android.accounts.AccountManager
 import android.accounts.OnAccountsUpdateListener
 import android.content.Context
-import au.com.shiftyjelly.pocketcasts.analytics.AccountStatusInfo
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsController
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaylistDao
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
@@ -31,8 +28,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.utils.Optional
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UserSignedOutEvent
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.BackpressureStrategy
@@ -79,12 +74,8 @@ class UserManagerImpl @Inject constructor(
     val userEpisodeManager: UserEpisodeManager,
     private val playlistDao: PlaylistDao,
     private val playlistsInitializer: DefaultPlaylistsInitializer,
-    private val analyticsController: AnalyticsController,
-    private val eventHorizon: EventHorizon,
-    private val accountStatusInfo: AccountStatusInfo,
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val crashLogging: CrashLogging,
-    private val experimentProvider: ExperimentProvider,
     private val endOfYearSync: EndOfYearSync,
     private val notificationScheduler: NotificationScheduler,
     private val whatsNewManager: Lazy<WhatsNewManager>,
@@ -142,7 +133,6 @@ class UserManagerImpl @Inject constructor(
                         }
                         .combineLatest(syncManager.emailFlow().map { it.orEmpty() }.asFlowable())
                         .map { (maybeSubscription, email) ->
-                            analyticsController.refreshMetadata()
                             SignInState.SignedIn(email = email, subscription = maybeSubscription.get())
                         }
                         .onErrorReturn {
@@ -192,18 +182,6 @@ class UserManagerImpl @Inject constructor(
                     userEpisodeManager.removeCloudStatusFromFiles(playbackManager)
 
                     settings.marketingOptIn.set(false, updateModifiedAt = false)
-
-                    eventHorizon.track(
-                        UserSignedOutEvent(
-                            userInitiated = wasInitiatedByUser,
-                        ),
-                    )
-                    analyticsController.flush()
-                    analyticsController.clearAllData()
-                    analyticsController.refreshMetadata()
-
-                    val anonId = accountStatusInfo.recreateAnonId()
-                    experimentProvider.refreshExperiments(anonId)
 
                     settings.setEndOfYearShowModal(true)
                     endOfYearSync.reset()

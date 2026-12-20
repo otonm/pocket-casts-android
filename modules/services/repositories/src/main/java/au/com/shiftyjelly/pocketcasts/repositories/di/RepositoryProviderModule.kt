@@ -8,7 +8,6 @@ import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
 import au.com.shiftyjelly.pocketcasts.payment.PaymentDataSource
 import au.com.shiftyjelly.pocketcasts.payment.mock.MockBillingSettings
 import au.com.shiftyjelly.pocketcasts.repositories.lists.ListRepository
-import au.com.shiftyjelly.pocketcasts.repositories.payment.AnalyticsPaymentListener
 import au.com.shiftyjelly.pocketcasts.repositories.payment.LoggingPaymentListener
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncAccountManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
@@ -16,7 +15,6 @@ import au.com.shiftyjelly.pocketcasts.servers.server.ListWebService
 import au.com.shiftyjelly.pocketcasts.servers.sync.TokenHandler
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
-import com.automattic.eventhorizon.EventHorizon
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -46,12 +44,6 @@ class RepositoryProviderModule {
     @IntoSet
     fun provideLoggingListener(): PaymentClient.Listener {
         return LoggingPaymentListener()
-    }
-
-    @Provides
-    @IntoSet
-    fun provideAnalyticsListener(eventHorizon: EventHorizon): PaymentClient.Listener {
-        return AnalyticsPaymentListener(eventHorizon)
     }
 
     @Provides

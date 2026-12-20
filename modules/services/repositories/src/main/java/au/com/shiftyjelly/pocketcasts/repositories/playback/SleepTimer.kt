@@ -3,9 +3,6 @@ package au.com.shiftyjelly.pocketcasts.repositories.playback
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerSleepTimerRestartedEvent
-import com.automattic.eventhorizon.SleepTimerRestartSourceType
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration
@@ -19,7 +16,6 @@ import kotlinx.coroutines.flow.update
 @Singleton
 class SleepTimer @Inject constructor(
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
 ) {
     companion object {
         private val MIN_TIME_TO_RESTART_SLEEP_TIMER_IN_MINUTES = 1.minutes
@@ -108,12 +104,6 @@ class SleepTimer @Inject constructor(
                     val chapter = settings.getlastSleepEndOfChapter()
                     LogBuffer.i(TAG, "Sleep timer was restarted with end of $chapter chapter set")
                     updateSleepTimerStatus(sleepTimeRunning = true, sleepAfterChapters = chapter)
-                    eventHorizon.track(
-                        PlayerSleepTimerRestartedEvent(
-                            numberOfChapters = settings.getlastSleepEndOfChapter().toLong(),
-                            source = SleepTimerRestartSourceType.Player,
-                        ),
-                    )
                 }
             }
 
@@ -122,24 +112,12 @@ class SleepTimer @Inject constructor(
                     val episodes = settings.getlastSleepEndOfEpisodes()
                     LogBuffer.i(TAG, "Sleep timer was restarted with end of $episodes episodes set")
                     updateSleepTimerStatus(sleepTimeRunning = true, sleepAfterEpisodes = episodes)
-                    eventHorizon.track(
-                        PlayerSleepTimerRestartedEvent(
-                            numberOfEpisodes = settings.getlastSleepEndOfEpisodes().toLong(),
-                            source = SleepTimerRestartSourceType.Player,
-                        ),
-                    )
                 }
             }
 
             is SleepTimerHistory.AfterTime -> {
                 if (shouldRestartSleepAfterTime(diffTime, state.isSleepTimerRunning)) {
                     sleepAfter(history.lastSleepAfterTime)
-                    eventHorizon.track(
-                        PlayerSleepTimerRestartedEvent(
-                            seconds = history.lastSleepAfterTime.inWholeSeconds,
-                            source = SleepTimerRestartSourceType.Player,
-                        ),
-                    )
                     LogBuffer.i(TAG, "Was restarted with ${history.lastSleepAfterTime.inWholeMinutes} minutes set")
                 }
             }

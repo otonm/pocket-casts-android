@@ -10,22 +10,15 @@ import au.com.shiftyjelly.pocketcasts.localization.R
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.utils.extensions.isAppForeground
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerSleepTimerRestartedEvent
-import com.automattic.eventhorizon.SleepTimerRestartSourceType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.sqrt
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 @Singleton
 class SleepTimerRestartWhenShakingDevice @Inject constructor(
     private val sleepTimer: SleepTimer,
     private var playbackManager: PlaybackManager,
-    private val eventHorizon: EventHorizon,
     private val settings: Settings,
     @ApplicationContext private val context: Context,
 ) : SensorEventListener {
@@ -33,8 +26,6 @@ class SleepTimerRestartWhenShakingDevice @Inject constructor(
     private val sensorManager by lazy {
         context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager?
     }
-
-    private var lastTrackTime: Duration? = null
 
     fun init() {
         val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -81,22 +72,7 @@ class SleepTimerRestartWhenShakingDevice @Inject constructor(
                 }
 
                 LogBuffer.i(SleepTimer.TAG, "Restarted with ${restartedTime.inWholeMinutes} minutes set after shaking device")
-                trackSleepTimeRestart(restartedTime)
             }
-        }
-    }
-
-    private fun trackSleepTimeRestart(time: Duration) {
-        val currentTime = System.currentTimeMillis().milliseconds
-        val elapsedTime: Duration? = lastTrackTime?.let { currentTime - it }
-        if (elapsedTime == null || elapsedTime >= 3.seconds) { // Make sure we don't send the same report in 3 seconds
-            eventHorizon.track(
-                PlayerSleepTimerRestartedEvent(
-                    seconds = time.inWholeSeconds,
-                    source = SleepTimerRestartSourceType.Shake,
-                ),
-            )
-            lastTrackTime = currentTime
         }
     }
 }

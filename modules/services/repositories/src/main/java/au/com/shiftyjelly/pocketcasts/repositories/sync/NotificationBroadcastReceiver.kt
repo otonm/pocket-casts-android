@@ -12,9 +12,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadType
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import com.automattic.eventhorizon.EpisodeArchivedEvent
-import com.automattic.eventhorizon.EpisodeMarkedAsPlayedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -36,8 +33,6 @@ class NotificationBroadcastReceiver :
     @Inject lateinit var downloadQueue: DownloadQueue
 
     @Inject lateinit var playbackManager: PlaybackManager
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     private val source = SourceView.NOTIFICATION
 
@@ -124,12 +119,6 @@ class NotificationBroadcastReceiver :
         launch {
             episodeManager.findEpisodeByUuid(episodeUuid)?.let { episode ->
                 episodeManager.markAsPlayedBlocking(episode, playbackManager, podcastManager)
-                eventHorizon.track(
-                    EpisodeMarkedAsPlayedEvent(
-                        episodeUuid = episodeUuid,
-                        source = source.analyticsValue,
-                    ),
-                )
             }
         }
     }
@@ -138,12 +127,6 @@ class NotificationBroadcastReceiver :
         launch {
             episodeManager.findByUuid(episodeUuid)?.let { episode ->
                 episodeManager.archiveBlocking(episode, playbackManager, true)
-                eventHorizon.track(
-                    EpisodeArchivedEvent(
-                        episodeUuid = episode.uuid,
-                        source = source.analyticsValue,
-                    ),
-                )
             }
         }
     }

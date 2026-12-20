@@ -11,7 +11,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.ChapterManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.GeneratedChaptersAvailability
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintDecodePolicy
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintPolicy
-import com.automattic.eventhorizon.EventHorizon
 import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
 import dagger.Lazy
 import java.util.Date
@@ -45,7 +44,6 @@ class DriftFilterTest {
         return FingerprintTimingManager(
             playbackManager = playbackManager,
             referenceRetriever = mock(FingerprintReferenceRetriever::class.java),
-            eventHorizon = mock(EventHorizon::class.java),
             context = mock(Context::class.java),
             chapterManager = Lazy { mock(ChapterManager::class.java) },
             settings = mock(Settings::class.java),

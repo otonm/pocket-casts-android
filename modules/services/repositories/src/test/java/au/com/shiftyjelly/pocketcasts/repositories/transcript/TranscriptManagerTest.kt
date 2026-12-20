@@ -1,8 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcript
 
-import android.content.Context
-import android.net.ConnectivityManager
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.ChapterOrigin
 import au.com.shiftyjelly.pocketcasts.models.to.Chapters
@@ -20,10 +17,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
-import com.automattic.eventhorizon.GeneratedChaptersFileDownloadedEvent
-import com.automattic.eventhorizon.GeneratedChaptersFileType
 import com.squareup.moshi.Moshi
 import java.util.Date
 import kotlin.time.Duration.Companion.minutes
@@ -79,11 +72,6 @@ class TranscriptManagerTest {
     }.also { runBlocking { whenever(it.hasChapters(any())).thenReturn(false) } }
     private val generatedChapters = GeneratedChaptersFixture()
     private val applicationScope = CoroutineScope(coroutineRule.testDispatcher)
-    private val eventSink = TestEventSink()
-    private val connectivityManager = mock<ConnectivityManager>()
-    private val context = mock<Context> {
-        on { getSystemService(Context.CONNECTIVITY_SERVICE) } doReturn connectivityManager
-    }
 
     private val vttDbTranscript = createDbTranscript("text/vtt")
     private val srtDbTranscript = createDbTranscript("application/srt")
@@ -112,8 +100,6 @@ class TranscriptManagerTest {
         generatedChaptersAvailability = generatedChapters.availability,
         moshi = Moshi.Builder().build(),
         parsers = parsers,
-        eventHorizon = EventHorizon(eventSink),
-        context = context,
     )
 
     @Test
@@ -481,8 +467,6 @@ class TranscriptManagerTest {
             generatedChaptersAvailability = generatedChapters.availability,
             moshi = Moshi.Builder().build(),
             parsers = parsers,
-            eventHorizon = EventHorizon(eventSink),
-            context = context,
         )
 
         assertEquals(GeneratedChaptersResult.Loaded, managerWithChapters.loadGeneratedChapters("episode-id"))
@@ -691,97 +675,13 @@ class TranscriptManagerTest {
     }
 
     @Test
-    fun `track the meta download`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        whenever(connectivityManager.isActiveNetworkMetered).thenReturn(true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-        service.metaContentLength = 123
-
-        transcriptManager.loadGeneratedChapters("episode-id")
-
-        assertEquals(
-            GeneratedChaptersFileDownloadedEvent(
-                file = GeneratedChaptersFileType.Meta,
-                bytes = 123,
-                isMetered = true,
-                trigger = GeneratedChaptersDownloadTriggerType.ChaptersTab,
-                success = true,
-                episodeUuid = "episode-id",
-                podcastUuid = "podcast-id",
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `track the decoded meta size when the content length is unknown`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        transcriptManager.loadGeneratedChapters("episode-id")
-
-        val event = eventSink.pollEvent() as GeneratedChaptersFileDownloadedEvent
-        assertEquals(META_JSON_WITH_CHAPTERS.toByteArray().size.toLong(), event.bytes)
-    }
-
-    @Test
-    fun `do not track a meta file served from the cache`() = runTest {
+    fun `meta file served from the cache loads`() = runTest {
         FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
         localTranscriptsFlow.value = listOf(generatedVttTranscript)
         service.metaJsonResponse = META_JSON_WITH_CHAPTERS
         service.metaFromCache = true
 
         assertEquals(GeneratedChaptersResult.Loaded, transcriptManager.loadGeneratedChapters("episode-id"))
-
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `track a meta download the server answered with an error`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaErrorCode = 500
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-
-        transcriptManager.loadGeneratedChapters("episode-id")
-
-        assertEquals(
-            GeneratedChaptersFileDownloadedEvent(
-                file = GeneratedChaptersFileType.Meta,
-                bytes = 0,
-                isMetered = false,
-                trigger = GeneratedChaptersDownloadTriggerType.ChaptersTab,
-                success = false,
-                episodeUuid = "episode-id",
-                podcastUuid = "podcast-id",
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `do not track a meta download that never reached the server`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.shouldThrow = true
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-
-        transcriptManager.loadGeneratedChapters("episode-id")
-
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `do not track a meta download when chapters already exist`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        whenever(chapterManager.hasChapters(any())).thenReturn(true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        transcriptManager.loadGeneratedChapters("episode-id")
-
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test

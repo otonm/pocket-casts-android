@@ -10,7 +10,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import com.automattic.eventhorizon.EventHorizon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -142,8 +141,6 @@ class MediaSessionManagerCallbackTest {
         playlistManager = mock<PlaylistManager>(),
         settings = settings,
         context = RuntimeEnvironment.getApplication(),
-        eventHorizon = mock<EventHorizon>(),
-        errorReporter = mock<PlaybackServiceErrorReporter>(),
         bookmarkManager = mock<BookmarkManager>(),
         browseTreeProvider = mock<BrowseTreeProvider>(),
         applicationScope = scope,

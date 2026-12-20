@@ -14,7 +14,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EventHorizon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -60,8 +59,6 @@ class MediaSessionManagerForegroundTest {
             playlistManager = mock<PlaylistManager>(),
             settings = mock<Settings>(),
             context = context,
-            eventHorizon = mock<EventHorizon>(),
-            errorReporter = mock<PlaybackServiceErrorReporter>(),
             bookmarkManager = mock<BookmarkManager>(),
             browseTreeProvider = mock(),
             applicationScope = CoroutineScope(testDispatcher),

@@ -30,9 +30,6 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.anyMessageContains
 import au.com.shiftyjelly.pocketcasts.utils.extensions.escapeLike
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.utils.timeIntervalSinceNow
-import com.automattic.eventhorizon.EpisodeStarredEvent
-import com.automattic.eventhorizon.EpisodeUnstarredEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.Flowable
 import java.io.File
@@ -64,7 +61,6 @@ class EpisodeManagerImpl @Inject constructor(
     private val podcastCacheServiceManager: PodcastCacheServiceManager,
     private val userEpisodeManager: UserEpisodeManager,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    private val eventHorizon: EventHorizon,
 ) : EpisodeManager,
     CoroutineScope {
 
@@ -373,19 +369,6 @@ class EpisodeManagerImpl @Inject constructor(
             lastStarredDate = modifiedDate,
             uuid = episode.uuid,
         )
-
-        val event = if (starred) {
-            EpisodeStarredEvent(
-                episodeUuid = episode.uuid,
-                source = sourceView.analyticsValue,
-            )
-        } else {
-            EpisodeUnstarredEvent(
-                episodeUuid = episode.uuid,
-                source = sourceView.analyticsValue,
-            )
-        }
-        eventHorizon.track(event)
     }
 
     override suspend fun updateAllStarred(episodes: List<PodcastEpisode>, starred: Boolean) {

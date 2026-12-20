@@ -56,7 +56,6 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.roundedSpeed
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
 import com.automattic.eventhorizon.PlaybackServiceType
 import io.reactivex.Observable
 import io.reactivex.android.schedulers.AndroidSchedulers
@@ -108,8 +107,6 @@ class MediaSessionManager(
     val playlistManager: PlaylistManager,
     val settings: Settings,
     val context: Context,
-    val eventHorizon: EventHorizon,
-    val errorReporter: PlaybackServiceErrorReporter,
     val bookmarkManager: BookmarkManager,
     val browseTreeProvider: BrowseTreeProvider,
     private val applicationScope: CoroutineScope,
@@ -197,7 +194,6 @@ class MediaSessionManager(
         episodeManager = episodeManager,
         playlistManager = playlistManager,
         settings = settings,
-        eventHorizon = eventHorizon,
         scopeProvider = { scope },
         source = source,
         onSearchFailed = { message ->
@@ -393,11 +389,9 @@ class MediaSessionManager(
             },
             onPlayMediaItem = ::playMediaItem,
             onSeekTo = { positionMs ->
-                val sourceView = media3RequestSource()
                 scope.launch {
                     commandMutex.withLock {
                         playbackManager.seekToTimeMsSuspend(positionMs.toInt())
-                        playbackManager.trackPlaybackSeek(positionMs.toInt(), sourceView)
                     }
                 }
             },
@@ -567,11 +561,9 @@ class MediaSessionManager(
                 scope.launch { commandMutex.withLock { playbackManager.pauseSuspend(sourceView = sourceView) } }
             },
             onSeekTo = { ms ->
-                val sourceView = media3RequestSource()
                 scope.launch {
                     commandMutex.withLock {
                         playbackManager.seekToTimeMsSuspend(ms.toInt())
-                        playbackManager.trackPlaybackSeek(ms.toInt(), sourceView)
                     }
                 }
             },
@@ -682,20 +674,7 @@ class MediaSessionManager(
             context.startService(Intent().setComponent(component))
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Failed to start ${component.className}: $e")
-            trackServiceStartFailed(component, e)
         }
-    }
-
-    private fun trackServiceStartFailed(component: ComponentName, error: Throwable) {
-        errorReporter.trackServiceStartFailed(
-            service = if (component.className == LegacyPlaybackService::class.java.name) {
-                PlaybackServiceType.Legacy
-            } else {
-                PlaybackServiceType.Media3
-            },
-            error = error,
-            source = playbackManager.lastPlaybackSource,
-        )
     }
 
     private fun startServiceForeground(context: Context, component: ComponentName): ForegroundStart {
@@ -706,7 +685,6 @@ class MediaSessionManager(
             ForegroundStart.Unconfirmed
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Failed to start foreground service ${component.className}: $e")
-            trackServiceStartFailed(component, e)
             setServiceForeground(false)
             ForegroundStart.Refused
         }
@@ -1707,10 +1685,8 @@ class MediaSessionManager(
 
         override fun onSeekTo(pos: Long) {
             logEvent("seek to $pos")
-            val sourceView = currentSource()
             enqueueCommand("seek to $pos") {
                 playbackManager.seekToTimeMsSuspend(pos.toInt())
-                playbackManager.trackPlaybackSeek(pos.toInt(), sourceView)
             }
         }
     }

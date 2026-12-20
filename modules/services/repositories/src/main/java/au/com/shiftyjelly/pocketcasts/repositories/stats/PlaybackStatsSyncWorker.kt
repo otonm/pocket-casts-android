@@ -12,9 +12,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaybackStatsDao
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import au.com.shiftyjelly.pocketcasts.utils.Util
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ListeningTimeEvent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
@@ -27,7 +24,6 @@ class PlaybackStatsSyncWorker @AssistedInject constructor(
     @Assisted workerParameters: WorkerParameters,
     private val syncManager: SyncManager,
     private val playbackStatsDao: PlaybackStatsDao,
-    private val eventHorizon: EventHorizon,
 ) : CoroutineWorker(context, workerParameters) {
 
     override suspend fun doWork(): Result {
@@ -36,19 +32,7 @@ class PlaybackStatsSyncWorker @AssistedInject constructor(
         }
 
         syncMutex.withLock {
-            val events = playbackStatsDao.selectAll()
-            val eventIds = events.map { dbEvent ->
-                val event = ListeningTimeEvent(
-                    startedAtMs = dbEvent.startedAtMs,
-                    durationMs = dbEvent.durationMs,
-                    eventUuid = dbEvent.uuid,
-                    podcastUuid = dbEvent.podcastUuid,
-                    episodeUuid = dbEvent.episodeUuid,
-                    deviceType = Util.getAppPlatform(applicationContext).analyticsValue,
-                )
-                eventHorizon.track(event)
-                dbEvent.uuid
-            }
+            val eventIds = playbackStatsDao.selectAll().map { it.uuid }
             playbackStatsDao.deleteAll(eventIds)
         }
 

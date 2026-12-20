@@ -6,46 +6,19 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.NotificationOpenedEvent
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import timber.log.Timber
 
 @AndroidEntryPoint
 class NotificationOpenReceiverActivity : AppCompatActivity() {
-    @Inject
-    lateinit var eventHorizon: EventHorizon
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        trackOpen(intent)
 
         restoreOriginalIntent(intent, this)?.let { restored ->
             tryLaunchIntent(restored)
         }
 
         finish()
-    }
-
-    private fun trackOpen(intent: Intent) {
-        val type = intent
-            .takeIf { it.action == ACTION_REVAMP_NOTIFICATION_OPENED }
-            ?.getStringExtra(EXTRA_REVAMPED_TYPE)
-            ?.let(NotificationType::fromSubCategory)
-            ?.analyticsType
-
-        eventHorizon.track(
-            NotificationOpenedEvent(
-                category = if (intent.action == ACTION_REVAMP_NOTIFICATION_OPENED) {
-                    CATEGORY_DEEP_LINK.takeIf { type != null }
-                } else {
-                    intent.getStringExtra(EXTRA_CATEGORY)
-                },
-                type = type,
-            ),
-        )
     }
 
     private fun tryLaunchIntent(intent: Intent) {

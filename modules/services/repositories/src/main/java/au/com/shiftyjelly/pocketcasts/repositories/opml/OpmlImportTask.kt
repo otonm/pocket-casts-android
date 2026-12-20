@@ -26,10 +26,6 @@ import au.com.shiftyjelly.pocketcasts.servers.di.Downloads
 import au.com.shiftyjelly.pocketcasts.servers.refresh.ImportOpmlResponse
 import au.com.shiftyjelly.pocketcasts.servers.refresh.RefreshServiceManager
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.OpmlImportFailedEvent
-import com.automattic.eventhorizon.OpmlImportFinishedEvent
-import com.automattic.eventhorizon.OpmlImportStartedEvent
 import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -62,7 +58,6 @@ class OpmlImportTask @AssistedInject constructor(
     private val refreshServiceManager: RefreshServiceManager,
     @Downloads private val httpClient: Lazy<OkHttpClient>,
     private val notificationHelper: NotificationHelper,
-    private val eventHorizon: EventHorizon,
     private val onboardingNotificationManager: OnboardingNotificationManager,
 ) : CoroutineWorker(context, parameters) {
 
@@ -105,7 +100,6 @@ class OpmlImportTask @AssistedInject constructor(
     override suspend fun doWork(): Result {
         try {
             onboardingNotificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Import)
-            eventHorizon.track(OpmlImportStartedEvent)
             val url = inputData.getString(INPUT_URL)?.toHttpUrlOrNull()
             val uri = inputData.getString(INPUT_URI)?.toUri()
             val source = when {
@@ -114,7 +108,6 @@ class OpmlImportTask @AssistedInject constructor(
                 uri != null -> createUriOpmlSource(uri)
 
                 else -> {
-                    trackFailure(reason = "no_input_found")
                     null
                 }
             }
@@ -124,7 +117,6 @@ class OpmlImportTask @AssistedInject constructor(
 
             val urls = OpmlUrlReader().readUrls(source)
             processUrls(urls)
-            trackProcessed(urls.size)
 
             CoroutineScope(Dispatchers.Main).launch {
                 Toast.makeText(applicationContext, applicationContext.getString(LR.string.settings_import_opml_succeeded_message), Toast.LENGTH_LONG).show()
@@ -135,7 +127,6 @@ class OpmlImportTask @AssistedInject constructor(
                 Toast.makeText(applicationContext, applicationContext.getString(LR.string.settings_import_opml_import_failed_message), Toast.LENGTH_LONG).show()
             }
             LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, t, "OPML import failed.")
-            trackFailure(reason = "unknown")
             return Result.failure()
         }
     }
@@ -148,22 +139,6 @@ class OpmlImportTask @AssistedInject constructor(
 
     private fun createUriOpmlSource(uri: Uri): Source? {
         return applicationContext.contentResolver.openInputStream(uri)?.source()
-    }
-
-    private fun trackProcessed(numberParsed: Int) {
-        eventHorizon.track(
-            OpmlImportFinishedEvent(
-                number = numberParsed.toLong(),
-            ),
-        )
-    }
-
-    private fun trackFailure(reason: String) {
-        eventHorizon.track(
-            OpmlImportFailedEvent(
-                reason = reason,
-            ),
-        )
     }
 
     private suspend fun processUrls(urls: List<String>) {

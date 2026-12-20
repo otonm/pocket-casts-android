@@ -22,7 +22,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.PackageValidato
 import au.com.shiftyjelly.pocketcasts.utils.SchedulerProvider
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.PlaybackServiceType
 import com.jakewharton.rxrelay2.BehaviorRelay
 import dagger.hilt.android.AndroidEntryPoint
 import io.reactivex.disposables.CompositeDisposable
@@ -53,8 +52,6 @@ open class LegacyPlaybackService :
     @Inject lateinit var notificationDrawer: NotificationDrawer
 
     @Inject lateinit var notificationHelper: NotificationHelper
-
-    @Inject lateinit var errorReporter: PlaybackServiceErrorReporter
 
     @Inject lateinit var browseTreeProvider: BrowseTreeProvider
 
@@ -125,18 +122,11 @@ open class LegacyPlaybackService :
             val notification = notificationDrawer.buildPreparingNotification(mediaSession.sessionToken)
             ServiceCompat.startForeground(this, Settings.NotificationId.PLAYING.value, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             isForeground = true
-            errorReporter.resetFailureCount()
             notificationManager.enteredForeground(notification)
             playbackManager.mediaSessionManager.setServiceForeground(true)
             LogBuffer.i(LogBuffer.TAG_PLAYBACK, "startForeground early (preparing)")
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, "startForeground early failed: $e")
-            errorReporter.trackForegroundStartFailed(
-                service = PlaybackServiceType.Legacy,
-                error = e,
-                source = playbackManager.lastPlaybackSource,
-                playbackContinued = playbackManager.isPlaying(),
-            )
             if (!playbackManager.isPlaying()) {
                 stopSelf()
             }
@@ -294,25 +284,14 @@ open class LegacyPlaybackService :
                 PlaybackStateCompat.STATE_PLAYING,
                 -> {
                     if (notification != null) {
-                        var reachedForeground = false
                         try {
                             startForeground(Settings.NotificationId.PLAYING.value, notification)
-                            reachedForeground = true
                             isForeground = true
-                            errorReporter.resetFailureCount()
                             notificationManager.enteredForeground(notification)
                             playbackManager.mediaSessionManager.setServiceForeground(true)
                             LogBuffer.i(LogBuffer.TAG_PLAYBACK, "startForeground state: $state")
                         } catch (e: Exception) {
                             LogBuffer.e(LogBuffer.TAG_PLAYBACK, "attempted startForeground for state: $state, but that threw an exception we caught: $e")
-                            if (!reachedForeground) {
-                                errorReporter.trackForegroundStartFailed(
-                                    service = PlaybackServiceType.Legacy,
-                                    error = e,
-                                    source = playbackManager.lastPlaybackSource,
-                                    playbackContinued = playbackManager.isPlaying(),
-                                )
-                            }
                         }
                     } else {
                         LogBuffer.i(LogBuffer.TAG_PLAYBACK, "can't startForeground as the notification is null")

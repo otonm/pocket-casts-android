@@ -7,12 +7,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.core.os.BundleCompat
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.preferences.AccountConstants
 import au.com.shiftyjelly.pocketcasts.servers.di.NetworkModule
 import au.com.shiftyjelly.pocketcasts.servers.sync.SyncServiceManager
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
-import com.automattic.eventhorizon.EventHorizon
 import dagger.Lazy
 import java.io.File
 import java.net.HttpURLConnection
@@ -76,7 +74,7 @@ class PocketCastsAccountAuthenticatorTest {
         val syncServiceManager = SyncServiceManager(retrofit.create(), mock(), Lazy { okhttpCache }, AppPlatform.Phone)
 
         val syncManager = SyncManagerImpl(
-            eventHorizon = EventHorizon(TestEventSink()),
+
             context = context,
             settings = mock(),
             syncAccountManager = syncAccountManager,

@@ -86,7 +86,7 @@ class FingerprintTimingManagerPlaybackTest {
         FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
         referenceRetriever = mock {
             on { loadCachedReference(any()) } doReturn null
-            on { fetchReferenceData(any(), any(), any(), any()) } doReturn FingerprintReferenceRetriever.FetchResult.NotFound
+            on { fetchReferenceData(any(), any(), any()) } doReturn FingerprintReferenceRetriever.FetchResult.NotFound
         }
     }
 
@@ -165,7 +165,7 @@ class FingerprintTimingManagerPlaybackTest {
 
         manager.onTranscriptShown(episode.uuid)
 
-        verifyFetch(GeneratedChaptersDownloadTriggerType.TranscriptView)
+        verifyFetch()
     }
 
     @Test
@@ -251,7 +251,7 @@ class FingerprintTimingManagerPlaybackTest {
     }
 
     @Test
-    fun `on-demand resolve fetches the reference with the caller's trigger`() {
+    fun `on-demand resolve fetches the reference`() {
         val manager = createManager(GeneratedChaptersFixture())
 
         runBlocking {
@@ -259,7 +259,7 @@ class FingerprintTimingManagerPlaybackTest {
         }
 
         verifyBlocking(referenceRetriever) {
-            fetchReferenceData(any(), eq("podcast-uuid"), eq(episode.uuid), eq(GeneratedChaptersDownloadTriggerType.ChapterTap))
+            fetchReferenceData(any(), eq("podcast-uuid"), eq(episode.uuid))
         }
     }
 
@@ -278,7 +278,6 @@ class FingerprintTimingManagerPlaybackTest {
         return FingerprintTimingManager(
             playbackManager = playbackManager,
             referenceRetriever = referenceRetriever,
-            eventHorizon = mock(),
             context = context(),
             chapterManager = Lazy { mock<ChapterManager> { on { hasGeneratedChapters(any()) } doReturn true } },
             settings = settings,
@@ -318,15 +317,15 @@ class FingerprintTimingManagerPlaybackTest {
         )
     }
 
-    private fun verifyFetch(trigger: GeneratedChaptersDownloadTriggerType = GeneratedChaptersDownloadTriggerType.Playback) {
+    private fun verifyFetch() {
         verifyBlocking(referenceRetriever, timeout(VERIFY_TIMEOUT_MS)) {
-            fetchReferenceData(any(), any(), any(), eq(trigger))
+            fetchReferenceData(any(), any(), any())
         }
     }
 
     private fun verifyNoFetch() {
         Thread.sleep(NO_FETCH_WAIT_MS)
-        verifyBlocking(referenceRetriever, never()) { fetchReferenceData(any(), any(), any(), any()) }
+        verifyBlocking(referenceRetriever, never()) { fetchReferenceData(any(), any(), any()) }
     }
 
     private fun awaitState(manager: FingerprintTimingManager, predicate: (FingerprintTimingManager.State) -> Boolean) {
