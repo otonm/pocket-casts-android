@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.viewmodel
 
 import androidx.lifecycle.ViewModelStore
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.Folder
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.FolderItem
@@ -24,7 +23,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EventHorizon
 import io.reactivex.Flowable
 import java.time.Instant
 import java.util.Date
@@ -207,7 +205,6 @@ class PodcastsViewModelTest {
             episodeManager = mock(),
             folderManager = folderManager,
             settings = settings,
-            eventHorizon = EventHorizon(TestEventSink()),
             suggestedFoldersManager = suggestedFoldersManager,
             suggestedFoldersPopupPolicy = mock(),
             userManager = userManager,

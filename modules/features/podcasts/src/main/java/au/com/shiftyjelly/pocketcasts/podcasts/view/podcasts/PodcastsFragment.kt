@@ -9,7 +9,6 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import androidx.appcompat.widget.Toolbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,7 +56,6 @@ import androidx.recyclerview.widget.RecyclerView
 import au.com.shiftyjelly.pocketcasts.ads.AdReportFragment
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.ad.AdBanner
 import au.com.shiftyjelly.pocketcasts.compose.ad.rememberAdColors
 import au.com.shiftyjelly.pocketcasts.compose.components.NoContentBanner
@@ -98,27 +96,9 @@ import au.com.shiftyjelly.pocketcasts.views.fragments.TopScrollable
 import au.com.shiftyjelly.pocketcasts.views.helper.NavigationIcon
 import au.com.shiftyjelly.pocketcasts.views.helper.ToolbarColors
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
-import com.automattic.eventhorizon.BannerAdImpressionEvent
-import com.automattic.eventhorizon.BannerAdTappedEvent
-import com.automattic.eventhorizon.CreateFolderSourceType
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FolderChoosePodcastsShownEvent
-import com.automattic.eventhorizon.FolderEditShownEvent
-import com.automattic.eventhorizon.FolderModalOptionType
-import com.automattic.eventhorizon.FolderOptionsButtonTappedEvent
-import com.automattic.eventhorizon.FolderOptionsModalOptionTappedEvent
-import com.automattic.eventhorizon.FolderSortByChangedEvent
-import com.automattic.eventhorizon.PodcastsListDiscoverButtonTappedEvent
-import com.automattic.eventhorizon.PodcastsListFolderButtonTappedEvent
-import com.automattic.eventhorizon.PodcastsListFolderTappedEvent
-import com.automattic.eventhorizon.PodcastsListOptionsButtonTappedEvent
-import com.automattic.eventhorizon.PodcastsListPodcastTappedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import javax.inject.Inject
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.channels.trySendBlocking
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import au.com.shiftyjelly.pocketcasts.images.R as IR
@@ -147,9 +127,6 @@ class PodcastsFragment :
 
     @Inject
     lateinit var settings: Settings
-
-    @Inject
-    lateinit var eventHorizon: EventHorizon
 
     private var podcastOptionsDialog: PodcastsOptionsDialog? = null
     private var folderOptionsDialog: FolderOptionsDialog? = null
@@ -191,7 +168,6 @@ class PodcastsFragment :
             themeType = theme.activeTheme,
             onAdClick = ::openAd,
             onAdOptionsClick = ::openAdReportFlow,
-            onAdImpression = ::trackAdImpression,
         )
         this.bannerAdAdapter = bannerAdAdapter
 
@@ -212,10 +188,6 @@ class PodcastsFragment :
             it.adapter = adapter
             it.addItemDecoration(SpaceItemDecoration())
             ItemTouchHelper(dragAndDropCallback).attachToRecyclerView(it)
-        }
-
-        if (savedInstanceState == null) {
-            viewModel.trackScreenShown()
         }
 
         val toolbar = binding.toolbar
@@ -382,12 +354,6 @@ class PodcastsFragment :
     override fun onMenuItemClick(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.more_options -> {
-                val event = if (folderUuid != null) {
-                    FolderOptionsButtonTappedEvent
-                } else {
-                    PodcastsListOptionsButtonTappedEvent
-                }
-                eventHorizon.track(event)
                 openOptions()
                 true
             }
@@ -398,7 +364,6 @@ class PodcastsFragment :
             }
 
             R.id.create_folder -> {
-                eventHorizon.track(PodcastsListFolderButtonTappedEvent)
                 handleFolderCreation()
                 true
             }
@@ -416,46 +381,22 @@ class PodcastsFragment :
     private fun openOptions() {
         if (folderUuid != null) {
             val folder = viewModel.uiState.value.folder ?: return
-            val onOpenSortOptions = {
-                eventHorizon.track(
-                    FolderOptionsModalOptionTappedEvent(
-                        option = FolderModalOptionType.SortBy,
-                    ),
-                )
-            }
             val onSortTypeChanged = { sort: PodcastsSortType ->
-                eventHorizon.track(
-                    FolderSortByChangedEvent(
-                        sortOrder = sort.analyticsValue,
-                    ),
-                )
                 viewModel.updateFolderSort(folder.uuid, sort)
             }
             val onEditFolder = {
-                eventHorizon.track(
-                    FolderOptionsModalOptionTappedEvent(
-                        option = FolderModalOptionType.EditFolder,
-                    ),
-                )
-                eventHorizon.track(FolderEditShownEvent)
                 val fragment = FolderEditFragment.newInstance(folderUuid = folder.uuid)
                 fragment.show(parentFragmentManager, "edit_folder_card")
             }
             val onAddOrRemovePodcast = {
-                eventHorizon.track(FolderChoosePodcastsShownEvent)
-                eventHorizon.track(
-                    FolderOptionsModalOptionTappedEvent(
-                        option = FolderModalOptionType.AddOrRemovePodcasts,
-                    ),
-                )
                 val fragment = FolderEditPodcastsFragment.newInstance(folderUuid = folder.uuid)
                 fragment.show(parentFragmentManager, "add_podcasts_card")
             }
-            folderOptionsDialog = FolderOptionsDialog(folder, onOpenSortOptions, onSortTypeChanged, onEditFolder, onAddOrRemovePodcast, this, settings).apply {
+            folderOptionsDialog = FolderOptionsDialog(folder, onSortTypeChanged, onEditFolder, onAddOrRemovePodcast, this, settings).apply {
                 show()
             }
         } else {
-            podcastOptionsDialog = PodcastsOptionsDialog(this, settings, eventHorizon).apply {
+            podcastOptionsDialog = PodcastsOptionsDialog(this, settings).apply {
                 show()
             }
         }
@@ -471,7 +412,7 @@ class PodcastsFragment :
 
     private fun showCustomFolderCreation() {
         FolderCreateFragment
-            .newInstance(CreateFolderSourceType.PodcastsList)
+            .newInstance()
             .show(parentFragmentManager, "create_folder_card")
     }
 
@@ -524,29 +465,8 @@ class PodcastsFragment :
     private fun setupEmptyStateView() {
         val folderUuid = folderUuid
 
-        val emptyViewVisibilityFlow = callbackFlow<Boolean> {
-            val view = binding.emptyView
-            var isVisible = view.isVisible
-            send(isVisible)
-
-            val listener = object : ViewTreeObserver.OnGlobalLayoutListener {
-                override fun onGlobalLayout() {
-                    val newVisibility = view.isVisible
-                    if (isVisible != newVisibility) {
-                        isVisible = newVisibility
-                    }
-                    trySendBlocking(isVisible)
-                }
-            }
-            view.viewTreeObserver.addOnGlobalLayoutListener(listener)
-            awaitClose {
-                view.viewTreeObserver.removeOnGlobalLayoutListener(listener)
-            }
-        }
-
         binding.emptyView.setContentWithViewCompositionStrategy {
             val activeAd by viewModel.activeAd.collectAsState()
-            val isViewVisible by emptyViewVisibilityFlow.collectAsState(false)
 
             AppTheme(themeType = theme.activeTheme) {
                 Column(
@@ -564,12 +484,6 @@ class PodcastsFragment :
                             onAdClick = { openAd(ad) },
                             onOptionsClick = { openAdReportFlow(ad) },
                         )
-
-                        LaunchedEffect(ad.id, isViewVisible) {
-                            if (isViewVisible) {
-                                trackAdImpression(ad)
-                            }
-                        }
                     }
 
                     Spacer(
@@ -585,7 +499,6 @@ class PodcastsFragment :
                     } else {
                         NoPodcastsBanner(
                             onClickButton = {
-                                eventHorizon.track(PodcastsListDiscoverButtonTappedEvent)
                                 (activity as FragmentHostListener).openTab(VR.id.navigation_discover)
                             },
                         )
@@ -649,15 +562,11 @@ class PodcastsFragment :
     }
 
     override fun onPodcastClick(podcast: Podcast, view: View) {
-        eventHorizon.track(PodcastsListPodcastTappedEvent)
         val fragment = PodcastFragment.newInstance(podcastUuid = podcast.uuid, sourceView = SourceView.PODCAST_LIST)
         (activity as FragmentHostListener).addFragment(fragment)
     }
 
     override fun onFolderClick(folderUuid: String, isUserInitiated: Boolean) {
-        if (isUserInitiated) {
-            eventHorizon.track(PodcastsListFolderTappedEvent)
-        }
         val fragment = newInstance(folderUuid = folderUuid)
         (activity as FragmentHostListener).addFragment(fragment)
     }
@@ -672,9 +581,6 @@ class PodcastsFragment :
         binding.tooltipComposeView.apply {
             isVisible = true
             setContentWithViewCompositionStrategy {
-                CallOnce {
-                    viewModel.onTooltipShown()
-                }
                 AppTheme(theme.activeTheme) {
                     val configuration = LocalConfiguration.current
                     var toolbarY by remember { mutableIntStateOf(0) }
@@ -724,7 +630,6 @@ class PodcastsFragment :
     }
 
     private fun openAd(ad: BlazeAd) {
-        trackAdTapped(ad)
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW, ad.url.toUri())
             startActivity(intent)
@@ -737,24 +642,6 @@ class PodcastsFragment :
                 .newInstance(ad, podcastColors = null)
                 .show(parentFragmentManager, "ad_report")
         }
-    }
-
-    private fun trackAdImpression(ad: BlazeAd) {
-        eventHorizon.track(
-            BannerAdImpressionEvent(
-                id = ad.id,
-                location = ad.location.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackAdTapped(ad: BlazeAd) {
-        eventHorizon.track(
-            BannerAdTappedEvent(
-                id = ad.id,
-                location = ad.location.analyticsValue,
-            ),
-        )
     }
 
     inner class SpaceItemDecoration : RecyclerView.ItemDecoration() {

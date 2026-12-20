@@ -34,8 +34,4 @@ class BookmarkSearchHandler @Inject constructor(
         // asFlowable() doesn't pick a thread, so keep results and the combineLatest downstream off the main thread
         .flowOn(defaultDispatcher)
         .distinctUntilChanged()
-
-    override fun trackSearchIfNeeded(oldValue: String, newValue: String) {
-        // TODO: Bookmark search tracking
-    }
 }

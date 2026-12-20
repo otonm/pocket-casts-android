@@ -1,11 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.helper.search
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.podcasts.helper.search.SearchHandler.SearchResult
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManagerImpl
-import com.automattic.eventhorizon.EventHorizon
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -26,7 +24,7 @@ class EpisodeSearchHandlerTest {
         on { getEpisodeSearchDebounceMs() } doReturn DEBOUNCE_MS
     }
     private val testDispatcher = StandardTestDispatcher()
-    private val handler = EpisodeSearchHandler(settings, cacheServiceManager, EventHorizon(TestEventSink()), testDispatcher)
+    private val handler = EpisodeSearchHandler(settings, cacheServiceManager, testDispatcher)
 
     private val noSearchResult = SearchResult("", null)
 

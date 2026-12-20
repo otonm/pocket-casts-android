@@ -17,8 +17,6 @@ import androidx.navigation.compose.rememberNavController
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.SharePodcastsPodcastsSelectedEvent
-import com.automattic.eventhorizon.SharePodcastsShownEvent
 import dagger.hilt.android.AndroidEntryPoint
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -51,12 +49,7 @@ class ShareListCreateFragment : BaseFragment() {
                 composable(NavRoutes.PODCASTS) {
                     ShareListCreatePodcastsPage(
                         onCloseClick = { activity?.finish() },
-                        onNextClick = { selectedPodcastsCount ->
-                            viewModel.track(
-                                SharePodcastsPodcastsSelectedEvent(
-                                    count = selectedPodcastsCount.toLong(),
-                                ),
-                            )
+                        onNextClick = {
                             navController.navigate(NavRoutes.TITLE)
                         },
                         viewModel = viewModel,
@@ -83,10 +76,6 @@ class ShareListCreateFragment : BaseFragment() {
                 }
             }
         }
-
-        if (!viewModel.isFragmentChangingConfigurations) {
-            viewModel.track(SharePodcastsShownEvent)
-        }
     }
 
     private fun createShareLink(navController: NavHostController) {
@@ -97,10 +86,5 @@ class ShareListCreateFragment : BaseFragment() {
             onSuccess = { activity?.finish() },
             onFailure = { navController.navigate(NavRoutes.FAILED) },
         )
-    }
-
-    override fun onPause() {
-        super.onPause()
-        viewModel.onFragmentPause(activity?.isChangingConfigurations)
     }
 }

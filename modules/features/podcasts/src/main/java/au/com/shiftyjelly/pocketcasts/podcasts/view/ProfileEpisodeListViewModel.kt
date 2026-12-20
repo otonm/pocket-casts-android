@@ -11,12 +11,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.InformationalBannerViewCreateAccountTapEvent
-import com.automattic.eventhorizon.InformationalBannerViewDismissedEvent
-import com.automattic.eventhorizon.ListeningHistoryClearedEvent
-import com.automattic.eventhorizon.SearchClearedEvent
-import com.automattic.eventhorizon.SearchPerformedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -41,7 +35,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 class ProfileEpisodeListViewModel @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val downloadQueue: DownloadQueue,
-    private val eventHorizon: EventHorizon,
     private val settings: Settings,
     private val userManager: UserManager,
 ) : ViewModel(),
@@ -101,29 +94,12 @@ class ProfileEpisodeListViewModel @Inject constructor(
 
     fun clearAllEpisodeHistory() {
         launch {
-            eventHorizon.track(ListeningHistoryClearedEvent)
             episodeManager.clearAllEpisodeHistory()
         }
     }
 
     fun onSearchQueryChanged(searchQuery: String) {
-        val oldValue = _searchQueryFlow.value
         _searchQueryFlow.value = searchQuery
-
-        val source = mode?.source ?: return
-        if (oldValue.isEmpty() && searchQuery.isNotEmpty()) {
-            eventHorizon.track(
-                SearchPerformedEvent(
-                    source = source.analyticsValue,
-                ),
-            )
-        } else if (oldValue.isNotEmpty() && searchQuery.isEmpty()) {
-            eventHorizon.track(
-                SearchClearedEvent(
-                    source = source.analyticsValue,
-                ),
-            )
-        }
     }
 
     internal val isFreeAccountBannerVisible = combine(
@@ -137,20 +113,7 @@ class ProfileEpisodeListViewModel @Inject constructor(
         initialValue = false,
     )
 
-    internal fun onCreateFreeAccountClick() {
-        eventHorizon.track(
-            InformationalBannerViewCreateAccountTapEvent(
-                source = SourceView.LISTENING_HISTORY.analyticsValue,
-            ),
-        )
-    }
-
     internal fun dismissFreeAccountBanner() {
-        eventHorizon.track(
-            InformationalBannerViewDismissedEvent(
-                source = SourceView.LISTENING_HISTORY.analyticsValue,
-            ),
-        )
         settings.isFreeAccountHistoryBannerDismissed.set(true, updateModifiedAt = true)
     }
 

@@ -9,18 +9,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.SuggestedFoldersManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SuggestedFoldersCreateCustomFolderTappedEvent
-import com.automattic.eventhorizon.SuggestedFoldersPageDismissedEvent
-import com.automattic.eventhorizon.SuggestedFoldersPageShownEvent
-import com.automattic.eventhorizon.SuggestedFoldersPreviewFolderTappedEvent
-import com.automattic.eventhorizon.SuggestedFoldersReplaceFoldersConfirmTappedEvent
-import com.automattic.eventhorizon.SuggestedFoldersReplaceFoldersTappedEvent
-import com.automattic.eventhorizon.SuggestedFoldersUseSuggestedFoldersTappedEvent
-import dagger.assisted.Assisted
-import dagger.assisted.AssistedFactory
-import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -33,15 +23,13 @@ import kotlinx.coroutines.reactive.asFlow
 import kotlinx.coroutines.withContext
 import au.com.shiftyjelly.pocketcasts.models.entity.SuggestedFolder as DbSuggestedFolder
 
-@HiltViewModel(assistedFactory = SuggestedFoldersViewModel.Factory::class)
-class SuggestedFoldersViewModel @AssistedInject constructor(
-    @Assisted private val source: SuggestedFoldersFragment.Source,
+@HiltViewModel
+class SuggestedFoldersViewModel @Inject constructor(
     private val folderManager: FolderManager,
     private val suggestedFoldersManager: SuggestedFoldersManager,
     private val suggestedFoldersPopupPolicy: SuggestedFoldersPopupPolicy,
     private val podcastManager: PodcastManager,
     private val userManager: UserManager,
-    private val eventHorizon: EventHorizon,
     private val notificationManager: NotificationManager,
 ) : ViewModel() {
 
@@ -113,67 +101,6 @@ class SuggestedFoldersViewModel @AssistedInject constructor(
         suggestedFoldersPopupPolicy.markPolicyUsed()
     }
 
-    fun trackPageShown() {
-        eventHorizon.track(
-            SuggestedFoldersPageShownEvent(
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackPageDismissed() {
-        eventHorizon.track(
-            SuggestedFoldersPageDismissedEvent(
-                userType = state.value.signInState.analyticsValue,
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackUseSuggestedFoldersTapped() {
-        eventHorizon.track(
-            SuggestedFoldersUseSuggestedFoldersTappedEvent(
-                userType = state.value.signInState.analyticsValue,
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackCreateCustomFolderTapped() {
-        eventHorizon.track(
-            SuggestedFoldersCreateCustomFolderTappedEvent(
-                userType = state.value.signInState.analyticsValue,
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackReplaceFolderTapped() {
-        eventHorizon.track(
-            SuggestedFoldersReplaceFoldersTappedEvent(
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackReplaceFoldersConfirmationTapped() {
-        eventHorizon.track(
-            SuggestedFoldersReplaceFoldersConfirmTappedEvent(
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackPreviewFolderTapped(folder: SuggestedFolder) {
-        eventHorizon.track(
-            SuggestedFoldersPreviewFolderTappedEvent(
-                folderName = folder.name,
-                podcastCount = folder.podcastIds.size.toLong(),
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
     fun registerFeatureInteraction() = viewModelScope.launch {
         notificationManager.updateUserFeatureInteraction(NewFeaturesAndTipsNotificationType.SmartFolders)
     }
@@ -209,10 +136,5 @@ class SuggestedFoldersViewModel @AssistedInject constructor(
         Idle,
         Applying,
         Applied,
-    }
-
-    @AssistedFactory
-    interface Factory {
-        fun crate(source: SuggestedFoldersFragment.Source): SuggestedFoldersViewModel
     }
 }

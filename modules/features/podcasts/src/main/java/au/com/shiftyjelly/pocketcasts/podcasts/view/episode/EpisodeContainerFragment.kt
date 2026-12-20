@@ -34,8 +34,6 @@ import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.ChaptersShownSource
-import com.automattic.eventhorizon.EpisodeTabType
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.tabs.TabLayoutMediator
@@ -53,7 +51,6 @@ class EpisodeContainerFragment :
     EpisodeFragment.EpisodeLoadedListener {
     companion object {
         private const val NEW_INSTANCE_ARG = "EpisodeContainerFragmentArg"
-        private const val INVALID_TAB_POSITION = -1
 
         fun newInstance(
             episode: PodcastEpisode,
@@ -136,7 +133,6 @@ class EpisodeContainerFragment :
 
     private lateinit var adapter: ViewPagerAdapter
 
-    private val viewModel: EpisodeContainerFragmentViewModel by viewModels()
     private val bookmarksViewModel: BookmarksViewModel by viewModels()
     private val chaptersViewModel by viewModels<ChaptersViewModel>(
         extrasProducer = {
@@ -223,8 +219,6 @@ class EpisodeContainerFragment :
         }.attach()
 
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            private var previousPosition: Int = INVALID_TAB_POSITION
-
             override fun onPageScrollStateChanged(state: Int) {
                 super.onPageScrollStateChanged(state)
                 viewPager.isUserInputEnabled = !bookmarksViewModel.multiSelectHelper.isMultiSelecting
@@ -234,11 +228,6 @@ class EpisodeContainerFragment :
                 super.onPageSelected(position)
                 btnFav.isVisible = adapter.isDetailsTab(position)
                 btnShare.isVisible = adapter.isDetailsTab(position)
-                if (adapter.isChaptersTab(position) && previousPosition != INVALID_TAB_POSITION) {
-                    chaptersViewModel.trackChaptersShown(ChaptersShownSource.EpisodeDetails)
-                }
-                viewModel.onPageSelected(adapter.tabType(position))
-                previousPosition = position
             }
         })
 
@@ -304,19 +293,15 @@ class EpisodeContainerFragment :
 
         private sealed class Section(
             @StringRes val titleRes: Int,
-            val analyticsValue: EpisodeTabType,
         ) {
             data object Details : Section(
                 titleRes = LR.string.details,
-                analyticsValue = EpisodeTabType.Details,
             )
             data object Chapters : Section(
                 titleRes = LR.string.chapters,
-                analyticsValue = EpisodeTabType.Chapters,
             )
             data object Bookmarks : Section(
                 titleRes = LR.string.bookmarks,
-                analyticsValue = EpisodeTabType.Bookmarks,
             )
         }
 
@@ -386,11 +371,7 @@ class EpisodeContainerFragment :
             return sections[position].titleRes
         }
 
-        fun tabType(position: Int) = sections[position].analyticsValue
-
         fun isDetailsTab(position: Int) = sections[position] is Section.Details
-
-        fun isChaptersTab(position: Int) = sections[position] is Section.Chapters
     }
 
     override fun onEpisodeLoaded(state: EpisodeFragment.EpisodeToolbarState) {

@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.podcasts.view.share
 
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -56,8 +55,6 @@ class ShareListIncomingFragment :
         }
     }
 
-    val source get() = SourceView.fromString(arguments?.getString(EXTRA_SOURCE))
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -84,13 +81,6 @@ class ShareListIncomingFragment :
         }
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        if (!viewModel.isFragmentChangingConfigurations) {
-            viewModel.trackIncomingShareListShown(source)
-        }
-    }
-
     override fun onCloseClick() {
         requireActivity().onBackPressedDispatcher.onBackPressed()
     }
@@ -102,7 +92,6 @@ class ShareListIncomingFragment :
 
     override fun onSubscribeClick(podcast: Podcast) {
         viewModel.subscribeToPodcast(podcast.uuid)
-        viewModel.trackPodcastSubscribed(podcast.uuid)
     }
 
     override fun onUnsubscribeClick(podcast: Podcast) {
@@ -113,7 +102,6 @@ class ShareListIncomingFragment :
                 titleId = LR.string.unsubscribe,
                 click = {
                     viewModel.unsubscribeFromPodcast(uuid)
-                    viewModel.trackPodcastUnsubscribed(uuid)
                 },
             )
         activity?.supportFragmentManager?.let {
@@ -122,16 +110,9 @@ class ShareListIncomingFragment :
     }
 
     override fun onSubscribeToAllClick(podcasts: List<Podcast>) {
-        viewModel.trackIncomingShareListSubscribeAll(podcasts.size)
         for (podcastHeader in podcasts) {
             val uuid = podcastHeader.uuid
             viewModel.subscribeToPodcast(uuid)
-            viewModel.trackPodcastSubscribed(uuid)
         }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        viewModel.onFragmentPause(activity?.isChangingConfigurations)
     }
 }

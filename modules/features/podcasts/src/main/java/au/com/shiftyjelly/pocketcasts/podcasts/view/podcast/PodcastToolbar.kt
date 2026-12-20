@@ -58,7 +58,6 @@ internal fun PodcastToolbar(
     title: String,
     @FloatRange(0.0, 1.0) transparencyProgress: Float,
     onGoBack: () -> Unit,
-    onChromeCast: () -> Unit,
     onShare: () -> Unit,
     onBackgroundColorChange: (Color) -> Unit,
     modifier: Modifier = Modifier,
@@ -109,7 +108,6 @@ internal fun PodcastToolbar(
                         onClick = {
                             scope.launch {
                                 performMediaRouteClick.emit(Unit)
-                                onChromeCast()
                             }
                         },
                     )
@@ -231,7 +229,6 @@ private fun PodcastToolbarPreview(
                 title = "Transparent",
                 transparencyProgress = 1f,
                 onGoBack = {},
-                onChromeCast = {},
                 onShare = {},
                 onBackgroundColorChange = {},
             )
@@ -239,7 +236,6 @@ private fun PodcastToolbarPreview(
                 title = "Semi Transparent",
                 transparencyProgress = 0.5f,
                 onGoBack = {},
-                onChromeCast = {},
                 onShare = {},
                 onBackgroundColorChange = {},
             )
@@ -247,7 +243,6 @@ private fun PodcastToolbarPreview(
                 title = "Opaque",
                 transparencyProgress = 0f,
                 onGoBack = {},
-                onChromeCast = {},
                 onShare = {},
                 onBackgroundColorChange = {},
             )

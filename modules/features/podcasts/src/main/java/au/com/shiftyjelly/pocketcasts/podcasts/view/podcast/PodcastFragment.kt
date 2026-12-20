@@ -95,25 +95,6 @@ import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeActionViewModel
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowActions
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeSource
 import au.com.shiftyjelly.pocketcasts.views.swipe.handleAction
-import com.automattic.eventhorizon.DiscoverFeaturedPodcastSubscribedEvent
-import com.automattic.eventhorizon.DiscoverListEpisodeTappedEvent
-import com.automattic.eventhorizon.DiscoverListPodcastSubscribedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FolderChooseFolderTappedEvent
-import com.automattic.eventhorizon.FolderChooseShownEvent
-import com.automattic.eventhorizon.FolderPodcastModalOptionTappedEvent
-import com.automattic.eventhorizon.FolderPodcastModalOptionType
-import com.automattic.eventhorizon.PodcastScreenCategoryTappedEvent
-import com.automattic.eventhorizon.PodcastScreenFolderTappedEvent
-import com.automattic.eventhorizon.PodcastScreenNetworkTappedEvent
-import com.automattic.eventhorizon.PodcastScreenOptionsTappedEvent
-import com.automattic.eventhorizon.PodcastScreenPodcastDetailsLinkTappedEvent
-import com.automattic.eventhorizon.PodcastScreenSettingsTappedEvent
-import com.automattic.eventhorizon.PodcastScreenShareTappedEvent
-import com.automattic.eventhorizon.PodcastScreenShownEvent
-import com.automattic.eventhorizon.PodcastScreenSubscribeTappedEvent
-import com.automattic.eventhorizon.PodcastScreenToggleSummaryEvent
-import com.automattic.eventhorizon.PodcastScreenUnsubscribeTappedEvent
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
@@ -173,9 +154,6 @@ class PodcastFragment : BaseFragment() {
 
     @Inject
     lateinit var coilManager: CoilManager
-
-    @Inject
-    lateinit var eventHorizon: EventHorizon
 
     @Inject
     lateinit var colorAnalyzer: PodcastImageColorAnalyzer
@@ -275,26 +253,6 @@ class PodcastFragment : BaseFragment() {
     override var statusBarIconColor: StatusBarIconColor = StatusBarIconColor.Light
 
     private val onSubscribeClicked: () -> Unit = {
-        fromListUuid?.let { fromListUuid ->
-            eventHorizon.track(
-                DiscoverListPodcastSubscribedEvent(
-                    listId = fromListUuid,
-                    podcastUuid = podcastUuid,
-                    listDatetime = fromListDate,
-                ),
-            )
-        }
-        if (featuredPodcast) {
-            viewModel.podcast.value?.uuid?.let { podcastUuid ->
-                eventHorizon.track(
-                    DiscoverFeaturedPodcastSubscribedEvent(
-                        podcastUuid = podcastUuid,
-                    ),
-                )
-            }
-        }
-        eventHorizon.track(PodcastScreenSubscribeTappedEvent)
-
         viewModel.subscribeToPodcast()
     }
 
@@ -306,7 +264,6 @@ class PodcastFragment : BaseFragment() {
                 1 -> getString(LR.string.podcast_unsubscribe_downloaded_file_singular)
                 else -> getString(LR.string.podcast_unsubscribe_downloaded_file_plural, downloaded)
             }
-            eventHorizon.track(PodcastScreenUnsubscribeTappedEvent)
             val dialog = ConfirmationDialog().setButtonType(ConfirmationDialog.ButtonType.Danger(getString(LR.string.unsubscribe)))
                 .setTitle(title)
                 .setSummary(getString(LR.string.podcast_unsubscribe_warning))
@@ -355,15 +312,6 @@ class PodcastFragment : BaseFragment() {
     }
 
     private val onRowClicked: (PodcastEpisode) -> Unit = { episode ->
-        fromListUuid?.let { listUuid ->
-            eventHorizon.track(
-                DiscoverListEpisodeTappedEvent(
-                    listId = listUuid,
-                    podcastUuid = episode.podcastUuid,
-                    episodeUuid = episode.uuid,
-                ),
-            )
-        }
         val episodeCard = EpisodeContainerFragment.newInstance(
             episode = episode,
             source = EpisodeViewSource.PODCAST_SCREEN,
@@ -471,7 +419,6 @@ class PodcastFragment : BaseFragment() {
     }
 
     private val onEpisodesOptionsClicked: () -> Unit = {
-        eventHorizon.track(PodcastScreenOptionsTappedEvent)
         var optionsDialog = OptionsDialog()
             .addTextOption(
                 titleId = LR.string.podcast_refresh_episodes,
@@ -547,7 +494,6 @@ class PodcastFragment : BaseFragment() {
 
     private val onFoldersClicked: () -> Unit = {
         lifecycleScope.launch {
-            eventHorizon.track(PodcastScreenFolderTappedEvent)
             val isSignedInAsPlusOrPatron = viewModel.signInState.value?.isSignedInAsPlusOrPatron == true
             if (!isSignedInAsPlusOrPatron) {
                 OnboardingLauncher.openOnboardingFlow(requireActivity(), OnboardingFlow.Upsell(OnboardingUpgradeSource.FOLDERS_PODCAST_SCREEN))
@@ -555,39 +501,22 @@ class PodcastFragment : BaseFragment() {
             }
             val folder = viewModel.getFolder()
             if (folder == null) {
-                eventHorizon.track(FolderChooseShownEvent)
                 FolderChooserFragment
                     .newInstance(viewModel.podcastUuid)
                     .show(parentFragmentManager, "folder_chooser_fragment")
                 return@launch
             }
-            eventHorizon.track(FolderChooseFolderTappedEvent)
             val dialog = PodcastFolderOptionsDialog(
                 folder = folder,
                 onRemoveFolder = {
-                    eventHorizon.track(
-                        FolderPodcastModalOptionTappedEvent(
-                            option = FolderPodcastModalOptionType.Remove,
-                        ),
-                    )
                     viewModel.removeFromFolder()
                 },
                 onChangeFolder = {
-                    eventHorizon.track(
-                        FolderPodcastModalOptionTappedEvent(
-                            option = FolderPodcastModalOptionType.Change,
-                        ),
-                    )
                     FolderChooserFragment
                         .newInstance(viewModel.podcastUuid)
                         .show(parentFragmentManager, "folder_chooser_fragment")
                 },
                 onOpenFolder = {
-                    eventHorizon.track(
-                        FolderPodcastModalOptionTappedEvent(
-                            option = FolderPodcastModalOptionType.GoTo,
-                        ),
-                    )
                     val fragment = PodcastsFragment.newInstance(folderUuid = folder.uuid)
                     (activity as FragmentHostListener).addFragment(fragment)
                 },
@@ -604,7 +533,6 @@ class PodcastFragment : BaseFragment() {
     }
 
     private val onDonateClicked: (Uri?) -> Unit = { uri ->
-        viewModel.onDonateClicked()
         uri?.let {
             openUrl(it.toString())
         } ?: run {
@@ -614,7 +542,6 @@ class PodcastFragment : BaseFragment() {
 
     private val onSettingsClicked: () -> Unit = callback@{
         val podcast = viewModel.podcast.value ?: return@callback
-        eventHorizon.track(PodcastScreenSettingsTappedEvent)
         val fragment = PodcastSettingsFragment.newInstance(
             uuid = podcast.uuid,
             title = podcast.title,
@@ -680,16 +607,11 @@ class PodcastFragment : BaseFragment() {
 
     private fun onHeadsetSettingsClicked() {
         val fragmentHostListener = (activity as? FragmentHostListener)
-        viewModel.onHeadsetSettingsClicked()
         fragmentHostListener?.apply {
             openTab(VR.id.navigation_profile)
             addFragment(SettingsFragment())
             addFragment(HeadphoneControlsSettingsFragment())
         }
-    }
-
-    private fun onGetBookmarksClicked() {
-        viewModel.onGetBookmarksClicked()
     }
 
     private val args get() = requireArguments().requireParcelable<PodcastFragmentArgs>(NEW_INSTANCE_ARGS)
@@ -700,14 +622,8 @@ class PodcastFragment : BaseFragment() {
     private val sourceView: SourceView
         get() = args.sourceView
 
-    private val featuredPodcast: Boolean
-        get() = args.featuredPodcast
-
     private val fromListUuid: String?
         get() = args.fromListUuid
-
-    private val fromListDate: String
-        get() = args.fromListDate.orEmpty()
 
     private var lastSearchTerm: String? = null
 
@@ -715,13 +631,6 @@ class PodcastFragment : BaseFragment() {
         super.onCreate(savedInstanceState)
 
         adapter?.fromListUuid = fromListUuid
-        if (savedInstanceState == null) {
-            eventHorizon.track(
-                PodcastScreenShownEvent(
-                    source = sourceView.analyticsValue,
-                ),
-            )
-        }
     }
 
     var artworkDominantColor: Color? = null
@@ -736,9 +645,6 @@ class PodcastFragment : BaseFragment() {
         toolbarController.setUpToolbar(
             view = binding.toolbar,
             theme = theme,
-            onChromeCast = {
-                chromeCastAnalytics.trackChromeCastViewShown()
-            },
             onShare = {
                 share()
             },
@@ -786,16 +692,8 @@ class PodcastFragment : BaseFragment() {
             onBookmarkSwipeDelete = ::onSwipeDeleteBookmarkClick,
             ratingsViewModel = ratingsViewModel,
             onHeadsetSettingsClicked = ::onHeadsetSettingsClicked,
-            onGetBookmarksClicked = ::onGetBookmarksClicked,
             onChangeHeaderExpanded = { uuid, isExpanded ->
                 viewModel.updateIsHeaderExpanded(uuid, isExpanded)
-            },
-            onDescriptionExpanded = { isExpanded ->
-                eventHorizon.track(
-                    PodcastScreenToggleSummaryEvent(
-                        isExpanded = isExpanded,
-                    ),
-                )
             },
             onClickRating = { podcast ->
                 ratingsViewModel.onRatingStarsTapped(
@@ -806,11 +704,6 @@ class PodcastFragment : BaseFragment() {
             onClickCategory = { podcast ->
                 val categoryId = podcast.getFirstCategoryId()
                 if (categoryId != null) {
-                    eventHorizon.track(
-                        PodcastScreenCategoryTappedEvent(
-                            category = podcast.getFirstCategoryUnlocalised(),
-                        ),
-                    )
                     categoriesManager.selectCategory(categoryId)
                     val hostListener = (requireActivity() as FragmentHostListener)
                     hostListener.closeToRoot()
@@ -820,12 +713,6 @@ class PodcastFragment : BaseFragment() {
             onClickNetwork = { podcast ->
                 val listId = podcast.networkListId
                 if (listId != null) {
-                    eventHorizon.track(
-                        PodcastScreenNetworkTappedEvent(
-                            podcastUuid = podcast.uuid,
-                            listId = listId,
-                        ),
-                    )
                     (requireActivity() as FragmentHostListener).openNetworkPage(
                         listId = listId,
                         title = podcast.author,
@@ -836,11 +723,6 @@ class PodcastFragment : BaseFragment() {
             onClickWebsite = { podcast ->
                 podcast.podcastUrl?.let { url ->
                     if (url.isNotBlank()) {
-                        eventHorizon.track(
-                            PodcastScreenPodcastDetailsLinkTappedEvent(
-                                podcastUuid = podcast.uuid,
-                            ),
-                        )
                         try {
                             var uri = Uri.parse(url)
                             if (uri.scheme.isNullOrBlank() && !url.contains("://")) {
@@ -859,19 +741,17 @@ class PodcastFragment : BaseFragment() {
                     updateStausBarForBackground()
                 }
             },
-            onRecommendedPodcastClicked = { podcastUuid, listDate ->
-                viewModel.onRecommendedPodcastClicked(podcastUuid = podcastUuid, listDate = listDate)
+            onRecommendedPodcastClicked = { podcastUuid ->
                 val fragment = newInstance(podcastUuid = podcastUuid, fromListUuid = "recommendations_podcast", sourceView = sourceView)
                 (activity as FragmentHostListener).addFragment(fragment)
             },
-            onRecommendedPodcastSubscribeClicked = { podcastUuid, listDate ->
-                viewModel.onRecommendedPodcastSubscribeClicked(podcastUuid = podcastUuid, listDate = listDate)
+            onRecommendedPodcastSubscribeClicked = { podcastUuid ->
+                viewModel.onRecommendedPodcastSubscribeClicked(podcastUuid = podcastUuid)
             },
             onPodrollHeaderClicked = {
                 showPodrollInformationModal()
             },
             onPodrollPodcastClicked = { podcastUuid ->
-                viewModel.onPodrollPodcastClicked(podcastUuid = podcastUuid)
                 val fragment = newInstance(podcastUuid = podcastUuid, fromListUuid = "podroll", sourceView = sourceView)
                 (activity as FragmentHostListener).addFragment(fragment)
             },
@@ -927,7 +807,6 @@ class PodcastFragment : BaseFragment() {
     }
 
     private fun showPodrollInformationModal() {
-        viewModel.onPodrollInformationModalShown()
         val dialog = ConfirmationDialog()
             .setIconId(R.drawable.ic_author)
             .setTitle(getString(LR.string.podroll_information_title))
@@ -998,7 +877,6 @@ class PodcastFragment : BaseFragment() {
     private fun onShareBookmarkClick() {
         lifecycleScope.launch {
             val (podcast, episode, bookmark) = viewModel.getSharedBookmark() ?: return@launch
-            viewModel.onBookmarkShare(podcast.uuid, episode.uuid, sourceView)
             val timestamp = bookmark.timeSecs.seconds
             ShareEpisodeTimestampFragment
                 .forBookmark(episode, timestamp, podcast.backgroundColor, SourceView.PODCAST_SCREEN)
@@ -1011,7 +889,6 @@ class PodcastFragment : BaseFragment() {
             val shared = viewModel.getSharedBookmark(bookmark)
             settleRow()
             val (podcast, episode, sharedBookmark) = shared ?: return@launch
-            viewModel.onBookmarkShare(podcast.uuid, episode.uuid, sourceView)
             ShareEpisodeTimestampFragment
                 .forBookmark(episode, sharedBookmark.timeSecs.seconds, podcast.backgroundColor, SourceView.PODCAST_SCREEN)
                 .show(parentFragmentManager, "share_screen")
@@ -1285,8 +1162,6 @@ class PodcastFragment : BaseFragment() {
     private fun share() {
         val podcast = viewModel.podcast.value ?: return
 
-        eventHorizon.track(PodcastScreenShareTappedEvent)
-
         if (!podcast.canShare) {
             showSnackBar(message = getString(LR.string.sharing_is_not_available_for_private_podcasts))
             return
@@ -1409,7 +1284,6 @@ private class ToolbarController {
     fun setUpToolbar(
         view: ComposeView,
         theme: Theme,
-        onChromeCast: () -> Unit,
         onShare: () -> Unit,
         onNavigateBack: () -> Unit,
         onLongClick: () -> Unit,
@@ -1424,7 +1298,6 @@ private class ToolbarController {
                     title = text,
                     transparencyProgress = toolbarTransparencyProgress,
                     onGoBack = onNavigateBack,
-                    onChromeCast = onChromeCast,
                     onShare = onShare,
                     onBackgroundColorChange = {
                         color = it

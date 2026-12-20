@@ -21,7 +21,7 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @Composable
 fun ShareListCreatePodcastsPage(
     onCloseClick: () -> Unit,
-    onNextClick: (Int) -> Unit,
+    onNextClick: () -> Unit,
     viewModel: ShareListCreateViewModel,
     modifier: Modifier = Modifier,
 ) {
@@ -33,7 +33,7 @@ fun ShareListCreatePodcastsPage(
             onNavigationClick = onCloseClick,
             actions = {
                 IconButton(
-                    onClick = { onNextClick(state.selectedPodcasts.size) },
+                    onClick = { onNextClick() },
                     enabled = state.selectedPodcasts.isNotEmpty(),
                 ) {
                     Icon(

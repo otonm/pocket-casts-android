@@ -35,10 +35,7 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireString
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.CreateFolderSourceType
-import com.automattic.eventhorizon.SuggestedFolderSourceType
 import dagger.hilt.android.AndroidEntryPoint
-import dagger.hilt.android.lifecycle.withCreationCallback
 import kotlinx.parcelize.Parcelize
 import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.images.R as VR
@@ -64,13 +61,7 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
 
     private val args get() = requireArguments().requireParcelable<Args>(ARGS_KEY)
 
-    private val viewModel by viewModels<SuggestedFoldersViewModel>(
-        extrasProducer = {
-            defaultViewModelCreationExtras.withCreationCallback<SuggestedFoldersViewModel.Factory> { factory ->
-                factory.crate(args.source)
-            }
-        },
-    )
+    private val viewModel: SuggestedFoldersViewModel by viewModels()
 
     private val onboardingLauncher = registerForActivityResult(OnboardingActivityContract()) { result ->
         when (result) {
@@ -98,7 +89,6 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
         savedInstanceState: Bundle?,
     ) = content {
         CallOnce {
-            viewModel.trackPageShown()
             viewModel.registerFeatureInteraction()
         }
 
@@ -127,7 +117,6 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
                         onActionClick = { state.action?.let { handleSuggestedAction(it, state.signInState.isSignedInAsPlusOrPatron) } },
                         onCreateCustomFolderClick = { handleCustomFolderCreation(state.signInState.isSignedInAsPlusOrPatron) },
                         onFolderClick = { folder ->
-                            viewModel.trackPreviewFolderTapped(folder)
                             navController.navigate(SuggestedFoldersNavRoutes.folderDetailsDestination(folder.name))
                         },
                         onCloseClick = ::dismiss,
@@ -164,8 +153,6 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
         if (isDismissingWithoutAction()) {
-            viewModel.trackPageDismissed()
-
             if (args.source == Source.Popup) {
                 viewModel.markPopupAsDismissed()
             }
@@ -180,10 +167,9 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
     private fun isDismissingWithoutAction() = !requireActivity().isChangingConfigurations && !isFinalizingActionUsed
 
     private fun handleCustomFolderCreation(isUserPlusOrPatreon: Boolean) {
-        viewModel.trackCreateCustomFolderTapped()
         if (isUserPlusOrPatreon) {
             FolderCreateFragment
-                .newInstance(source = CreateFolderSourceType.SuggestedFolders)
+                .newInstance()
                 .show(parentFragmentManager, "create_folder_card")
             finalizeAndDismiss()
         } else {
@@ -195,17 +181,14 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
         if (isUserPlusOrPatreon) {
             when (action) {
                 SuggestedAction.UseFolders -> {
-                    viewModel.trackUseSuggestedFoldersTapped()
                     viewModel.useSuggestedFolders()
                 }
 
                 SuggestedAction.ReplaceFolders -> {
-                    viewModel.trackReplaceFolderTapped()
                     showConfirmationDialog()
                 }
             }
         } else {
-            viewModel.trackUseSuggestedFoldersTapped()
             launchOnboarding(SuggestedFoldersAction.UseSuggestion)
         }
     }
@@ -222,7 +205,6 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
             .setTitle(getString(LR.string.suggested_folders_replace_folders_confirmation_tittle))
             .setSummary(getString(LR.string.suggested_folders_replace_folders_confirmation_description))
             .setOnConfirm {
-                viewModel.trackReplaceFoldersConfirmationTapped()
                 viewModel.useSuggestedFolders()
             }
             .setIconId(VR.drawable.ic_replace)
@@ -247,18 +229,10 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
         }
     }
 
-    enum class Source(
-        val analyticsValue: SuggestedFolderSourceType,
-    ) {
-        Popup(
-            analyticsValue = SuggestedFolderSourceType.Popup,
-        ),
-        ToolbarButton(
-            analyticsValue = SuggestedFolderSourceType.PodcastsList,
-        ),
-        DEEPLINK(
-            analyticsValue = SuggestedFolderSourceType.Deeplink,
-        ),
+    enum class Source {
+        Popup,
+        ToolbarButton,
+        DEEPLINK,
     }
 
     @Parcelize

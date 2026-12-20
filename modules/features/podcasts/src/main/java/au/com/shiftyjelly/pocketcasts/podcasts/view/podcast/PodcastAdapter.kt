@@ -143,17 +143,15 @@ class PodcastAdapter(
     private val onBookmarkSwipeShare: (Bookmark, settleRow: () -> Unit) -> Unit,
     private val onBookmarkSwipeDelete: (Bookmark, settleRow: () -> Unit) -> Unit,
     private val onHeadsetSettingsClicked: () -> Unit,
-    private val onGetBookmarksClicked: () -> Unit,
     private val onChangeHeaderExpanded: (String, Boolean) -> Unit,
-    private val onDescriptionExpanded: (Boolean) -> Unit,
     private val onClickRating: (Podcast) -> Unit,
     private val onClickCategory: (Podcast) -> Unit,
     private val onClickNetwork: (Podcast) -> Unit,
     private val onClickWebsite: (Podcast) -> Unit,
     private val onArtworkAvailable: (Podcast) -> Unit,
     private val onRecommendedRetryClicked: () -> Unit,
-    private val onRecommendedPodcastClicked: (String, String) -> Unit,
-    private val onRecommendedPodcastSubscribeClicked: (String, String) -> Unit,
+    private val onRecommendedPodcastClicked: (String) -> Unit,
+    private val onRecommendedPodcastSubscribeClicked: (String) -> Unit,
     private val onPodrollHeaderClicked: () -> Unit,
     private val onPodrollPodcastClicked: (String) -> Unit,
     private val onPodrollPodcastSubscribeClicked: (String) -> Unit,
@@ -213,10 +211,9 @@ class PodcastAdapter(
     object LoadingRow
 
     data class RecommendedPodcast(
-        val listDate: String,
         val podcast: DiscoverPodcast,
-        val onRowClick: (podcastUuid: String, listDate: String) -> Unit,
-        val onSubscribeClick: (podcastUuid: String, listDate: String) -> Unit,
+        val onRowClick: (podcastUuid: String) -> Unit,
+        val onSubscribeClick: (podcastUuid: String) -> Unit,
     )
 
     enum class HeaderType {
@@ -285,7 +282,6 @@ class PodcastAdapter(
                 },
                 onToggleDescription = {
                     isDescriptionExpanded = !isDescriptionExpanded
-                    onDescriptionExpanded(isDescriptionExpanded)
                     notifyItemChanged(0)
                 },
                 onLongClickArtwork = {
@@ -306,7 +302,7 @@ class PodcastAdapter(
 
             VIEW_TYPE_BOOKMARK_HEADER -> BookmarkHeaderViewHolder(ComposeView(parent.context), theme)
 
-            VIEW_TYPE_BOOKMARK_UPSELL -> BookmarkUpsellViewHolder(ComposeView(parent.context), onGetBookmarksClicked, theme)
+            VIEW_TYPE_BOOKMARK_UPSELL -> BookmarkUpsellViewHolder(ComposeView(parent.context), theme)
 
             VIEW_TYPE_EMPTY_LIST -> EmptyListViewHolder(ComposeView(parent.context), theme)
 
@@ -686,10 +682,9 @@ class PodcastAdapter(
                         podroll.forEachIndexed { index, podcast ->
                             add(
                                 RecommendedPodcast(
-                                    listDate = list.date ?: "",
                                     podcast = podcast,
-                                    onRowClick = { podcastUuid, _ -> onPodrollPodcastClicked(podcastUuid) },
-                                    onSubscribeClick = { podcastUuid, _ -> onPodrollPodcastSubscribeClicked(podcastUuid) },
+                                    onRowClick = onPodrollPodcastClicked,
+                                    onSubscribeClick = onPodrollPodcastSubscribeClicked,
                                 ),
                             )
                         }
@@ -707,7 +702,6 @@ class PodcastAdapter(
                         podcasts.forEachIndexed { index, podcast ->
                             add(
                                 RecommendedPodcast(
-                                    listDate = list.date ?: "",
                                     podcast = podcast,
                                     onRowClick = onRecommendedPodcastClicked,
                                     onSubscribeClick = onRecommendedPodcastSubscribeClicked,

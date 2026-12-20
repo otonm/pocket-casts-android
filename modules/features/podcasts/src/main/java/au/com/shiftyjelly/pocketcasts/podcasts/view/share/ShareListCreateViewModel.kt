@@ -7,11 +7,6 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.servers.list.ListServiceManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SharePodcastsListPublishFailedEvent
-import com.automattic.eventhorizon.SharePodcastsListPublishStartedEvent
-import com.automattic.eventhorizon.SharePodcastsListPublishSucceededEvent
-import com.automattic.eventhorizon.Trackable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,9 +18,7 @@ import timber.log.Timber
 class ShareListCreateViewModel @Inject constructor(
     private val podcastManager: PodcastManager,
     private val listServiceManager: ListServiceManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
-    var isFragmentChangingConfigurations: Boolean = false
     data class State(
         val title: String = "",
         val description: String = "",
@@ -84,11 +77,6 @@ class ShareListCreateViewModel @Inject constructor(
         val description = stateValue.description
 
         val selectedPodcasts = stateValue.selectedPodcastsOrdered
-        track(
-            SharePodcastsListPublishStartedEvent(
-                count = selectedPodcasts.size.toLong(),
-            ),
-        )
         onBefore()
         viewModelScope.launch {
             try {
@@ -103,30 +91,12 @@ class ShareListCreateViewModel @Inject constructor(
                     putExtra(Intent.EXTRA_TEXT, url)
                 }
                 context.startActivity(Intent.createChooser(intent, label), null)
-                track(
-                    SharePodcastsListPublishSucceededEvent(
-                        count = selectedPodcasts.size.toLong(),
-                    ),
-                )
 
                 onSuccess()
             } catch (ex: Exception) {
                 Timber.e(ex)
-                track(
-                    SharePodcastsListPublishFailedEvent(
-                        count = selectedPodcasts.size.toLong(),
-                    ),
-                )
                 onFailure()
             }
         }
-    }
-
-    fun onFragmentPause(isChangingConfigurations: Boolean?) {
-        isFragmentChangingConfigurations = isChangingConfigurations ?: false
-    }
-
-    fun track(event: Trackable) {
-        eventHorizon.track(event)
     }
 }

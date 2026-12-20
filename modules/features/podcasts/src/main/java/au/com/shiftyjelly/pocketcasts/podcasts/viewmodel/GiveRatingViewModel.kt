@@ -12,12 +12,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.ratings.RatingsManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.NotAllowedToRateScreenDismissedEvent
-import com.automattic.eventhorizon.NotAllowedToRateScreenShownEvent
-import com.automattic.eventhorizon.RatingScreenDismissedEvent
-import com.automattic.eventhorizon.RatingScreenShownEvent
-import com.automattic.eventhorizon.RatingScreenSubmitTappedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Date
 import javax.inject.Inject
@@ -30,11 +24,8 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 class GiveRatingViewModel @Inject constructor(
     private val podcastManager: PodcastManager,
     private val ratingManager: RatingsManager,
-    private val eventHorizon: EventHorizon,
     private val syncManager: SyncManager,
 ) : ViewModel() {
-
-    private var shouldTrackDismissedEvent = false
 
     companion object {
         const val TAG = "GiveRating"
@@ -156,16 +147,7 @@ class GiveRatingViewModel @Inject constructor(
             return
         }
 
-        shouldTrackDismissedEvent = false
-
         val stars = (state.value as State.Loaded).currentSelectedRate
-
-        eventHorizon.track(
-            RatingScreenSubmitTappedEvent(
-                uuid = (state.value as State.Loaded).podcastUuid,
-                stars = stars.value.toLong(),
-            ),
-        )
 
         val result = ratingManager.submitPodcastRating(UserPodcastRating(podcastUuid, stars.value, Date()))
 
@@ -186,36 +168,6 @@ class GiveRatingViewModel @Inject constructor(
             throw IllegalStateException("Cannot set stars when state is not Loaded")
         }
         _state.value = stateValue.copy(_currentSelectedRate = stars)
-    }
-
-    fun trackOnGiveRatingScreenShown(uuid: String) {
-        shouldTrackDismissedEvent = true
-        eventHorizon.track(
-            RatingScreenShownEvent(
-                uuid = uuid,
-            ),
-        )
-    }
-
-    fun trackOnNotAllowedToRateScreenShown(uuid: String) {
-        shouldTrackDismissedEvent = true
-        eventHorizon.track(
-            NotAllowedToRateScreenShownEvent(
-                uuid = uuid,
-            ),
-        )
-    }
-
-    fun trackRatingDismissedEvent() {
-        if (shouldTrackDismissedEvent) {
-            eventHorizon.track(RatingScreenDismissedEvent)
-        }
-    }
-
-    fun trackNotAllowedDismissedEvent() {
-        if (shouldTrackDismissedEvent) {
-            eventHorizon.track(NotAllowedToRateScreenDismissedEvent)
-        }
     }
 }
 

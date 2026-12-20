@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.view
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.localization.R
 import au.com.shiftyjelly.pocketcasts.models.converter.SafeDate
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -12,7 +11,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
 import io.reactivex.Flowable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -202,7 +200,6 @@ class ProfileEpisodeListViewModelTest {
         viewModel = ProfileEpisodeListViewModel(
             episodeManager = episodeManager,
             downloadQueue = mock(),
-            eventHorizon = EventHorizon(TestEventSink()),
             settings = settings,
             userManager = userManager,
         )

@@ -18,7 +18,6 @@ import androidx.core.content.PermissionChecker
 import androidx.fragment.app.viewModels
 import androidx.fragment.compose.content
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.podcasts.viewmodel.notifications.EnableNotificationsPromptViewModel
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
@@ -40,7 +39,6 @@ internal class EnableNotificationsPromptFragment : BaseDialogFragment() {
     }
 
     private val permissionRequester = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        viewModel.reportNotificationRequestResult(granted)
         if (!granted) {
             viewModel.handleDismissedByUser()
         }
@@ -62,10 +60,6 @@ internal class EnableNotificationsPromptFragment : BaseDialogFragment() {
                     is EnableNotificationsPromptViewModel.UiMessage.Dismiss -> finalizeAndDismiss()
                 }
             }
-        }
-
-        CallOnce {
-            viewModel.reportShown()
         }
 
         val state = viewModel.stateFlow.collectAsStateWithLifecycle().value
@@ -123,7 +117,6 @@ internal class EnableNotificationsPromptFragment : BaseDialogFragment() {
 
                 else -> {
                     permissionRequester.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    viewModel.reportNotificationsOptInShown()
                 }
             }
         }
