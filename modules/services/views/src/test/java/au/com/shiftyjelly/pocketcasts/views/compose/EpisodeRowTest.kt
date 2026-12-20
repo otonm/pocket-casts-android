@@ -26,7 +26,6 @@ import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButton
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeAction
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowActions
-import com.automattic.eventhorizon.EventHorizon
 import com.google.android.material.checkbox.MaterialCheckBox
 import java.util.Date
 import org.junit.Assert.assertEquals
@@ -88,7 +87,7 @@ class EpisodeRowTest {
                         rowData = rowData,
                         imageRequestFactory = PocketCastsImageRequestFactory(context),
                         swipeActions = { SwipeRowActions(ltr1 = SwipeAction.AddToUpNextTop) },
-                        trailing = EpisodeRowTrailing.PlayButton(listener, EventHorizon {}),
+                        trailing = EpisodeRowTrailing.PlayButton(listener),
                         onClick = { calls += "click" },
                         onLongClick = { calls += "longClick" },
                         onSwipeAction = { action -> calls += "swipe $action" },

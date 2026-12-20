@@ -12,7 +12,6 @@ import au.com.shiftyjelly.pocketcasts.views.dialog.HiltShimApplication
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBookmarksHelper
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectEpisodesHelper
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectHelper
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +45,6 @@ class MultiSelectControllerTest {
         playbackManager = mock(),
         downloadQueue = mock(),
         settings = mock<Settings> { on { multiSelectItemsFlow } doReturn MutableStateFlow(emptyList()) },
-        eventHorizon = EventHorizon {},
         applicationScope = mock<CoroutineScope>(),
         crashLogging = mock(),
         shareDialogFactory = mock(),

@@ -17,8 +17,6 @@ import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BatteryRestrictionsSettingsFragment
-import com.automattic.eventhorizon.EpisodeUploadQueuedEvent
-import com.automattic.eventhorizon.EventHorizon
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.qualifiers.ActivityContext
 import java.util.Locale
@@ -35,7 +33,6 @@ class WarningsHelper @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val playbackManager: PlaybackManager,
     private val userEpisodeManager: UserEpisodeManager,
-    private val eventHorizon: EventHorizon,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
 
@@ -101,12 +98,6 @@ class WarningsHelper @Inject constructor(
 
                 if (!it.isUploaded && !it.isQueuedForUpload && !it.isUploading) {
                     userEpisodeManager.uploadToServer(it, waitForWifi)
-                    eventHorizon.track(
-                        EpisodeUploadQueuedEvent(
-                            episodeUuid = it.uuid,
-                            source = source.analyticsValue,
-                        ),
-                    )
                 }
             }
         }

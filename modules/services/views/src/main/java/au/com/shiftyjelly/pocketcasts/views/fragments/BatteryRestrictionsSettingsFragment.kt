@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.components.GradientIcon
@@ -49,9 +48,6 @@ import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvi
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.SystemBatteryRestrictions
-import com.automattic.eventhorizon.BatteryRestrictionsShownEvent
-import com.automattic.eventhorizon.BatteryRestrictionsToggledEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -72,18 +68,12 @@ class BatteryRestrictionsSettingsFragment : BaseFragment() {
     @Inject
     lateinit var batteryRestrictions: SystemBatteryRestrictions
 
-    @Inject
-    lateinit var eventHorizon: EventHorizon
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = contentWithoutConsumedInsets {
         AppThemeWithBackground(theme.activeTheme) {
-            CallOnce {
-                eventHorizon.track(BatteryRestrictionsShownEvent)
-            }
             var isUnrestricted by remember { mutableStateOf(batteryRestrictions.isUnrestricted()) }
             DisposableEffect(this) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -111,11 +101,6 @@ class BatteryRestrictionsSettingsFragment : BaseFragment() {
                     activity?.onBackPressedDispatcher?.onBackPressed()
                 },
                 onClick = {
-                    eventHorizon.track(
-                        BatteryRestrictionsToggledEvent(
-                            currentStatus = batteryRestrictions.status.analyticsValue,
-                        ),
-                    )
                     batteryRestrictions.promptToUpdateBatteryRestriction(context)
                 },
                 onOpenUrl = { url ->

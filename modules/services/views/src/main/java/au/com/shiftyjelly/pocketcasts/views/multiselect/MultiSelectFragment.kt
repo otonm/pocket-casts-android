@@ -16,7 +16,6 @@ import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.compose.MultiSelectRearrangePage
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.parcelize.Parcelize
@@ -25,8 +24,6 @@ import kotlinx.parcelize.Parcelize
 class MultiSelectFragment : BaseFragment() {
     @Inject lateinit var settings: Settings
 
-    @Inject lateinit var eventHorizon: EventHorizon
-
     @Inject lateinit var multiSelectEpisodesHelper: MultiSelectEpisodesHelper
 
     private val args get() = requireArguments().requireParcelable<Args>(NEW_INSTANCE_KEY)
@@ -34,7 +31,6 @@ class MultiSelectFragment : BaseFragment() {
     private val rearrangeState by lazy {
         MultiSelectRearrangeState(
             settings = settings,
-            eventHorizon = eventHorizon,
             maxToolbarIcons = multiSelectEpisodesHelper.maxToolbarIcons,
             source = args.source,
             shouldShowRemoveListeningHistory = args.shouldShowRemoveListeningHistory,
@@ -49,7 +45,6 @@ class MultiSelectFragment : BaseFragment() {
             MultiSelectRearrangePage(
                 items = items,
                 onNavigationClick = {
-                    rearrangeState.onFinished()
                     (activity as? FragmentHostListener)?.closeModal(this)
                 },
                 onToolbarLongClick = { (activity as? AppCompatActivity)?.let(theme::toggleDarkLightThemeActivity) },
@@ -58,11 +53,6 @@ class MultiSelectFragment : BaseFragment() {
                 onItemDrop = rearrangeState::onItemTouchFinished,
             )
         }
-    }
-
-    override fun onBackPressed(): Boolean {
-        rearrangeState.onFinished()
-        return super.onBackPressed()
     }
 
     @Parcelize

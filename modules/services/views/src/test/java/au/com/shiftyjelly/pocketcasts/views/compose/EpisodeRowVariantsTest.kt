@@ -26,7 +26,6 @@ import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButton
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeAction
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowActions
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -65,7 +64,7 @@ class EpisodeRowVariantsTest {
                     rowData = rowData,
                     imageRequestFactory = PocketCastsImageRequestFactory(context),
                     swipeActions = { SwipeRowActions(rtl1 = SwipeAction.DeleteUserEpisode) },
-                    trailing = EpisodeRowTrailing.PlayButton(listener, EventHorizon {}),
+                    trailing = EpisodeRowTrailing.PlayButton(listener),
                     onClick = { calls += "click" },
                     onLongClick = { calls += "longClick" },
                     onSwipeAction = {},

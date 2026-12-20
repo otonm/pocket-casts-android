@@ -19,7 +19,6 @@ import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBookmarksHelp
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectEpisodesHelper
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectHelper
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectToolbar
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -170,7 +169,6 @@ class MultiSelectToolbarItemsTest {
         playbackManager = mock(),
         downloadQueue = mock(),
         settings = mock<Settings> { on { multiSelectItemsFlow } doReturn MutableStateFlow(order) },
-        eventHorizon = EventHorizon {},
         applicationScope = mock<CoroutineScope>(),
         crashLogging = mock(),
         shareDialogFactory = mock(),

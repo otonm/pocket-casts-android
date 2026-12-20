@@ -1,11 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.views.viewmodels
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -37,7 +35,6 @@ class PodcastSelectViewModelTest {
 
         val viewModel = PodcastSelectViewModel(
             podcastManager = podcastManager,
-            eventHorizon = EventHorizon(TestEventSink()),
         )
 
         viewModel.selectablePodcasts.test {

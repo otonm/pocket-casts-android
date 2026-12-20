@@ -43,10 +43,8 @@ fun Toolbar.setup(
     when (chromeCastButton) {
         ChromeCastButton.None -> {}
 
-        is ChromeCastButton.Shown ->
-            setupChromeCastButton(context) {
-                chromeCastButton.chromeCastAnalytics.trackChromeCastViewShown()
-            }
+        ChromeCastButton.Shown ->
+            setupChromeCastButton(context) { }
     }
     if (toolbarColors != null) {
         updateColors(toolbarColors = toolbarColors, navigationIcon = navigationIcon)

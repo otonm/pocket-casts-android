@@ -1,13 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.views.multiselect
 
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.MultiSelectViewOverflowMenuRearrangeActionMovedEvent
-import com.automattic.eventhorizon.MultiSelectViewOverflowMenuRearrangeFinishedEvent
-import com.automattic.eventhorizon.ShelfActionSourceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,11 +12,9 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 class MultiSelectRearrangeStateTest {
     private val settings = mock<Settings>()
-    private val sink = TestEventSink()
 
     private fun createState(showRemoveListeningHistory: Boolean = false) = MultiSelectRearrangeState(
         settings = settings,
-        eventHorizon = EventHorizon(sink),
         maxToolbarIcons = 4,
         source = SourceView.PODCAST_SCREEN,
         shouldShowRemoveListeningHistory = showRemoveListeningHistory,
@@ -44,7 +36,7 @@ class MultiSelectRearrangeStateTest {
     }
 
     @Test
-    fun `dropping persists the order and tracks the move`() {
+    fun `dropping persists the order`() {
         val state = createState()
 
         state.onItemStartDrag(1)
@@ -52,17 +44,6 @@ class MultiSelectRearrangeStateTest {
         state.onItemTouchFinished(2)
 
         verify(settings).setMultiSelectItems(listOf("archive", "download", "mark_as_played", "play_next", "add_to_playlist", "play_last", "star", "share"))
-        assertEquals(
-            MultiSelectViewOverflowMenuRearrangeActionMovedEvent(
-                source = SourceView.PODCAST_SCREEN.analyticsValue,
-                title = MultiSelectEpisodeAction.Download.analyticsValue,
-                position = 1,
-                movedFrom = ShelfActionSourceType.Shelf,
-                movedTo = ShelfActionSourceType.Shelf,
-            ),
-            sink.pollEvent(),
-        )
-        assertTrue(sink.isEmpty())
     }
 
     @Test
@@ -74,16 +55,6 @@ class MultiSelectRearrangeStateTest {
         state.onItemTouchFinished(5)
 
         verify(settings).setMultiSelectItems(listOf("archive", "mark_as_played", "play_next", "add_to_playlist", "download", "play_last", "star", "share"))
-        assertEquals(
-            MultiSelectViewOverflowMenuRearrangeActionMovedEvent(
-                source = SourceView.PODCAST_SCREEN.analyticsValue,
-                title = MultiSelectEpisodeAction.Download.analyticsValue,
-                position = 5,
-                movedFrom = ShelfActionSourceType.Shelf,
-                movedTo = ShelfActionSourceType.OverflowMenu,
-            ),
-            sink.pollEvent(),
-        )
     }
 
     @Test
@@ -113,30 +84,12 @@ class MultiSelectRearrangeStateTest {
     }
 
     @Test
-    fun `a drop without a handle drag persists without tracking`() {
+    fun `a drop without a handle drag persists`() {
         val state = createState()
 
         state.onItemMove(fromPosition = 2, toPosition = 1)
         state.onItemTouchFinished(1)
 
         verify(settings).setMultiSelectItems(listOf("archive", "download", "mark_as_played", "play_next", "add_to_playlist", "play_last", "star", "share"))
-        assertTrue(sink.isEmpty())
-    }
-
-    @Test
-    fun `a header position is tracked as invalid`() {
-        val state = createState()
-
-        state.onItemStartDrag(1)
-        state.onItemTouchFinished(0)
-
-        assertEquals(AnalyticsTracker.INVALID_OR_NULL_VALUE, (sink.pollEvent() as MultiSelectViewOverflowMenuRearrangeActionMovedEvent).title)
-    }
-
-    @Test
-    fun `finishing tracks the source`() {
-        createState().onFinished()
-
-        assertEquals(MultiSelectViewOverflowMenuRearrangeFinishedEvent(source = SourceView.PODCAST_SCREEN.analyticsValue), sink.pollEvent())
     }
 }

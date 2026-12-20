@@ -1,13 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.views.multiselect
 
 import androidx.annotation.StringRes
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.MultiSelectViewOverflowMenuRearrangeActionMovedEvent
-import com.automattic.eventhorizon.MultiSelectViewOverflowMenuRearrangeFinishedEvent
-import com.automattic.eventhorizon.ShelfActionSourceType
 import java.util.Collections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +13,6 @@ internal data class MultiSelectRearrangeTitle(@StringRes val title: Int)
 
 internal class MultiSelectRearrangeState(
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     private val maxToolbarIcons: Int,
     private val source: SourceView,
     private val shouldShowRemoveListeningHistory: Boolean,
@@ -65,35 +59,6 @@ internal class MultiSelectRearrangeState(
     fun onItemTouchFinished(position: Int) {
         val items = _items.value
         settings.setMultiSelectItems(items.filterIsInstance<MultiSelectAction>().map { it.groupId })
-        dragStartPosition?.let { startPosition ->
-            val title = (items[position] as? MultiSelectAction)?.analyticsValue ?: AnalyticsTracker.INVALID_OR_NULL_VALUE
-            val movedFrom = sectionAt(startPosition)
-            val movedTo = sectionAt(position)
-            val newPosition = if (movedTo == ShelfActionSourceType.Shelf) {
-                position - 1
-            } else {
-                position - (items.indexOf(maxToolbarIcons) + 1)
-            }
-            eventHorizon.track(
-                MultiSelectViewOverflowMenuRearrangeActionMovedEvent(
-                    source = source.analyticsValue,
-                    title = title,
-                    position = newPosition.toLong(),
-                    movedFrom = movedFrom,
-                    movedTo = movedTo,
-                ),
-            )
-            dragStartPosition = null
-        }
-    }
-
-    fun onFinished() {
-        eventHorizon.track(MultiSelectViewOverflowMenuRearrangeFinishedEvent(source = source.analyticsValue))
-    }
-
-    private fun sectionAt(position: Int) = if (position <= maxToolbarIcons) {
-        ShelfActionSourceType.Shelf
-    } else {
-        ShelfActionSourceType.OverflowMenu
+        dragStartPosition = null
     }
 }

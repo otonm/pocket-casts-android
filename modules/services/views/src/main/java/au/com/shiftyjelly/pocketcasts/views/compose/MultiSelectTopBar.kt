@@ -66,8 +66,6 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.getActivity
 import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBottomSheet
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectEpisodesHelper
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.MultiSelectViewOverflowMenuShownEvent
 import kotlin.math.roundToInt
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -75,7 +73,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @Composable
 fun <T> MultiSelectTopBar(
     controller: MultiSelectController<T>,
-    eventHorizon: EventHorizon,
     modifier: Modifier = Modifier,
     @MenuRes menuRes: Int? = null,
     includeStatusBarPadding: Boolean = true,
@@ -95,7 +92,6 @@ fun <T> MultiSelectTopBar(
         onBottomSheetClick = { sheet ->
             val helper = controller.helper as? MultiSelectEpisodesHelper
             if (helper != null) {
-                eventHorizon.track(MultiSelectViewOverflowMenuShownEvent(source = helper.source.analyticsValue))
                 context.getActivity()?.supportFragmentManager?.let { fragmentManager ->
                     MultiSelectBottomSheet.newInstance(sheet.actionIds, sheet.showRemoveListeningHistory)
                         .apply { multiSelectHelper = helper }

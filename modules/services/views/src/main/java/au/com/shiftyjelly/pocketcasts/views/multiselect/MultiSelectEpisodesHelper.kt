@@ -31,14 +31,6 @@ import au.com.shiftyjelly.pocketcasts.views.helper.CloudDeleteHelper
 import au.com.shiftyjelly.pocketcasts.views.helper.DeleteState
 import au.com.shiftyjelly.pocketcasts.views.swipe.AddToPlaylistFragmentFactory
 import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.automattic.eventhorizon.EpisodeBulkArchivedEvent
-import com.automattic.eventhorizon.EpisodeBulkMarkedAsPlayedEvent
-import com.automattic.eventhorizon.EpisodeBulkMarkedAsUnplayedEvent
-import com.automattic.eventhorizon.EpisodeBulkStarredEvent
-import com.automattic.eventhorizon.EpisodeBulkUnarchivedEvent
-import com.automattic.eventhorizon.EpisodeBulkUnstarredEvent
-import com.automattic.eventhorizon.EpisodeRemovedListeningHistoryEvent
-import com.automattic.eventhorizon.EventHorizon
 import com.google.android.material.snackbar.Snackbar
 import javax.inject.Inject
 import kotlin.math.min
@@ -60,7 +52,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
     val playbackManager: PlaybackManager,
     val downloadQueue: DownloadQueue,
     val settings: Settings,
-    private val eventHorizon: EventHorizon,
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val crashLogging: CrashLogging,
     private val shareDialogFactory: ShareDialogFactory,
@@ -209,12 +200,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
             }
 
             episodeManager.markAllAsPlayed(list, playbackManager, podcastManager)
-            eventHorizon.track(
-                EpisodeBulkMarkedAsPlayedEvent(
-                    count = list.size.toLong(),
-                    source = source.analyticsValue,
-                ),
-            )
             launch(Dispatchers.Main) {
                 val snackText = resources.getStringPlural(selectedSet.size, LR.string.marked_as_played_singular, LR.string.marked_as_played_plural)
                 showSnackBar(snackText)
@@ -233,12 +218,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
             val list = selectedSet.toList()
 
             episodeManager.markAsUnplayed(list)
-            eventHorizon.track(
-                EpisodeBulkMarkedAsUnplayedEvent(
-                    count = list.size.toLong(),
-                    source = source.analyticsValue,
-                ),
-            )
             launch(Dispatchers.Main) {
                 val snackText = resources.getStringPlural(selectedSet.size, LR.string.marked_as_unplayed_singular, LR.string.marked_as_unplayed_plural)
                 showSnackBar(snackText)
@@ -261,12 +240,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
             }
 
             episodeManager.archiveAllInList(list, playbackManager)
-            eventHorizon.track(
-                EpisodeBulkArchivedEvent(
-                    count = list.size.toLong(),
-                    source = source.analyticsValue,
-                ),
-            )
             withContext(Dispatchers.Main) {
                 val snackText = resources.getStringPlural(selectedSet.size, LR.string.archived_episodes_singular, LR.string.archived_episodes_plural)
                 showSnackBar(snackText)
@@ -285,12 +258,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
             val list = selectedSet.filterIsInstance<PodcastEpisode>().toList()
 
             episodeManager.unarchiveAllInListBlocking(episodes = list)
-            eventHorizon.track(
-                EpisodeBulkUnarchivedEvent(
-                    count = list.size.toLong(),
-                    source = source.analyticsValue,
-                ),
-            )
             withContext(Dispatchers.Main) {
                 val snackText = resources.getStringPlural(selectedSet.size, LR.string.unarchived_episodes_singular, LR.string.unarchived_episodes_plural)
                 showSnackBar(snackText)
@@ -308,12 +275,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
         launch {
             val list = selectedSet.filterIsInstance<PodcastEpisode>().toList()
             episodeManager.updateAllStarred(list, starred = true)
-            eventHorizon.track(
-                EpisodeBulkStarredEvent(
-                    count = list.size.toLong(),
-                    source = source.analyticsValue,
-                ),
-            )
             withContext(Dispatchers.Main) {
                 val snackText = resources.getStringPlural(selectedSet.size, LR.string.starred_episodes_singular, LR.string.starred_episodes_plural)
                 showSnackBar(snackText)
@@ -331,12 +292,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
         launch {
             val list = selectedSet.filterIsInstance<PodcastEpisode>().toList()
             episodeManager.updateAllStarred(list, starred = false)
-            eventHorizon.track(
-                EpisodeBulkUnstarredEvent(
-                    count = list.size.toLong(),
-                    source = source.analyticsValue,
-                ),
-            )
             withContext(Dispatchers.Main) {
                 val snackText = resources.getStringPlural(selectedSet.size, LR.string.unstarred_episodes_singular, LR.string.unstarred_episodes_plural)
                 showSnackBar(snackText)
@@ -354,12 +309,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
         launch {
             val list = selectedSet.filterIsInstance<PodcastEpisode>().toList()
             episodeManager.clearEpisodeHistory(list)
-            eventHorizon.track(
-                EpisodeRemovedListeningHistoryEvent(
-                    count = list.size.toLong(),
-                    source = source.analyticsValue,
-                ),
-            )
             withContext(Dispatchers.Main) {
                 val snackText = resources.getStringPlural(selectedSet.size, LR.string.remove_listening_history_episodes_singular, LR.string.remove_listening_history_episodes_plural)
                 showSnackBar(snackText)

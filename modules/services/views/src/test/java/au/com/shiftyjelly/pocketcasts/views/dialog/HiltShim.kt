@@ -9,9 +9,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ThemeSetting
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectToolbar
-import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectToolbar_GeneratedInjector
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.components.FragmentComponent
 import dagger.hilt.android.components.ViewComponent
 import dagger.hilt.android.flags.FragmentGetContextFix
@@ -74,14 +71,9 @@ class HiltShimActivity :
 
     private object ViewShim :
         ViewComponentBuilder,
-        ViewComponent,
-        MultiSelectToolbar_GeneratedInjector {
+        ViewComponent {
         override fun view(view: View) = this
 
         override fun build() = this
-
-        override fun injectMultiSelectToolbar(multiSelectToolbar: MultiSelectToolbar) {
-            multiSelectToolbar.eventHorizon = EventHorizon {}
-        }
     }
 }

@@ -32,14 +32,11 @@ import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeAction
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowActions
 import au.com.shiftyjelly.pocketcasts.views.swipe.leadingSwipeRowActions
 import au.com.shiftyjelly.pocketcasts.views.swipe.trailingSwipeRowActions
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 
 sealed interface EpisodeRowTrailing {
     data class PlayButton(
         val listener: au.com.shiftyjelly.pocketcasts.views.buttons.PlayButton.OnClickListener,
-        val eventHorizon: EventHorizon,
-        val fromListUuid: String? = null,
     ) : EpisodeRowTrailing
 
     class Content(val content: @Composable () -> Unit) : EpisodeRowTrailing
@@ -174,7 +171,7 @@ internal fun EpisodeRowTrailing.content(
     colors: EpisodeRowColors,
 ): (@Composable () -> Unit)? = when (this) {
     is EpisodeRowTrailing.PlayButton -> {
-        { EpisodePlayButton(episode, buttonType, colors.tint, listener, eventHorizon, fromListUuid = fromListUuid) }
+        { EpisodePlayButton(episode, buttonType, colors.tint, listener) }
     }
 
     is EpisodeRowTrailing.Content -> content
