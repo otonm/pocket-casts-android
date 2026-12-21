@@ -52,7 +52,6 @@ class BookmarkFragment : BaseFragment() {
         val passage = data?.getStringExtra(BookmarkTranscriptEditActivity.RESULT_PASSAGE)?.takeIf { result.resultCode == Activity.RESULT_OK }
         val passageLocation = data?.getIntExtra(BookmarkTranscriptEditActivity.RESULT_PASSAGE_LOCATION, -1) ?: -1
         val editedPassage = passage?.takeIf { passageLocation >= 0 }
-        viewModel.onPassageEditorDismissed(editedPassage)
         if (editedPassage != null) {
             viewModel.onPassageEdited(editedPassage, passageLocation)
         }
@@ -100,7 +99,6 @@ class BookmarkFragment : BaseFragment() {
     }
 
     private fun saveBookmark() {
-        viewModel.onSubmitBookmark()
         viewModel.saveBookmark(onSaved = { bookmark, isExisting ->
             bookmarkSaved(bookmark, isExisting)
         })
@@ -134,14 +132,12 @@ class BookmarkFragment : BaseFragment() {
                 podcastColors = args.podcastColors,
             ),
         )
-        viewModel.onPassageEditorShown()
         editTranscriptLauncher.launch(intent)
     }
 
     private fun close() {
         if (isClosing) return
         isClosing = true
-        viewModel.onClose()
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.discardNewBookmarkIfNeeded()
             requireActivity().run {

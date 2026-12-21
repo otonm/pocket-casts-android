@@ -100,7 +100,6 @@ class ExportSettingsFragment : Fragment() {
         podcastManager = podcastManager,
         syncManager = syncManager,
         context = requireActivity(),
-        eventHorizon = viewModel.eventHorizon,
         applicationScope = applicationScope,
     )
 

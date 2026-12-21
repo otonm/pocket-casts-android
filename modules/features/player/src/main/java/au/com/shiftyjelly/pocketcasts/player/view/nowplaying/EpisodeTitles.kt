@@ -95,7 +95,7 @@ fun EpisodeTitles(
         onPreviousChapterClick = { playerViewModel.onPreviousChapterClick() },
         onNextChapterClick = { playerViewModel.onNextChapterClick() },
         onChapterTitleClick = { playerViewModel.onChapterTitleClick(it) },
-        onPodcastTitleClick = { playerViewModel.onPodcastTitleClick(state.episodeUuid, state.podcastUuid) },
+        onPodcastTitleClick = { playerViewModel.onPodcastTitleClick(state.podcastUuid) },
         textAlign = textAlign,
         modifier = modifier,
     )

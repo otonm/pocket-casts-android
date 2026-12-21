@@ -34,13 +34,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBookmarksHelper
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectHelper
-import com.automattic.eventhorizon.BookmarkPlayTappedEvent
-import com.automattic.eventhorizon.BookmarkShareTappedEvent
-import com.automattic.eventhorizon.BookmarksEmptyGoToHeadphoneSettingsEvent
-import com.automattic.eventhorizon.BookmarksGetBookmarksButtonTappedEvent
-import com.automattic.eventhorizon.BookmarksSearchbarClearButtonTappedEvent
-import com.automattic.eventhorizon.BookmarksSortByChangedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.abs
@@ -70,7 +63,6 @@ private const val LISTENER_TAKEOVER_TOLERANCE_MS = 1000
 @HiltViewModel
 class BookmarksViewModel
 @Inject constructor(
-    private val eventHorizon: EventHorizon,
     private val bookmarkManager: BookmarkManager,
     private val episodeManager: EpisodeManager,
     private val podcastManager: PodcastManager,
@@ -329,12 +321,6 @@ class BookmarksViewModel
 
     fun changeSortOrder(order: BookmarksSortType) {
         sourceView.mapToBookmarksSortTypeUserSetting().set(order, updateModifiedAt = true)
-        eventHorizon.track(
-            BookmarksSortByChangedEvent(
-                source = sourceView.analyticsValue,
-                sortOrder = order.analyticsValue,
-            ),
-        )
     }
 
     fun play(bookmark: Bookmark) {
@@ -396,13 +382,6 @@ class BookmarksViewModel
             }
             _message.emit(BookmarkMessage.PlayingBookmark(bookmark.title))
             playbackManager.seekToTimeMs(positionMs = seekToMs)
-            eventHorizon.track(
-                BookmarkPlayTappedEvent(
-                    source = sourceView.analyticsValue,
-                    episodeUuid = bookmark.episodeUuid,
-                    podcastUuid = bookmark.podcastUuid,
-                ),
-            )
         }
     }
 
@@ -434,36 +413,6 @@ class BookmarksViewModel
         }
         @Suppress("UNCHECKED_CAST")
         return sortType as UserSetting<BookmarksSortType>
-    }
-
-    fun searchBarClearButtonTapped() {
-        eventHorizon.track(BookmarksSearchbarClearButtonTappedEvent)
-    }
-
-    fun onHeadphoneControlsButtonTapped() {
-        eventHorizon.track(
-            BookmarksEmptyGoToHeadphoneSettingsEvent(
-                source = sourceView.analyticsValue,
-            ),
-        )
-    }
-
-    fun onGetBookmarksButtonTapped() {
-        eventHorizon.track(
-            BookmarksGetBookmarksButtonTappedEvent(
-                source = sourceView.analyticsValue,
-            ),
-        )
-    }
-
-    fun onShare(podcastUuid: String, episodeUuid: String, source: SourceView) {
-        eventHorizon.track(
-            BookmarkShareTappedEvent(
-                source = source.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
     }
 
     sealed class UiState {

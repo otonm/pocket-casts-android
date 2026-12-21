@@ -8,10 +8,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UpNextSortEvent
-import com.automattic.eventhorizon.UpNextSortTooltipClosedEvent
-import com.automattic.eventhorizon.UpNextSortTooltipShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +22,6 @@ import kotlinx.coroutines.reactive.asFlow
 class UpNextViewModel @Inject constructor(
     private val userManager: UserManager,
     private val upNextQueue: UpNextQueue,
-    private val eventHorizon: EventHorizon,
     private val settings: Settings,
 ) : ViewModel() {
     private val _isSignedInAsPaidUser = MutableStateFlow(false)
@@ -50,11 +45,6 @@ class UpNextViewModel @Inject constructor(
     }
 
     fun sortUpNext(sortType: UpNextSortType) {
-        eventHorizon.track(
-            UpNextSortEvent(
-                sortType = sortType.analyticsValue,
-            ),
-        )
         upNextQueue.sortUpNext(sortType)
     }
 
@@ -70,17 +60,12 @@ class UpNextViewModel @Inject constructor(
         dismissSortDurationTooltip()
     }
 
-    fun onSortTooltipShown() {
-        eventHorizon.track(UpNextSortTooltipShownEvent)
-    }
-
     fun onSortTooltipTapped() {
         dismissSortDurationTooltip()
     }
 
     private fun dismissSortDurationTooltip() {
         if (showSortDurationTooltip.value) {
-            eventHorizon.track(UpNextSortTooltipClosedEvent)
             settings.showUpNextSortDurationTooltip.set(false, updateModifiedAt = false)
         }
     }

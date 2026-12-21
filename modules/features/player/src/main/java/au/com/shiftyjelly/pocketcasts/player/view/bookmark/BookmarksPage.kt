@@ -75,8 +75,6 @@ fun BookmarksPage(
     onUpgradeClick: () -> Unit,
     showOptionsDialog: (Int) -> Unit,
     openFragment: (Fragment) -> Unit,
-    onSearchBarClearButtonClick: () -> Unit,
-    onHeadphoneControlsButtonClick: () -> Unit,
     onBookmarkDetailClick: (BookmarksViewModel.BookmarkDetailData) -> Unit,
     modifier: Modifier = Modifier,
     onBookmarkArtworkClick: ((Bookmark) -> Unit)? = null,
@@ -103,8 +101,6 @@ fun BookmarksPage(
         onSearchTextChange = { bookmarksViewModel.onSearchTextChanged(it) },
         onUpgradeClick = onUpgradeClick,
         openFragment = openFragment,
-        onSearchBarClearButtonClick = onSearchBarClearButtonClick,
-        onHeadphoneControlsButtonClick = onHeadphoneControlsButtonClick,
         modifier = modifier,
     )
     LaunchedEffect(episodeUuid, showOptionsDialog) {
@@ -163,8 +159,6 @@ private fun Content(
     onSearchTextChange: (String) -> Unit,
     onUpgradeClick: () -> Unit,
     openFragment: (Fragment) -> Unit,
-    onSearchBarClearButtonClick: () -> Unit,
-    onHeadphoneControlsButtonClick: () -> Unit,
     modifier: Modifier = Modifier,
     onBookmarkArtworkClick: ((Bookmark) -> Unit)? = null,
 ) {
@@ -191,7 +185,6 @@ private fun Content(
                 onArtworkClick = onBookmarkArtworkClick,
                 onFetchEpisode = onFetchEpisode,
                 onSearchTextChange = onSearchTextChange,
-                onSearchBarClearButtonClick = onSearchBarClearButtonClick,
             )
 
             is UiState.Empty -> Column(
@@ -204,7 +197,6 @@ private fun Content(
                     primaryButtonText = stringResource(LR.string.bookmarks_headphone_settings),
                     colors = colors.noContent,
                     onPrimaryButtonClick = {
-                        onHeadphoneControlsButtonClick()
                         openFragment(HeadphoneControlsSettingsFragment())
                     },
                 )
@@ -244,7 +236,6 @@ private fun BookmarksView(
     onPlayClick: (Bookmark) -> Unit,
     onFetchEpisode: suspend (Bookmark) -> BaseEpisode?,
     onSearchTextChange: (String) -> Unit,
-    onSearchBarClearButtonClick: () -> Unit,
     onArtworkClick: ((Bookmark) -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -259,7 +250,6 @@ private fun BookmarksView(
                     text = state.searchText,
                     placeholder = stringResource(LR.string.search),
                     onTextChange = onSearchTextChange,
-                    onClickClear = onSearchBarClearButtonClick,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -364,8 +354,6 @@ private fun BookmarksPreview(
             onSearchTextChange = {},
             onUpgradeClick = {},
             openFragment = {},
-            onSearchBarClearButtonClick = {},
-            onHeadphoneControlsButtonClick = {},
         )
     }
 }

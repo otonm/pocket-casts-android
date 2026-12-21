@@ -12,7 +12,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
-import au.com.shiftyjelly.pocketcasts.repositories.chromecast.ChromeCastAnalytics
 import au.com.shiftyjelly.pocketcasts.repositories.di.IoDispatcher
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
@@ -30,14 +29,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.views.helper.CloudDeleteHelper
 import au.com.shiftyjelly.pocketcasts.views.helper.DeleteState
-import com.automattic.eventhorizon.EpisodeChatTooltipDismissedEvent
-import com.automattic.eventhorizon.EpisodeChatTooltipShownEvent
-import com.automattic.eventhorizon.EpisodeChatTooltipTappedEvent
-import com.automattic.eventhorizon.EpisodeChatUnavailableTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerShelfActionTappedEvent
-import com.automattic.eventhorizon.PlayerShelfOverflowMenuShownEvent
-import com.automattic.eventhorizon.ShelfActionSourceType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -67,8 +58,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class ShelfSharedViewModel @Inject constructor(
     @ApplicationScope private val applicationScope: CoroutineScope,
-    private val eventHorizon: EventHorizon,
-    private val chromeCastAnalytics: ChromeCastAnalytics,
     private val episodeManager: EpisodeManager,
     private val playbackManager: PlaybackManager,
     podcastManager: PodcastManager,
@@ -116,7 +105,6 @@ class ShelfSharedViewModel @Inject constructor(
     }
 
     private val playerOpenState = MutableStateFlow(false)
-    private var hasTrackedEpisodeChatTooltipShown = false
     private val overflowMenuOpenState = MutableStateFlow(false)
 
     private val smartBookmarksPromoActiveFlow = combine(
@@ -247,14 +235,13 @@ class ShelfSharedViewModel @Inject constructor(
         val audioOnly: Boolean,
     )
 
-    fun onEffectsClick(source: ShelfItemSource) {
-        trackShelfAction(ShelfItem.Effects, source)
+    fun onEffectsClick() {
         viewModelScope.launch {
             _navigationState.emit(NavigationState.ShowEffectsOption)
         }
     }
 
-    fun onVideoToggleClick(source: ShelfItemSource) {
+    fun onVideoToggleClick() {
         if (playbackManager.videoToggleRequiresStreamSwitch() && playbackManager.shouldWarnAboutPlayback()) {
             viewModelScope.launch {
                 _navigationState.emit(NavigationState.ShowStreamingWarningDialog)
@@ -268,16 +255,14 @@ class ShelfSharedViewModel @Inject constructor(
         playbackManager.toggleVideoRendering(streamWarningConfirmed = true)
     }
 
-    fun onSleepClick(source: ShelfItemSource) {
-        trackShelfAction(ShelfItem.Sleep, source)
+    fun onSleepClick() {
         viewModelScope.launch {
             val hasChapters = !playbackManager.playbackStateFlow.firstOrNull()?.chapters.isNullOrEmpty()
             _navigationState.emit(NavigationState.ShowSleepTimerOptions(hasChapters))
         }
     }
 
-    fun onStarClick(source: ShelfItemSource) {
-        trackShelfAction(ShelfItem.Star, source)
+    fun onStarClick() {
         playbackManager.upNextQueue.currentEpisode?.let {
             if (it is PodcastEpisode) {
                 viewModelScope.launch {
@@ -289,11 +274,9 @@ class ShelfSharedViewModel @Inject constructor(
 
     fun onTranscriptClick(
         isTranscriptAvailable: Boolean,
-        source: ShelfItemSource,
     ) {
         viewModelScope.launch {
             if (isTranscriptAvailable) {
-                trackShelfAction(ShelfItem.Transcript, source)
                 openTranscript()
             } else {
                 _snackbarMessages.emit(SnackbarMessage.TranscriptNotAvailable)
@@ -309,22 +292,19 @@ class ShelfSharedViewModel @Inject constructor(
         _isTranscriptOpen.value = false
     }
 
-    fun onEpisodeDownloadStart(source: ShelfItemSource) {
-        trackShelfAction(ShelfItem.Download, source)
+    fun onEpisodeDownloadStart() {
         viewModelScope.launch {
             _snackbarMessages.emit(SnackbarMessage.EpisodeDownloadStarted)
         }
     }
 
-    fun onShareNotAvailable(source: ShelfItemSource) {
-        trackShelfAction(ShelfItem.Share, source)
+    fun onShareNotAvailable() {
         viewModelScope.launch {
             _snackbarMessages.emit(SnackbarMessage.ShareNotAvailable)
         }
     }
 
-    fun onEpisodeRemoveClick(source: ShelfItemSource) {
-        trackShelfAction(ShelfItem.Download, source)
+    fun onEpisodeRemoveClick() {
         viewModelScope.launch {
             _snackbarMessages.emit(SnackbarMessage.EpisodeRemoved)
         }
@@ -333,9 +313,7 @@ class ShelfSharedViewModel @Inject constructor(
     fun onShareClick(
         podcast: Podcast,
         episode: PodcastEpisode,
-        source: ShelfItemSource,
     ) {
-        trackShelfAction(ShelfItem.Share, source)
         viewModelScope.launch {
             _navigationState.emit(NavigationState.ShowShareDialog(podcast, episode))
         }
@@ -343,9 +321,7 @@ class ShelfSharedViewModel @Inject constructor(
 
     fun onShowPodcastOrCloudFiles(
         podcast: Podcast?,
-        source: ShelfItemSource,
     ) {
-        trackShelfAction(ShelfItem.Podcast, source)
         viewModelScope.launch {
             podcast?.let {
                 _navigationState.emit(NavigationState.ShowPodcast(podcast))
@@ -355,9 +331,7 @@ class ShelfSharedViewModel @Inject constructor(
 
     fun onPlayedClick(
         onMarkAsPlayedConfirmed: (episode: BaseEpisode, shouldShuffleUpNext: Boolean) -> Unit,
-        source: ShelfItemSource,
     ) {
-        trackShelfAction(ShelfItem.Played, source)
         val episode = playbackManager.upNextQueue.currentEpisode ?: return
         viewModelScope.launch {
             _navigationState.emit(
@@ -372,14 +346,7 @@ class ShelfSharedViewModel @Inject constructor(
         settings.smartBookmarksTooltipDismissed.set(true, updateModifiedAt = false)
     }
 
-    fun onEpisodeChatTooltipShown() {
-        if (hasTrackedEpisodeChatTooltipShown) return
-        hasTrackedEpisodeChatTooltipShown = true
-        eventHorizon.track(EpisodeChatTooltipShownEvent)
-    }
-
     fun onEpisodeChatTooltipTapped() {
-        eventHorizon.track(EpisodeChatTooltipTappedEvent)
         dismissEpisodeChatTooltip()
     }
 
@@ -397,12 +364,10 @@ class ShelfSharedViewModel @Inject constructor(
 
     fun onAddBookmarkClick(
         onboardingUpgradeSource: OnboardingUpgradeSource,
-        source: ShelfItemSource,
     ) {
         if (FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS)) {
             settings.showSmartBookmarksTooltip.set(false, updateModifiedAt = false)
         }
-        trackShelfAction(ShelfItem.Bookmark, source)
         viewModelScope.launch {
             val isPaidUser = settings.cachedSubscription.value != null
             if (isPaidUser) {
@@ -415,9 +380,7 @@ class ShelfSharedViewModel @Inject constructor(
 
     fun onArchiveClick(
         onArchiveConfirmed: (episode: PodcastEpisode) -> Unit,
-        source: ShelfItemSource,
     ) {
-        trackShelfAction(ShelfItem.Archive, source)
         val episode = playbackManager.upNextQueue.currentEpisode ?: return
         viewModelScope.launch {
             if (episode is PodcastEpisode) {
@@ -457,9 +420,7 @@ class ShelfSharedViewModel @Inject constructor(
     fun onAddToPlaylistClick(
         episodeUuid: String,
         podcastUuid: String,
-        source: ShelfItemSource,
     ) {
-        trackShelfAction(ShelfItem.AddToPlaylist, source)
         viewModelScope.launch {
             _navigationState.emit(
                 NavigationState.AddEpisodeToPlaylist(
@@ -477,19 +438,8 @@ class ShelfSharedViewModel @Inject constructor(
         source: ShelfItemSource,
     ) {
         if (!isEpisodeChatAvailable) {
-            eventHorizon.track(
-                EpisodeChatUnavailableTappedEvent(
-                    episodeUuid = episode.uuid,
-                    podcastUuid = episode.podcastUuid,
-                    entryPoint = source.chatEntryPoint.analyticsValue,
-                ),
-            )
             viewModelScope.launch { _snackbarMessages.emit(SnackbarMessage.EpisodeChatNeedsTranscript) }
             return
-        }
-        trackShelfAction(ShelfItem.EpisodeChat, source)
-        if (uiState.value.showEpisodeChatTooltip) {
-            eventHorizon.track(EpisodeChatTooltipDismissedEvent)
         }
         dismissEpisodeChatTooltip()
         showEpisodeChat(podcast, episode, source.chatEntryPoint)
@@ -510,31 +460,14 @@ class ShelfSharedViewModel @Inject constructor(
     }
 
     fun onMoreClick() {
-        eventHorizon.track(PlayerShelfOverflowMenuShownEvent)
         if (uiState.value.isSmartBookmarksPromoActive) {
             dismissBookmarkTooltip()
         }
         if (uiState.value.showEpisodeChatTooltip) {
-            eventHorizon.track(EpisodeChatTooltipDismissedEvent)
             dismissEpisodeChatTooltip()
         }
         viewModelScope.launch {
             _navigationState.emit(NavigationState.ShowMoreActions)
-        }
-    }
-
-    fun trackShelfAction(
-        shelfItem: ShelfItem,
-        shelfItemSource: ShelfItemSource,
-    ) {
-        eventHorizon.track(
-            PlayerShelfActionTappedEvent(
-                from = shelfItemSource.analyticsValue,
-                action = shelfItem.analyticsValue,
-            ),
-        )
-        if (shelfItem == ShelfItem.Cast) {
-            chromeCastAnalytics.trackChromeCastViewShown()
         }
     }
 
@@ -625,15 +558,12 @@ class ShelfSharedViewModel @Inject constructor(
     }
 
     enum class ShelfItemSource(
-        val analyticsValue: ShelfActionSourceType,
         val chatEntryPoint: ChatEntryPoint,
     ) {
         Shelf(
-            analyticsValue = ShelfActionSourceType.Shelf,
             chatEntryPoint = ChatEntryPoint.PlayerShelf,
         ),
         OverflowMenu(
-            analyticsValue = ShelfActionSourceType.OverflowMenu,
             chatEntryPoint = ChatEntryPoint.MoreActions,
         ),
     }

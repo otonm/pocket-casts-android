@@ -1081,7 +1081,6 @@ class MainActivity :
             podcastManager = podcastManager,
             episodeManager = episodeManager,
             fragmentManager = supportFragmentManager,
-            eventHorizon = eventHorizon,
             settings = settings,
         ).show(this)
     }

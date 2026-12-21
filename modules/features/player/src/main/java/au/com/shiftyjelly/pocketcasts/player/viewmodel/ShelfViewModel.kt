@@ -12,11 +12,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.ReleaseVersion
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerShelfOverflowMenuRearrangeActionMovedEvent
-import com.automattic.eventhorizon.PlayerShelfOverflowMenuRearrangeFinishedEvent
-import com.automattic.eventhorizon.PlayerShelfOverflowMenuRearrangeStartedEvent
-import com.automattic.eventhorizon.ShelfActionSourceType
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -37,7 +32,6 @@ class ShelfViewModel @AssistedInject constructor(
     @Assisted private val episodeId: String,
     @Assisted private val isEditable: Boolean,
     private val transcriptManager: TranscriptManager,
-    private val eventHorizon: EventHorizon,
     private val settings: Settings,
 ) : ViewModel() {
     private var _uiState: MutableStateFlow<UiState> = MutableStateFlow(UiState())
@@ -114,7 +108,6 @@ class ShelfViewModel @AssistedInject constructor(
 
         Timber.d("Swapping $fromPosition to $toPosition")
         Timber.d("List: $listData")
-        val selectedShelfItem = listData[fromPosition] as ShelfItem
         if (fromPosition < toPosition) {
             for (index in fromPosition until toPosition) {
                 Collections.swap(listData, index, index + 1)
@@ -134,55 +127,15 @@ class ShelfViewModel @AssistedInject constructor(
         }
 
         _uiState.update { it.copy(shelfRowItems = listData.toList()) }
-        onDragComplete(fromPosition, toPosition, selectedShelfItem)
-        Timber.d("Swapped: $listData")
-    }
-
-    private fun onDragComplete(
-        fromIndex: Int,
-        toIndex: Int,
-        shelfItem: ShelfItem,
-    ) {
-        trackShelfItemMovedEvent(fromIndex, toIndex, shelfItem)
-        val reorderedItems = _uiState.value.shelfRowItems.filterIsInstance<ShelfItem>()
+        val reorderedItems = listData.filterIsInstance<ShelfItem>()
         settings.shelfItems.set(settings.shelfItems.value.withReorderedItems(reorderedItems), updateModifiedAt = true)
+        Timber.d("Swapped: $listData")
     }
 
     private fun List<ShelfItem>.withReorderedItems(reorderedItems: List<ShelfItem>): List<ShelfItem> {
         val reorderedQueue = ArrayDeque(reorderedItems)
         val reorderedSet = reorderedItems.toSet()
         return map { item -> if (item in reorderedSet) reorderedQueue.removeFirst() else item } + reorderedQueue
-    }
-
-    private fun sectionTitleAt(position: Int) = if (position < _uiState.value.shelfRowItems.indexOf(moreActionsTitle)) {
-        ShelfActionSource.Shelf
-    } else {
-        ShelfActionSource.OverflowMenu
-    }
-
-    fun onEditButtonClick() {
-        eventHorizon.track(PlayerShelfOverflowMenuRearrangeStartedEvent)
-    }
-
-    fun onDismiss() {
-        eventHorizon.track(PlayerShelfOverflowMenuRearrangeFinishedEvent)
-    }
-
-    fun trackShelfItemMovedEvent(fromPosition: Int, toPosition: Int, shelfItem: ShelfItem) {
-        val movedFrom = sectionTitleAt(fromPosition)
-        val movedTo = sectionTitleAt(toPosition)
-        val newPosition = when (movedTo) {
-            ShelfActionSource.Shelf -> toPosition - 1
-            ShelfActionSource.OverflowMenu -> toPosition - (_uiState.value.shelfRowItems.indexOf(moreActionsTitle) + 1)
-        }
-        eventHorizon.track(
-            PlayerShelfOverflowMenuRearrangeActionMovedEvent(
-                action = shelfItem.analyticsValue,
-                position = newPosition.toLong(),
-                movedFrom = movedFrom.analyticsValue,
-                movedTo = movedTo.analyticsValue,
-            ),
-        )
     }
 
     data class UiState(
@@ -194,17 +147,6 @@ class ShelfViewModel @AssistedInject constructor(
         val showBookmarkNewBadge: Boolean = false,
         val showEpisodeChatBetaBadge: Boolean = false,
     )
-
-    enum class ShelfActionSource(
-        val analyticsValue: ShelfActionSourceType,
-    ) {
-        Shelf(
-            analyticsValue = ShelfActionSourceType.Shelf,
-        ),
-        OverflowMenu(
-            analyticsValue = ShelfActionSourceType.OverflowMenu,
-        ),
-    }
 
     companion object {
         const val ERROR_MINIMUM_SHELF_ITEMS = "Minimum 4 shelf items should be present"

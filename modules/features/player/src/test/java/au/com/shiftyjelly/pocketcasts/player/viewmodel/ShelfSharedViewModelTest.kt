@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.player.viewmodel
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import app.cash.turbine.test
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.chat.ChatEntryPoint
 import au.com.shiftyjelly.pocketcasts.chat.EpisodeChatAccess
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -21,7 +20,6 @@ import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.Snac
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
-import au.com.shiftyjelly.pocketcasts.repositories.chromecast.ChromeCastAnalytics
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.playback.StreamVideoState
@@ -38,16 +36,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EpisodeChatEntryPointType
-import com.automattic.eventhorizon.EpisodeChatTooltipDismissedEvent
-import com.automattic.eventhorizon.EpisodeChatTooltipShownEvent
-import com.automattic.eventhorizon.EpisodeChatTooltipTappedEvent
-import com.automattic.eventhorizon.EpisodeChatUnavailableTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerShelfActionTappedEvent
-import com.automattic.eventhorizon.PlayerShelfOverflowMenuShownEvent
-import com.automattic.eventhorizon.ShelfActionSourceType
-import com.automattic.eventhorizon.ShelfActionType
 import java.time.Instant
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
@@ -88,9 +76,6 @@ class ShelfSharedViewModelTest {
     private lateinit var applicationScope: CoroutineScope
 
     @Mock
-    private lateinit var chromeCastAnalytics: ChromeCastAnalytics
-
-    @Mock
     private lateinit var episodeManager: EpisodeManager
 
     @Mock
@@ -119,8 +104,6 @@ class ShelfSharedViewModelTest {
 
     private lateinit var shelfSharedViewModel: ShelfSharedViewModel
 
-    private val eventSink = TestEventSink()
-
     private val episodeChatTooltipDismissedSetting = mock<UserSetting<Boolean>>()
 
     private val plusSubscription = Subscription(
@@ -141,7 +124,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEffectsClick(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEffectsClick()
             assertEquals(NavigationState.ShowEffectsOption, awaitItem())
         }
     }
@@ -178,7 +161,7 @@ class ShelfSharedViewModelTest {
         )
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onSleepClick(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onSleepClick()
             assertEquals(NavigationState.ShowSleepTimerOptions(true), awaitItem())
         }
     }
@@ -189,7 +172,7 @@ class ShelfSharedViewModelTest {
         whenever(upNextQueue.currentEpisode).thenReturn(episode)
         initViewModel()
 
-        shelfSharedViewModel.onStarClick(ShelfItemSource.Shelf)
+        shelfSharedViewModel.onStarClick()
         verify(episodeManager).toggleStarEpisode(episode, SourceView.PLAYER)
     }
 
@@ -200,7 +183,7 @@ class ShelfSharedViewModelTest {
         shelfSharedViewModel.isTranscriptOpen.test {
             assertFalse(awaitItem())
 
-            shelfSharedViewModel.onTranscriptClick(true, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onTranscriptClick(true)
             assertTrue(awaitItem())
 
             shelfSharedViewModel.closeTranscript()
@@ -213,7 +196,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.snackbarMessages.test {
-            shelfSharedViewModel.onTranscriptClick(false, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onTranscriptClick(false)
             assertEquals(SnackbarMessage.TranscriptNotAvailable, awaitItem())
         }
     }
@@ -223,7 +206,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.snackbarMessages.test {
-            shelfSharedViewModel.onEpisodeDownloadStart(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEpisodeDownloadStart()
             assertEquals(SnackbarMessage.EpisodeDownloadStarted, awaitItem())
         }
     }
@@ -233,7 +216,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.snackbarMessages.test {
-            shelfSharedViewModel.onEpisodeRemoveClick(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEpisodeRemoveClick()
             assertEquals(SnackbarMessage.EpisodeRemoved, awaitItem())
         }
     }
@@ -245,7 +228,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onShareClick(podcast, episode, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onShareClick(podcast, episode)
             assertEquals(NavigationState.ShowShareDialog(podcast, episode), awaitItem())
         }
     }
@@ -256,7 +239,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onShowPodcastOrCloudFiles(podcast, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onShowPodcastOrCloudFiles(podcast)
             assertEquals(NavigationState.ShowPodcast(podcast), awaitItem())
         }
     }
@@ -266,7 +249,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onShowPodcastOrCloudFiles(null, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onShowPodcastOrCloudFiles(null)
             assertEquals(NavigationState.ShowCloudFiles, awaitItem())
         }
     }
@@ -278,7 +261,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onPlayedClick({ _, _ -> }, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onPlayedClick({ _, _ -> })
             assertTrue(awaitItem() is NavigationState.ShowMarkAsPlayedConfirmation)
         }
     }
@@ -290,7 +273,6 @@ class ShelfSharedViewModelTest {
         shelfSharedViewModel.navigationState.test {
             shelfSharedViewModel.onAddBookmarkClick(
                 OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION,
-                ShelfItemSource.Shelf,
             )
             assertEquals(NavigationState.ShowAddBookmark, awaitItem())
         }
@@ -303,7 +285,6 @@ class ShelfSharedViewModelTest {
         shelfSharedViewModel.navigationState.test {
             shelfSharedViewModel.onAddBookmarkClick(
                 OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION,
-                ShelfItemSource.Shelf,
             )
             assertEquals(
                 NavigationState.StartUpsellFlow(OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION),
@@ -319,7 +300,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onArchiveClick({}, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onArchiveClick({})
             assertTrue(awaitItem() is NavigationState.ShowPodcastEpisodeArchiveConfirmation)
         }
     }
@@ -331,7 +312,7 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onArchiveClick({}, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onArchiveClick({})
             assertTrue(awaitItem() is NavigationState.ShowUserEpisodeDeleteConfirmation)
         }
     }
@@ -350,7 +331,7 @@ class ShelfSharedViewModelTest {
     fun `when video toggle clicked, then video rendering is toggled`() = runTest {
         initViewModel()
 
-        shelfSharedViewModel.onVideoToggleClick(ShelfItemSource.Shelf)
+        shelfSharedViewModel.onVideoToggleClick()
 
         verify(playbackManager).toggleVideoRendering(streamWarningConfirmed = false)
     }
@@ -420,7 +401,7 @@ class ShelfSharedViewModelTest {
         whenever(playbackManager.shouldWarnAboutPlayback()).thenReturn(true)
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onVideoToggleClick(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onVideoToggleClick()
             assertEquals(NavigationState.ShowStreamingWarningDialog, awaitItem())
         }
 
@@ -433,7 +414,7 @@ class ShelfSharedViewModelTest {
         whenever(playbackManager.videoToggleRequiresStreamSwitch()).thenReturn(true)
         whenever(playbackManager.shouldWarnAboutPlayback()).thenReturn(false)
 
-        shelfSharedViewModel.onVideoToggleClick(ShelfItemSource.Shelf)
+        shelfSharedViewModel.onVideoToggleClick()
 
         verify(playbackManager).toggleVideoRendering(streamWarningConfirmed = false)
     }
@@ -706,15 +687,6 @@ class ShelfSharedViewModelTest {
             shelfSharedViewModel.onEpisodeChatClick(Podcast(uuid = "podcastUuid"), transcriptEpisode, isEpisodeChatAvailable = false, ShelfItemSource.OverflowMenu)
             assertEquals(SnackbarMessage.EpisodeChatNeedsTranscript, awaitItem())
         }
-        assertEquals(
-            EpisodeChatUnavailableTappedEvent(
-                episodeUuid = "episodeUuid",
-                podcastUuid = "podcastUuid",
-                entryPoint = EpisodeChatEntryPointType.MoreActions,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -802,54 +774,16 @@ class ShelfSharedViewModelTest {
     }
 
     @Test
-    fun `when episode chat tooltip tapped, then dismissal is saved and tapped is tracked`() = runTest {
+    fun `when episode chat tooltip tapped, then dismissal is saved`() = runTest {
         initViewModel()
 
         shelfSharedViewModel.onEpisodeChatTooltipTapped()
 
         verify(episodeChatTooltipDismissedSetting).set(true, updateModifiedAt = false)
-        assertEquals(EpisodeChatTooltipTappedEvent, eventSink.pollEvent())
     }
 
     @Test
-    fun `when episode chat tooltip shown, then shown is tracked`() = runTest {
-        initViewModel()
-
-        shelfSharedViewModel.onEpisodeChatTooltipShown()
-
-        assertEquals(EpisodeChatTooltipShownEvent, eventSink.pollEvent())
-    }
-
-    @Test
-    fun `when episode chat tooltip shown again after reopening the player, then shown is tracked once`() = runTest {
-        initViewModel()
-
-        shelfSharedViewModel.onEpisodeChatTooltipShown()
-        shelfSharedViewModel.setPlayerOpen(false)
-        shelfSharedViewModel.setPlayerOpen(true)
-        shelfSharedViewModel.onEpisodeChatTooltipShown()
-
-        assertEquals(EpisodeChatTooltipShownEvent, eventSink.pollEvent())
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `given episode chat tooltip showing, when episode chat clicked, then tooltip dismissed is tracked`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = true, isEpisodeChatEnabled = true)
-        shelfSharedViewModel.setPlayerOpen(true)
-        awaitLoadedState { it.showEpisodeChatTooltip }
-
-        shelfSharedViewModel.onEpisodeChatClick(Podcast(uuid = "podcastUuid"), transcriptEpisode, isEpisodeChatAvailable = true, ShelfItemSource.OverflowMenu)
-
-        assertEquals(
-            PlayerShelfActionTappedEvent(from = ShelfActionSourceType.OverflowMenu, action = ShelfActionType.EpisodeChat),
-            eventSink.pollEvent(),
-        )
-        assertEquals(EpisodeChatTooltipDismissedEvent, eventSink.pollEvent())
-    }
-
-    @Test
-    fun `given episode chat tooltip showing, when more button clicked, then tooltip is dismissed and tracked`() = runTest {
+    fun `given episode chat tooltip showing, when more button clicked, then tooltip is dismissed`() = runTest {
         initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = true, isEpisodeChatEnabled = true)
         shelfSharedViewModel.setPlayerOpen(true)
         awaitLoadedState { it.showEpisodeChatTooltip }
@@ -857,8 +791,6 @@ class ShelfSharedViewModelTest {
         shelfSharedViewModel.onMoreClick()
 
         verify(episodeChatTooltipDismissedSetting).set(true, updateModifiedAt = false)
-        assertEquals(PlayerShelfOverflowMenuShownEvent, eventSink.pollEvent())
-        assertEquals(EpisodeChatTooltipDismissedEvent, eventSink.pollEvent())
     }
 
     @Test
@@ -870,8 +802,6 @@ class ShelfSharedViewModelTest {
         shelfSharedViewModel.onMoreClick()
 
         verify(episodeChatTooltipDismissedSetting, never()).set(any(), any(), any(), any())
-        assertEquals(PlayerShelfOverflowMenuShownEvent, eventSink.pollEvent())
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -958,9 +888,7 @@ class ShelfSharedViewModelTest {
         whenever(settings.audioOnly).thenReturn(audioOnlySetting)
 
         shelfSharedViewModel = ShelfSharedViewModel(
-            eventHorizon = EventHorizon(eventSink),
             applicationScope = applicationScope,
-            chromeCastAnalytics = chromeCastAnalytics,
             episodeManager = episodeManager,
             playbackManager = playbackManager,
             podcastManager = podcastManager,

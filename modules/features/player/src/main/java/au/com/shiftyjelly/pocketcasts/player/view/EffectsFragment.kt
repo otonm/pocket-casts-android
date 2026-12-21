@@ -33,8 +33,6 @@ import androidx.core.graphics.toColorInt
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.asFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.components.SegmentedTabBar
 import au.com.shiftyjelly.pocketcasts.compose.components.SegmentedTabBarDefaults
@@ -52,24 +50,14 @@ import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.ui.helper.ColorUtils
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
-import au.com.shiftyjelly.pocketcasts.utils.Debouncer
 import au.com.shiftyjelly.pocketcasts.utils.extensions.roundedSpeed
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.PlaybackContentType
-import com.automattic.eventhorizon.PlaybackEffectSettingsViewAppearedEvent
-import com.automattic.eventhorizon.PlaybackEffectSpeedChangedEvent
-import com.automattic.eventhorizon.PlaybackEffectTrimSilenceAmountChangedEvent
-import com.automattic.eventhorizon.PlaybackEffectTrimSilenceToggledEvent
-import com.automattic.eventhorizon.PlaybackEffectVolumeBoostToggledEvent
-import com.automattic.eventhorizon.SettingType
-import com.automattic.eventhorizon.Trackable
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @AndroidEntryPoint
@@ -86,26 +74,11 @@ class EffectsFragment : BaseDialogFragment() {
     override val includeNavigationBarPadding = false
 
     private val viewModel: PlayerViewModel by activityViewModels()
-    private var playbackSpeedTrackingDebouncer: Debouncer = Debouncer()
 
     private var speedText by mutableStateOf("")
     private var trimMode by mutableStateOf(TrimMode.OFF)
     private var isVolumeBoosted by mutableStateOf(false)
     private var backgroundColor by mutableStateOf(Color.Black)
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        if (savedInstanceState == null) {
-            viewModel.trackPlaybackEffectsEvent { sourceView, contentType, settingType ->
-                PlaybackEffectSettingsViewAppearedEvent(
-                    source = sourceView.analyticsValue,
-                    contentType = contentType,
-                    settings = settingType,
-                )
-            }
-        }
-    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         viewModel.effectsLive.value?.let { update(it) } // Make sure the window is the correct size before opening or else it won't expand properly
@@ -198,33 +171,10 @@ class EffectsFragment : BaseDialogFragment() {
         effects.playbackSpeed = speed
         speedText = String.format("%.1fx", effects.playbackSpeed)
         viewModel.saveEffects(effects, podcast)
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            playbackSpeedTrackingDebouncer.debounce {
-                viewModel.effectsLive.value?.effects?.playbackSpeed?.roundedSpeed()?.let { currentSpeed ->
-                    trackPlaybackEffectsEvent { sourceView, contentType, settingType ->
-                        PlaybackEffectSpeedChangedEvent(
-                            speed = currentSpeed,
-                            source = sourceView.analyticsValue,
-                            contentType = contentType,
-                            settings = settingType,
-                        )
-                    }
-                }
-            }
-        }
     }
 
     private fun onTrimToggle(isChecked: Boolean) {
         val (podcast, effects) = viewModel.effectsLive.value ?: return
-        trackPlaybackEffectsEvent { sourceView, contentType, settingType ->
-            PlaybackEffectTrimSilenceToggledEvent(
-                enabled = isChecked,
-                source = sourceView.analyticsValue,
-                contentType = contentType,
-                settings = settingType,
-            )
-        }
         if (effects.trimMode == TrimMode.OFF && isChecked) {
             effects.trimMode = TrimMode.LOW
         } else if (effects.trimMode != TrimMode.OFF && !isChecked) {
@@ -239,35 +189,15 @@ class EffectsFragment : BaseDialogFragment() {
         if (effects.trimMode != newTrimMode) {
             effects.trimMode = newTrimMode
             trimMode = newTrimMode
-            trackPlaybackEffectsEvent { sourceView, contentType, settingType ->
-                PlaybackEffectTrimSilenceAmountChangedEvent(
-                    amount = newTrimMode.analyticsValue,
-                    source = sourceView.analyticsValue,
-                    contentType = contentType,
-                    settings = settingType,
-                )
-            }
             viewModel.saveEffects(effects, podcast)
         }
     }
 
     private fun onVolumeBoostToggle(isChecked: Boolean) {
         val (podcast, effects) = viewModel.effectsLive.value ?: return
-        trackPlaybackEffectsEvent { sourceView, contentType, settingType ->
-            PlaybackEffectVolumeBoostToggledEvent(
-                enabled = isChecked,
-                source = sourceView.analyticsValue,
-                contentType = contentType,
-                settings = settingType,
-            )
-        }
         effects.isVolumeBoosted = isChecked
         isVolumeBoosted = isChecked
         viewModel.saveEffects(effects, podcast)
-    }
-
-    private fun trackPlaybackEffectsEvent(event: (SourceView, PlaybackContentType, SettingType) -> Trackable) {
-        viewModel.trackPlaybackEffectsEvent(event)
     }
 
     @Composable

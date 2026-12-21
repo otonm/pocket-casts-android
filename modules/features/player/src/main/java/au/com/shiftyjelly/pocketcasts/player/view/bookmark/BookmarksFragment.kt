@@ -180,12 +180,6 @@ class BookmarksFragment : BaseFragment() {
                                 autoPlay = false,
                             )
                         },
-                        onSearchBarClearButtonClick = {
-                            bookmarksViewModel.searchBarClearButtonTapped()
-                        },
-                        onHeadphoneControlsButtonClick = {
-                            bookmarksViewModel.onHeadphoneControlsButtonTapped()
-                        },
                         bottomInset = when {
                             sourceView == SourceView.PROFILE -> {
                                 bottomInset.value.pxToDp(LocalContext.current).dp
@@ -239,7 +233,6 @@ class BookmarksFragment : BaseFragment() {
     private fun onShareBookmarkClick() {
         lifecycleScope.launch {
             val (podcast, episode, bookmark) = bookmarksViewModel.getSharedBookmark() ?: return@launch
-            bookmarksViewModel.onShare(podcast.uuid, episode.uuid, sourceView)
             val timestamp = bookmark.timeSecs.seconds
             ShareEpisodeTimestampFragment
                 .forBookmark(episode, timestamp, podcast.backgroundColor, sourceView)
@@ -252,7 +245,6 @@ class BookmarksFragment : BaseFragment() {
             val shared = bookmarksViewModel.getSharedBookmark(bookmark)
             settleRow()
             val (podcast, episode, sharedBookmark) = shared ?: return@launch
-            bookmarksViewModel.onShare(podcast.uuid, episode.uuid, sourceView)
             ShareEpisodeTimestampFragment
                 .forBookmark(episode, sharedBookmark.timeSecs.seconds, podcast.backgroundColor, sourceView)
                 .show(parentFragmentManager, "share_screen")
@@ -279,7 +271,6 @@ class BookmarksFragment : BaseFragment() {
     }
 
     private fun onUpgradeClicked() {
-        bookmarksViewModel.onGetBookmarksButtonTapped()
         val onboardingFlow = OnboardingFlow.Upsell(
             source = OnboardingUpgradeSource.BOOKMARKS,
         )

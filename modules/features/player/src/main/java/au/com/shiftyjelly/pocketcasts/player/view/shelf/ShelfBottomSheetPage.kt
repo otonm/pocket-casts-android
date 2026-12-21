@@ -66,7 +66,6 @@ fun ShelfBottomSheetPage(
     val coroutineScope = rememberCoroutineScope()
     Content(
         onEditButtonClick = {
-            shelfViewModel.onEditButtonClick()
             onEditButtonClick()
         },
         mediaRouteButton = {
@@ -81,32 +80,31 @@ fun ShelfBottomSheetPage(
             isVideoEnabled = shelfUiState.isVideoRenderingEnabled,
             onClick = { item, enabled ->
                 when (item) {
-                    ShelfItem.Effects -> shelfSharedViewModel.onEffectsClick(ShelfItemSource.OverflowMenu)
+                    ShelfItem.Effects -> shelfSharedViewModel.onEffectsClick()
 
                     ShelfItem.Sleep -> {
-                        shelfSharedViewModel.onSleepClick(ShelfItemSource.OverflowMenu)
+                        shelfSharedViewModel.onSleepClick()
                     }
 
-                    ShelfItem.Star -> shelfSharedViewModel.onStarClick(ShelfItemSource.OverflowMenu)
+                    ShelfItem.Star -> shelfSharedViewModel.onStarClick()
 
-                    ShelfItem.Transcript -> shelfSharedViewModel.onTranscriptClick(enabled, ShelfItemSource.OverflowMenu)
+                    ShelfItem.Transcript -> shelfSharedViewModel.onTranscriptClick(enabled)
 
                     ShelfItem.Share -> {
                         val podcast = playerViewModel.podcast ?: return@MenuShelfItems
                         val episode = playerViewModel.episode as? PodcastEpisode ?: return@MenuShelfItems
 
                         if (podcast.canShare) {
-                            shelfSharedViewModel.onShareClick(podcast, episode, ShelfItemSource.OverflowMenu)
+                            shelfSharedViewModel.onShareClick(podcast, episode)
                         } else {
-                            shelfSharedViewModel.onShareNotAvailable(ShelfItemSource.OverflowMenu)
+                            shelfSharedViewModel.onShareNotAvailable()
                         }
                     }
 
-                    ShelfItem.Podcast -> shelfSharedViewModel.onShowPodcastOrCloudFiles(playerViewModel.podcast, ShelfItemSource.OverflowMenu)
+                    ShelfItem.Podcast -> shelfSharedViewModel.onShowPodcastOrCloudFiles(playerViewModel.podcast)
 
                     ShelfItem.Cast -> {
                         coroutineScope.launch {
-                            shelfSharedViewModel.trackShelfAction(item, ShelfItemSource.OverflowMenu)
                             performMediaRouteClick.emit(Unit)
                             delay(100)
                             onDismiss()
@@ -118,26 +116,23 @@ fun ShelfBottomSheetPage(
                             onMarkAsPlayedConfirmed = { episode, shouldShuffleUpNext ->
                                 playerViewModel.markAsPlayedConfirmed(episode, shouldShuffleUpNext)
                             },
-                            source = ShelfItemSource.OverflowMenu,
                         )
                     }
 
                     ShelfItem.Archive -> {
                         shelfSharedViewModel.onArchiveClick(
                             onArchiveConfirmed = { playerViewModel.archiveConfirmed(it) },
-                            source = ShelfItemSource.OverflowMenu,
                         )
                     }
 
                     ShelfItem.Bookmark -> shelfSharedViewModel.onAddBookmarkClick(
                         OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION,
-                        ShelfItemSource.OverflowMenu,
                     )
 
                     ShelfItem.Download -> {
                         playerViewModel.handleDownloadClickFromPlaybackActions(
-                            onDownloadStart = { shelfSharedViewModel.onEpisodeDownloadStart(ShelfItemSource.OverflowMenu) },
-                            onDeleteStart = { shelfSharedViewModel.onEpisodeRemoveClick(ShelfItemSource.OverflowMenu) },
+                            onDownloadStart = { shelfSharedViewModel.onEpisodeDownloadStart() },
+                            onDeleteStart = { shelfSharedViewModel.onEpisodeRemoveClick() },
                         )
                     }
 
@@ -146,11 +141,10 @@ fun ShelfBottomSheetPage(
                         shelfSharedViewModel.onAddToPlaylistClick(
                             episodeUuid = episode.uuid,
                             podcastUuid = episode.podcastOrSubstituteUuid,
-                            source = ShelfItemSource.OverflowMenu,
                         )
                     }
 
-                    ShelfItem.StreamSelector -> shelfSharedViewModel.onVideoToggleClick(ShelfItemSource.OverflowMenu)
+                    ShelfItem.StreamSelector -> shelfSharedViewModel.onVideoToggleClick()
 
                     ShelfItem.EpisodeChat -> {
                         val podcast = playerViewModel.podcast ?: return@MenuShelfItems

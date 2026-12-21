@@ -23,9 +23,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.extensions.dpToPx
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerDismissedEvent
-import com.automattic.eventhorizon.PlayerShownEvent
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -37,8 +34,6 @@ import kotlinx.coroutines.Dispatchers
 class PlayerBottomSheet @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     FrameLayout(context, attrs),
     CoroutineScope {
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     @Inject lateinit var settings: Settings
     override val coroutineContext: CoroutineContext
@@ -215,7 +210,7 @@ class PlayerBottomSheet @JvmOverloads constructor(context: Context, attrs: Attri
                     BottomSheetBehavior.STATE_COLLAPSED -> onCollapsed()
                     BottomSheetBehavior.STATE_DRAGGING -> onDragging()
                     BottomSheetBehavior.STATE_SETTLING -> onSettling()
-                    BottomSheetBehavior.STATE_EXPANDED -> onExpanded()
+                    BottomSheetBehavior.STATE_EXPANDED -> applyExpandedState()
                 }
             }
         }
@@ -224,7 +219,6 @@ class PlayerBottomSheet @JvmOverloads constructor(context: Context, attrs: Attri
     private fun onCollapsed() {
         listener?.onPlayerClosed()
         animations?.forEach { it.onCollapsed() }
-        eventHorizon.track(PlayerDismissedEvent)
 
         binding.player.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         binding.miniPlayer.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -236,11 +230,6 @@ class PlayerBottomSheet @JvmOverloads constructor(context: Context, attrs: Attri
 
     private fun onSettling() {
         animations?.forEach { it.onSettling() }
-    }
-
-    private fun onExpanded() {
-        applyExpandedState()
-        eventHorizon.track(PlayerShownEvent)
     }
 
     private fun applyExpandedState() {

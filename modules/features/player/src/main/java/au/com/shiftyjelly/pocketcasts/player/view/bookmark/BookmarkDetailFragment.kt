@@ -159,7 +159,6 @@ class BookmarkDetailFragment : BaseDialogFragment() {
             passageLocation = args.passageLocation,
             timeSecs = args.timeSecs,
             referenceTime = args.referenceTime,
-            source = args.sourceView,
         )
         return contentWithoutConsumedInsets {
             val hasTranscript = args.passage != null && FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS)
@@ -233,7 +232,6 @@ class BookmarkDetailFragment : BaseDialogFragment() {
     }
 
     private fun onShareClick(episode: PodcastEpisode) {
-        viewModel.onShareTapped()
         lifecycleScope.launch {
             val podcast = podcastManager.findPodcastByUuid(args.podcastUuid) ?: return@launch
             ShareEpisodeTimestampFragment
@@ -244,7 +242,6 @@ class BookmarkDetailFragment : BaseDialogFragment() {
 
     private fun onDeleteClick() {
         val fragmentManager = activity?.supportFragmentManager ?: return
-        viewModel.onDeleteFormShown()
         ConfirmationDialog()
             .setForceDarkTheme(args.sourceView == SourceView.PLAYER)
             .setTitle(getString(LR.string.bookmarks_delete_singular))
@@ -252,7 +249,6 @@ class BookmarkDetailFragment : BaseDialogFragment() {
             .setIconId(IR.drawable.ic_delete)
             .setButtonType(Danger(getString(LR.string.delete)))
             .setOnConfirm { onDeleteConfirmed() }
-            .setOnDismiss { withoutAction -> if (withoutAction) viewModel.onDeleteFormDismissed() }
             .show(fragmentManager, "bookmark_detail_delete")
     }
 
@@ -289,7 +285,6 @@ class BookmarkDetailFragment : BaseDialogFragment() {
                 dismiss()
                 return@launch
             }
-            viewModel.onPlayTapped()
             val state = viewModel.uiState.value
             val hasReferenceTime = state.referenceTime != null
             val pausedForResolve = hasReferenceTime &&

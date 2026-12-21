@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.player.viewmodel
 
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
@@ -10,7 +9,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
 import io.reactivex.Flowable
 import java.time.Instant
 import junit.framework.TestCase.assertEquals
@@ -71,6 +69,6 @@ class UpNextViewModelTest {
         whenever(showSortTooltipSetting.flow).thenReturn(MutableStateFlow(false))
         whenever(settings.showUpNextSortDurationTooltip).thenReturn(showSortTooltipSetting)
 
-        return UpNextViewModel(userManager, mock(), EventHorizon(TestEventSink()), settings)
+        return UpNextViewModel(userManager, mock(), settings)
     }
 }

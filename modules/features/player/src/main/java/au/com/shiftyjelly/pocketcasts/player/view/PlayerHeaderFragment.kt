@@ -119,7 +119,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackNoticeInfo
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackNoticeType
 import au.com.shiftyjelly.pocketcasts.repositories.playback.Player
-import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextSource
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
@@ -138,14 +137,6 @@ import au.com.shiftyjelly.pocketcasts.views.helper.CloudDeleteHelper
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
 import au.com.shiftyjelly.pocketcasts.views.helper.WarningsHelper
 import au.com.shiftyjelly.pocketcasts.views.swipe.AddToPlaylistFragmentFactory
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlaybackErrorShownEvent
-import com.automattic.eventhorizon.PlaybackErrorTappedEvent
-import com.automattic.eventhorizon.PlayerErrorBannerSource
-import com.automattic.eventhorizon.TranscriptDismissedEvent
-import com.automattic.eventhorizon.TranscriptGeneratedPaywallDismissedEvent
-import com.automattic.eventhorizon.TranscriptGeneratedPaywallSubscribeTappedEvent
-import com.automattic.eventhorizon.TranscriptTextHighlightedEvent
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
@@ -179,9 +170,6 @@ class PlayerHeaderFragment :
     @Inject
     lateinit var addToPlaylistFragmentFactory: AddToPlaylistFragmentFactory
 
-    @Inject
-    lateinit var eventHorizon: EventHorizon
-
     private val viewModel: PlayerViewModel by activityViewModels()
     private val shelfSharedViewModel: ShelfSharedViewModel by activityViewModels()
     private val transcriptViewModel by viewModels<TranscriptViewModel>(
@@ -202,7 +190,7 @@ class PlayerHeaderFragment :
     private val showUpNextFlingBehavior = object : FlingBehavior {
         override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
             if (isPlayerExpanded() && isUpNextCollapsed() && initialVelocity > 2000f) {
-                (parentFragment as PlayerContainerFragment).openUpNext(UpNextSource.NOW_PLAYING)
+                (parentFragment as PlayerContainerFragment).openUpNext()
             }
             return 0f
         }
@@ -290,8 +278,6 @@ class PlayerHeaderFragment :
             playerEpisodeUuid = headerData.episodeUuid,
             transcriptEpisodeUuid = transcriptUiState.transcriptEpisodeUuid,
         )
-
-        AdImpressionEffect(activeAd, isPlayerOpen)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -460,27 +446,10 @@ class PlayerHeaderFragment :
                 var wasTranscriptOpen = shelfSharedViewModel.isTranscriptOpen.value
 
                 shelfSharedViewModel.isTranscriptOpen.collect { isTranscriptOpen ->
-                    val uiState = transcriptViewModel.uiState.value
-
                     if (!wasTranscriptOpen && isTranscriptOpen) {
                         val containerFragment = parentFragment as? PlayerContainerFragment
                         containerFragment?.updateTabsVisibility(false)
                     } else if (wasTranscriptOpen && !isTranscriptOpen) {
-                        transcriptViewModel.track { source, podcastUuid, episodeUuid ->
-                            if (uiState.isPaywallVisible) {
-                                TranscriptGeneratedPaywallDismissedEvent(
-                                    podcastUuid = podcastUuid,
-                                    episodeUuid = episodeUuid,
-                                    source = source,
-                                )
-                            } else {
-                                TranscriptDismissedEvent(
-                                    podcastUuid = podcastUuid,
-                                    episodeUuid = episodeUuid,
-                                    source = source,
-                                )
-                            }
-                        }
                         val containerFragment = parentFragment as? PlayerContainerFragment
                         containerFragment?.updateTabsVisibility(true)
                     }
@@ -612,7 +581,6 @@ class PlayerHeaderFragment :
     }
 
     private fun openAd(ad: BlazeAd) {
-        viewModel.trackAdTapped(ad)
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW, ad.url.toUri())
             startActivity(intent)
@@ -752,12 +720,6 @@ class PlayerHeaderFragment :
                         .background(playerColors.contrast06)
                         .navigationBarsPadding(),
                 ) {
-                    LaunchedEffect(issue, isPlayerOpen) {
-                        if (isPlayerOpen) {
-                            eventHorizon.track(PlaybackErrorShownEvent(playerSource = PlayerErrorBannerSource.FullPlayer))
-                        }
-                    }
-
                     PlaybackErrorInfoBar(
                         message = issue.message,
                         playerColors = playerColors,
@@ -765,9 +727,6 @@ class PlayerHeaderFragment :
                         onClick = when (issue.type) {
                             PlaybackNoticeType.PLAYBACK -> {
                                 {
-                                    if (isPlayerOpen) {
-                                        eventHorizon.track(PlaybackErrorTappedEvent(playerSource = PlayerErrorBannerSource.FullPlayer))
-                                    }
                                     PlaybackIssuesBottomSheetFragment.show(parentFragmentManager, issue.supportUrl)
                                 }
                             }
@@ -1093,23 +1052,7 @@ class PlayerHeaderFragment :
                 onHideSearchBar = transcriptViewModel::hideSearch,
                 isBackHandlerEnabled = isPlayerOpen,
                 onClickSubscribe = {
-                    transcriptViewModel.track { source, podcastUuid, episodeUuid ->
-                        TranscriptGeneratedPaywallSubscribeTappedEvent(
-                            podcastUuid = podcastUuid,
-                            episodeUuid = episodeUuid,
-                            source = source,
-                        )
-                    }
                     OnboardingLauncher.openOnboardingFlow(requireActivity(), OnboardingFlow.Upsell(OnboardingUpgradeSource.GENERATED_TRANSCRIPTS))
-                },
-                onHighlightText = {
-                    transcriptViewModel.track { source, podcastUuid, episodeUuid ->
-                        TranscriptTextHighlightedEvent(
-                            podcastUuid = podcastUuid,
-                            episodeUuid = episodeUuid,
-                            source = source,
-                        )
-                    }
                 },
                 toolbarTrailingContent = { toolbarColors ->
                     if (state.isTextTranscriptLoaded) {
@@ -1266,7 +1209,6 @@ class PlayerHeaderFragment :
             onSeekToPosition = { progress, onSeekComplete ->
                 val progressMs = progress.inWholeMilliseconds.toInt()
                 viewModel.seekToMs(progressMs, onSeekComplete)
-                playbackManager.trackPlaybackSeek(progressMs, SourceView.PLAYER)
             },
             modifier = modifier,
         )
@@ -1312,18 +1254,6 @@ class PlayerHeaderFragment :
         LaunchedEffect(isTranscriptOpen, playerEpisodeUuid, transcriptEpisodeUuid) {
             if (isTranscriptOpen && playerEpisodeUuid != transcriptEpisodeUuid) {
                 transcriptViewModel.loadTranscript(playerEpisodeUuid)
-            }
-        }
-    }
-
-    @Composable
-    private fun AdImpressionEffect(
-        ad: BlazeAd?,
-        isPlayerOpen: Boolean,
-    ) {
-        LaunchedEffect(ad?.id, isPlayerOpen) {
-            if (ad != null && isPlayerOpen) {
-                viewModel.trackAdImpression(ad)
             }
         }
     }

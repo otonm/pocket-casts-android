@@ -36,7 +36,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.extensions.getSummaryText
 import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory
 import au.com.shiftyjelly.pocketcasts.repositories.images.loadInto
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
-import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextSource
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
@@ -57,11 +56,6 @@ import com.airbnb.lottie.LottieProperty
 import com.airbnb.lottie.SimpleColorFilter
 import com.airbnb.lottie.model.KeyPath
 import com.airbnb.lottie.value.LottieValueCallback
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UpNextNowPlayingTappedEvent
-import com.automattic.eventhorizon.UpNextQueueEpisodeLongPressedEvent
-import com.automattic.eventhorizon.UpNextQueueEpisodeTappedEvent
-import com.automattic.eventhorizon.UpNextShuffleEnabledEvent
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.StateFlow
 import timber.log.Timber
@@ -74,14 +68,11 @@ class UpNextAdapter(
     val listener: UpNextListener,
     val multiSelectHelper: MultiSelectEpisodesHelper,
     val fragmentManager: FragmentManager,
-    private val eventHorizon: EventHorizon,
-    private val upNextSource: UpNextSource,
     private val settings: Settings,
     private val playbackManager: PlaybackManager,
     private val swipeRowActionsFactory: SwipeRowActions.Factory,
     private val showSortTooltip: StateFlow<Boolean>,
     private val onSortClick: () -> Unit,
-    private val onSortTooltipShown: () -> Unit,
     private val onSortTooltipTapped: () -> Unit,
     private val onSwipeAction: (BaseEpisode, SwipeAction) -> Unit,
 ) : ListAdapter<Any, RecyclerView.ViewHolder>(UPNEXT_ADAPTER_DIFF) {
@@ -124,13 +115,6 @@ class UpNextAdapter(
                             binding.checkbox.isChecked = multiSelectHelper.toggle(episode)
                         } else {
                             val podcastUuid = (episode as? PodcastEpisode)?.podcastUuid
-                            val playOnTap = settings.tapOnUpNextShouldPlay.value
-                            eventHorizon.track(
-                                UpNextQueueEpisodeTappedEvent(
-                                    willPlay = playOnTap,
-                                    source = upNextSource.analyticsValue,
-                                ),
-                            )
                             listener.onEpisodeActionsClick(episodeUuid = episode.uuid, podcastUuid = podcastUuid)
                         }
                     },
@@ -139,13 +123,6 @@ class UpNextAdapter(
                             multiSelectHelper.defaultLongPress(multiSelectable = episode, fragmentManager = fragmentManager)
                         } else {
                             val podcastUuid = (episode as? PodcastEpisode)?.podcastUuid
-                            val playOnLongPress = !settings.tapOnUpNextShouldPlay.value
-                            eventHorizon.track(
-                                UpNextQueueEpisodeLongPressedEvent(
-                                    willPlay = playOnLongPress,
-                                    source = upNextSource.analyticsValue,
-                                ),
-                            )
                             listener.onEpisodeActionsLongPress(episodeUuid = episode.uuid, podcastUuid = podcastUuid)
                         }
                     },
@@ -255,7 +232,6 @@ class UpNextAdapter(
                             showTooltip = showTooltip,
                             onClick = onSortClick,
                             onTooltipClick = onSortTooltipTapped,
-                            onTooltipShow = onSortTooltipShown,
                         )
                     }
                 }
@@ -266,13 +242,6 @@ class UpNextAdapter(
                 shuffle.setOnClickListener {
                     if (isSignedInAsPaidUser) {
                         val newValue = !settings.upNextShuffle.value
-                        eventHorizon.track(
-                            UpNextShuffleEnabledEvent(
-                                value = newValue,
-                                source = upNextSource.analyticsValue,
-                            ),
-                        )
-
                         if (newValue) {
                             (root.context.getActivity() as? FragmentHostListener)?.snackBarView()?.let { snackBarView ->
                                 Snackbar.make(snackBarView, root.resources.getString(LR.string.up_next_shuffle_enable_confirmation_message), Snackbar.LENGTH_LONG).show()
@@ -335,11 +304,6 @@ class UpNextAdapter(
 
         init {
             binding.root.setOnClickListener {
-                eventHorizon.track(
-                    UpNextNowPlayingTappedEvent(
-                        source = upNextSource.analyticsValue,
-                    ),
-                )
                 listener.onNowPlayingClick()
             }
         }
