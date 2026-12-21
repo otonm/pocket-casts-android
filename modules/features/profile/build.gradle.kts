@@ -37,7 +37,6 @@ dependencies {
     api(projects.modules.features.account)
     api(projects.modules.features.podcasts)
     api(projects.modules.features.settings)
-    api(projects.modules.services.analytics)
     api(projects.modules.services.coroutines)
     api(projects.modules.services.model)
     api(projects.modules.services.preferences)
@@ -93,5 +92,4 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 }

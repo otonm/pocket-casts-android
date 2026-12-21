@@ -82,7 +82,6 @@ dependencies {
     implementation(libs.firebase.config)
 
     implementation(projects.modules.features.shared)
-    implementation(projects.modules.services.analytics)
     implementation(projects.modules.services.compose)
     implementation(projects.modules.services.crashlogging)
     implementation(projects.modules.services.images)

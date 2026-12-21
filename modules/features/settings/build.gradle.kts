@@ -32,7 +32,6 @@ dependencies {
     api(libs.automattic.crashlogging)
     api(libs.dagger.hilt.android)
 
-    api(projects.modules.services.analytics)
     api(projects.modules.services.compose)
     api(projects.modules.services.coroutines)
     api(projects.modules.services.model)
@@ -93,5 +92,4 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 }

@@ -4,7 +4,6 @@ import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.io.File
 import java.util.UUID

@@ -118,7 +118,6 @@ dependencies {
     implementation(projects.modules.features.shared)
     implementation(projects.modules.features.taskerplugin)
     implementation(projects.modules.features.widgets)
-    implementation(projects.modules.services.analytics)
     implementation(projects.modules.services.compose)
     implementation(projects.modules.services.coroutines)
     implementation(projects.modules.services.crashlogging)
@@ -172,7 +171,6 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.espresso.core)
@@ -198,5 +196,4 @@ dependencies {
     androidTestImplementation(libs.work.test)
 
     androidTestImplementation(projects.modules.services.sharedtest)
-    androidTestImplementation(projects.modules.services.analytics.testing)
 }

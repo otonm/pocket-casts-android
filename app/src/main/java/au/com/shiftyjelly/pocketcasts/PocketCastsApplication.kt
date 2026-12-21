@@ -41,7 +41,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.shared.AppLifecycleObserver
-import au.com.shiftyjelly.pocketcasts.shared.DownloadStatisticsReporter
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
 import au.com.shiftyjelly.pocketcasts.utils.ChainedExceptionHandler
 import au.com.shiftyjelly.pocketcasts.utils.TimberDebugTree
@@ -120,8 +119,6 @@ class PocketCastsApplication :
 
     @Inject lateinit var defaultPlaylistsInitializer: DefaultPlaylistsInitializer
 
-    @Inject lateinit var downloadStatisticsReporter: DownloadStatisticsReporter
-
     @Inject @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -184,14 +181,9 @@ class PocketCastsApplication :
         RxJavaUncaughtExceptionHandling.setUp()
         setupCrashLogging()
         setupLogging()
-        setupAnalytics()
 
         setupApp()
         cleanupDatabaseExportFileIfExists()
-    }
-
-    private fun setupAnalytics() {
-        downloadStatisticsReporter.setup()
     }
 
     private fun setupCrashLogging() {

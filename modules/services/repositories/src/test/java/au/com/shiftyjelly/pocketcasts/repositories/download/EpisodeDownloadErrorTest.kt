@@ -1,17 +1,17 @@
-package au.com.shiftyjelly.pocketcasts.analytics
+package au.com.shiftyjelly.pocketcasts.repositories.download
 
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.CONTENT_TYPE_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.EPISODE_UUID_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.EXPECTED_CONTENT_LENGTH_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.FILE_SIZE_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.HTTP_STATUS_CODE_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.IS_CELLULAR_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.IS_PROXY_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.PODCAST_UUID_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.REASON_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.RESPONSE_BODY_BYTES_RECEIVED_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.TASK_DURATION_KEY
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError.Companion.TLS_CIPHER_SUITE_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.CONTENT_TYPE_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.EPISODE_UUID_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.EXPECTED_CONTENT_LENGTH_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.FILE_SIZE_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.HTTP_STATUS_CODE_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.IS_CELLULAR_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.IS_PROXY_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.PODCAST_UUID_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.REASON_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.RESPONSE_BODY_BYTES_RECEIVED_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.TASK_DURATION_KEY
+import au.com.shiftyjelly.pocketcasts.repositories.download.EpisodeDownloadError.Companion.TLS_CIPHER_SUITE_KEY
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

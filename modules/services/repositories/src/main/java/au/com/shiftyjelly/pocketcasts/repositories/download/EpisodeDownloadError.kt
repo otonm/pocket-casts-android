@@ -1,4 +1,4 @@
-package au.com.shiftyjelly.pocketcasts.analytics
+package au.com.shiftyjelly.pocketcasts.repositories.download
 
 data class EpisodeDownloadError(
     var reason: Reason = Reason.Unknown,

@@ -30,7 +30,6 @@ dependencies {
     api(libs.rx2.relay)
     api(libs.work.runtime)
 
-    api(projects.modules.services.analytics)
     api(projects.modules.services.coroutines)
     api(projects.modules.services.crashlogging)
     api(projects.modules.services.fingerprint)
@@ -82,5 +81,4 @@ dependencies {
     testImplementation(libs.work.test)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 }

@@ -19,7 +19,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.stats.PlaybackStatsSyncWorker
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.shared.AppLifecycleObserver
-import au.com.shiftyjelly.pocketcasts.shared.DownloadStatisticsReporter
 import au.com.shiftyjelly.pocketcasts.utils.TimberDebugTree
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.utils.log.RxJavaUncaughtExceptionHandling
@@ -64,8 +63,6 @@ class PocketCastsWearApplication :
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject lateinit var downloadStatisticsReporter: DownloadStatisticsReporter
-
     @Inject lateinit var initializeRemoteLogging: InitializeRemoteLogging
 
     @Inject lateinit var connectivityLogger: ConnectivityLogger
@@ -80,7 +77,6 @@ class PocketCastsWearApplication :
         RxJavaUncaughtExceptionHandling.setUp()
         setupCrashLogging()
         setupLogging()
-        setupAnalytics()
         setupApp()
     }
 
@@ -156,10 +152,6 @@ class PocketCastsWearApplication :
             LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "${WearLogging.PREFIX} Deferred startup step failed: $name")
             crashLogging.sendReport(e, message = "${WearLogging.PREFIX} Deferred startup step failed: $name")
         }
-    }
-
-    private fun setupAnalytics() {
-        downloadStatisticsReporter.setup()
     }
 
     override val workManagerConfiguration: Configuration

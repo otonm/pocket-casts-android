@@ -22,7 +22,6 @@ dependencies {
     api(libs.compose.runtime)
     api(libs.dagger.hilt.android)
 
-    api(projects.modules.services.analytics)
     api(projects.modules.services.payment)
     api(projects.modules.services.repositories)
     api(projects.modules.services.sharing)
@@ -62,5 +61,4 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 }
