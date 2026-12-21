@@ -31,7 +31,6 @@ import au.com.shiftyjelly.pocketcasts.settings.notifications.NotificationsSettin
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
-import au.com.shiftyjelly.pocketcasts.settings.privacy.PrivacyFragment
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.extensions.getActivity
 import au.com.shiftyjelly.pocketcasts.views.fragments.BatteryRestrictionsSettingsFragment
@@ -127,9 +126,6 @@ fun SettingsFragmentPage(
             }
             item {
                 AdvancedRow(onClick = { openFragment(AdvancedSettingsFragment()) })
-            }
-            item {
-                PrivacyRow(onClick = { openFragment(PrivacyFragment()) })
             }
             item {
                 AboutRow(onClick = { openFragment(AboutFragment()) })
@@ -268,15 +264,6 @@ private fun ImportAndExportOpmlRow(onClick: () -> Unit) {
     SettingRow(
         primaryText = stringResource(LR.string.settings_title_import_export),
         icon = painterResource(SR.drawable.settings_import_export),
-        modifier = Modifier.rowModifier(onClick),
-    )
-}
-
-@Composable
-private fun PrivacyRow(onClick: () -> Unit) {
-    SettingRow(
-        primaryText = stringResource(LR.string.settings_title_privacy),
-        icon = painterResource(SR.drawable.whatsnew_privacy),
         modifier = Modifier.rowModifier(onClick),
     )
 }
