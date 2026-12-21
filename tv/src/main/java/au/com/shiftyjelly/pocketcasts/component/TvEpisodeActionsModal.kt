@@ -22,7 +22,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
-import com.automattic.eventhorizon.EpisodeViewSourceType
 import java.util.Date
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -64,9 +63,6 @@ private fun ColumnScope.TvEpisodeActionsModalContent(
     var pendingConfirmation by remember { mutableStateOf<TvEpisodeActionConfirmation?>(null) }
     var returnFocusLabel by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(episode.uuid) {
-        actions.trackActionsShown(actionContext.episodeViewSource)
-    }
     LaunchedEffect(pendingConfirmation) {
         if (pendingConfirmation == null) {
             focusRequester.requestFocus()
@@ -351,7 +347,6 @@ private object NoOpTvEpisodeActions : TvEpisodeActions {
     override fun archive(episode: BaseEpisode, source: SourceView) = Unit
     override fun unarchive(episode: BaseEpisode, source: SourceView) = Unit
     override fun removeFromUpNext(episode: BaseEpisode, source: SourceView) = Unit
-    override fun trackActionsShown(source: EpisodeViewSourceType) = Unit
 }
 
 private val ContentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp)

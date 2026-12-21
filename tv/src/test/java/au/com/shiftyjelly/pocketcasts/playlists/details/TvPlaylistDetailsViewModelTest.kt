@@ -14,16 +14,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playlist.Playlist
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.SmartPlaylist
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FilterHideArchivedTappedEvent
-import com.automattic.eventhorizon.FilterPlayAllDismissedEvent
-import com.automattic.eventhorizon.FilterPlayAllReplaceAndPlayTappedEvent
-import com.automattic.eventhorizon.FilterPlayAllTappedEvent
-import com.automattic.eventhorizon.FilterShowArchivedTappedEvent
-import com.automattic.eventhorizon.FilterShownEvent
-import com.automattic.eventhorizon.FilterSortByChangedEvent
-import com.automattic.eventhorizon.FilterSortByTappedEvent
-import com.automattic.eventhorizon.PlaylistType
 import java.util.Date
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,7 +52,6 @@ class TvPlaylistDetailsViewModelTest {
     private val playAllHandlerFactory = mock<PlayAllHandler.Factory> {
         on { create(any()) } doReturn playAllHandler
     }
-    private val eventHorizon = mock<EventHorizon>()
 
     private val availableEpisode = episode(uuid = "episode-1", isArchived = false)
     private val archivedEpisode = episode(uuid = "episode-2", isArchived = true)
@@ -374,111 +363,22 @@ class TvPlaylistDetailsViewModelTest {
     }
 
     @Test
-    fun `tracks the filter shown with the playlist type`() = runTest {
-        createViewModel().trackFilterShown()
-
-        verify(eventHorizon).track(FilterShownEvent(filterType = PlaylistType.Manual))
-    }
-
-    @Test
-    fun `toggling the archive filter on a manual playlist tracks show then hide`() = runTest {
-        val viewModel = createViewModel(playlistType = Playlist.Type.Manual)
-
-        viewModel.toggleArchiveFilter()
-        viewModel.toggleArchiveFilter()
-
-        verify(eventHorizon).track(FilterShowArchivedTappedEvent)
-        verify(eventHorizon).track(FilterHideArchivedTappedEvent)
-    }
-
-    @Test
-    fun `toggling the archive filter on a smart playlist tracks nothing`() = runTest {
+    fun `toggling the archive filter on a smart playlist does nothing`() = runTest {
         val viewModel = createViewModel(playlistType = Playlist.Type.Smart)
 
         viewModel.toggleArchiveFilter()
 
-        verify(eventHorizon, never()).track(FilterShowArchivedTappedEvent)
-        verify(eventHorizon, never()).track(FilterHideArchivedTappedEvent)
         verify(preferences, never()).setPlaylistShowingArchived(any(), any())
     }
 
     @Test
-    fun `play all tracks the tapped event`() = runTest {
-        whenever(playAllHandler.handlePlayAllEpisodes(any())) doReturn PlayAllResponse.DoNothing
-        val viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            assertEquals(TvPlaylistDetailsUiState.Loading, awaitItem())
-            playlists.emit(playlist(availableEpisode))
-            awaitItem()
-            viewModel.playAll()
-            advanceUntilIdle()
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        verify(eventHorizon).track(FilterPlayAllTappedEvent(filterType = PlaylistType.Manual))
-    }
-
-    @Test
-    fun `play all does not track the tapped event when there are no episodes`() = runTest {
-        whenever(playAllHandler.handlePlayAllEpisodes(any())) doReturn PlayAllResponse.ShowNoEpisodesToPlay
-        val viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            assertEquals(TvPlaylistDetailsUiState.Loading, awaitItem())
-            playlists.emit(playlist())
-            awaitItem()
-            viewModel.playAll()
-            advanceUntilIdle()
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        verify(eventHorizon, never()).track(any<FilterPlayAllTappedEvent>())
-    }
-
-    @Test
-    fun `replacing up next tracks the replace and play event`() = runTest {
-        val viewModel = createViewModel()
-
-        viewModel.replaceUpNextAndPlay(saveUpNext = true, upNextName = "Up Next")
-        advanceUntilIdle()
-
-        verify(eventHorizon).track(FilterPlayAllReplaceAndPlayTappedEvent(filterType = PlaylistType.Manual, saveUpNext = true))
-    }
-
-    @Test
-    fun `replacing up next without saving tracks the replace and play event with save disabled`() = runTest {
-        val viewModel = createViewModel()
-
-        viewModel.replaceUpNextAndPlay(saveUpNext = false, upNextName = "Up Next")
-        advanceUntilIdle()
-
-        verify(eventHorizon).track(FilterPlayAllReplaceAndPlayTappedEvent(filterType = PlaylistType.Manual, saveUpNext = false))
-    }
-
-    @Test
-    fun `tracks the sort by tapped event`() = runTest {
-        createViewModel().trackSortByTapped()
-
-        verify(eventHorizon).track(FilterSortByTappedEvent(filterType = PlaylistType.Manual))
-    }
-
-    @Test
-    fun `changing the sort type tracks the sort by changed event`() = runTest {
+    fun `changing the sort type updates the playlist sort type`() = runTest {
         val sortType = PlaylistEpisodeSortType.NewestToOldest
 
         createViewModel().changeSortType(sortType)
+        advanceUntilIdle()
 
-        verify(eventHorizon).track(
-            FilterSortByChangedEvent(sortOrder = sortType.analyticsValue, filterType = PlaylistType.Manual),
-        )
-    }
-
-    @Test
-    fun `tracks the play all dismissed event`() = runTest {
-        createViewModel().trackPlayAllDismissed()
-
-        verify(eventHorizon).track(FilterPlayAllDismissedEvent(filterType = PlaylistType.Manual))
+        verify(playlistManager).updateSortType("playlist-uuid", sortType)
     }
 
     private fun createViewModel(
@@ -489,7 +389,6 @@ class TvPlaylistDetailsViewModelTest {
         playlistType = playlistType,
         playlistManager = playlistManager,
         preferences = prefs,
-        eventHorizon = eventHorizon,
         playAllHandlerFactory = playAllHandlerFactory,
     )
 

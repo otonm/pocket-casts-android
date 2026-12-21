@@ -8,8 +8,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.StarredShownEvent
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,7 +34,6 @@ class TvStarredViewModelTest {
     private val syncManager = mock<SyncManager>()
     private val context = mock<Context>()
     private val playbackManager = mock<PlaybackManager>()
-    private val eventHorizon = mock<EventHorizon>()
 
     @Test
     fun `state starts as loading`() = runTest {
@@ -100,13 +97,6 @@ class TvStarredViewModelTest {
     }
 
     @Test
-    fun `showing the screen tracks the starred shown event`() = runTest {
-        createViewModel().trackStarredShown()
-
-        verify(eventHorizon).track(StarredShownEvent)
-    }
-
-    @Test
     fun `showing the screen checks whether the user is signed in before syncing`() = runTest {
         createViewModel().onShown()
 
@@ -118,7 +108,6 @@ class TvStarredViewModelTest {
         episodeManager = episodeManager,
         syncManager = syncManager,
         playbackManager = playbackManager,
-        eventHorizon = eventHorizon,
     )
 
     private fun episode(uuid: String) = PodcastEpisode(uuid = uuid, publishedDate = Date(0))

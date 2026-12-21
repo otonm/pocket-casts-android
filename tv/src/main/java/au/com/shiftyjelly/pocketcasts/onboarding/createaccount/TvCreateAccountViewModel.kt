@@ -5,9 +5,6 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.onboarding.signin.TvSignInUiState
 import au.com.shiftyjelly.pocketcasts.onboarding.signin.tvDeviceAuthFlow
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import com.automattic.eventhorizon.CreateAccountShownEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.OnboardingFlowType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -19,7 +16,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class TvCreateAccountViewModel @Inject constructor(
     private val syncManager: SyncManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<TvSignInUiState>(TvSignInUiState.Loading)
@@ -29,10 +25,6 @@ class TvCreateAccountViewModel @Inject constructor(
 
     init {
         requestDeviceCode()
-    }
-
-    fun trackShown() {
-        eventHorizon.track(CreateAccountShownEvent(flow = OnboardingFlowType.InitialOnboarding))
     }
 
     private fun requestDeviceCode() {

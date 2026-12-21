@@ -26,11 +26,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
@@ -44,23 +42,11 @@ fun TvWelcomeScreen(
     onCreateAccount: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: TvWelcomeViewModel = hiltViewModel(),
 ) {
-    CallOnce { viewModel.trackShown() }
-
     TvWelcomeContent(
-        onSignIn = {
-            viewModel.trackSignInTapped()
-            onSignIn()
-        },
-        onCreateAccount = {
-            viewModel.trackCreateAccountTapped()
-            onCreateAccount()
-        },
-        onContinueWithoutAccount = {
-            viewModel.trackBrowseNoAccountTapped()
-            onContinueWithoutAccount()
-        },
+        onSignIn = onSignIn,
+        onCreateAccount = onCreateAccount,
+        onContinueWithoutAccount = onContinueWithoutAccount,
         modifier = modifier,
     )
 }

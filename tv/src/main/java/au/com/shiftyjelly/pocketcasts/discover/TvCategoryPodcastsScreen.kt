@@ -39,7 +39,6 @@ fun TvCategoryPodcastsScreen(
     onOpenPodcast: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    onPodcastClick: (String?, TvDiscoverPodcast) -> Unit = { _, _ -> },
     restoreFocusTrigger: Int = 0,
 ) {
     var reloadTrigger by remember(categorySource) { mutableIntStateOf(0) }
@@ -53,7 +52,7 @@ fun TvCategoryPodcastsScreen(
                     if (result.podcasts.isEmpty()) {
                         TvCategoryPodcastsUiState.Empty
                     } else {
-                        TvCategoryPodcastsUiState.Loaded(result.listId, result.podcasts)
+                        TvCategoryPodcastsUiState.Loaded(result.podcasts)
                     }
                 },
                 onFailure = { exception ->
@@ -70,7 +69,6 @@ fun TvCategoryPodcastsScreen(
         onClose = onClose,
         onRetry = { reloadTrigger++ },
         modifier = modifier,
-        onPodcastClick = onPodcastClick,
         restoreFocusTrigger = restoreFocusTrigger,
     )
 }
@@ -83,7 +81,6 @@ private fun TvCategoryPodcastsContent(
     onClose: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    onPodcastClick: (String?, TvDiscoverPodcast) -> Unit = { _, _ -> },
     restoreFocusTrigger: Int = 0,
 ) {
     AnimatedContent(
@@ -136,7 +133,6 @@ private fun TvCategoryPodcastsContent(
                     artworkUrl = podcast.artworkUrl,
                     podcastTitle = podcast.title,
                     onClick = {
-                        onPodcastClick(state.listId, podcast)
                         onOpenPodcast(podcast.uuid)
                     },
                     imageModifier = Modifier.fillMaxWidth(),
@@ -156,7 +152,6 @@ private sealed interface TvCategoryPodcastsUiState {
     data object Error : TvCategoryPodcastsUiState
 
     data class Loaded(
-        val listId: String?,
         val podcasts: List<TvDiscoverPodcast>,
     ) : TvCategoryPodcastsUiState
 }
@@ -169,7 +164,6 @@ private fun TvCategoryPodcastsPreview() {
             TvCategoryPodcastsContent(
                 categoryName = "True Crime",
                 uiState = TvCategoryPodcastsUiState.Loaded(
-                    listId = "list-id",
                     podcasts = (1..6).map { index ->
                         TvDiscoverPodcast(
                             uuid = "podcast-$index",

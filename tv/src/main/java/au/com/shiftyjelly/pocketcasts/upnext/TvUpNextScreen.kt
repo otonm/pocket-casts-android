@@ -33,7 +33,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.component.LocalOpenNowPlaying
 import au.com.shiftyjelly.pocketcasts.component.ScrollToTopEffect
 import au.com.shiftyjelly.pocketcasts.component.TopBarScrollReporter
@@ -67,7 +66,6 @@ fun TvUpNextScreen(
     var openedPodcastUuid by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        viewModel.trackUpNextShown()
         viewModel.onShown()
     }
 
@@ -76,7 +74,6 @@ fun TvUpNextScreen(
         BackHandler { openedPodcastUuid = null }
         TvPodcastDetailsScreen(
             podcastUuid = podcastUuid,
-            source = SourceView.UP_NEXT,
             onClose = { openedPodcastUuid = null },
             modifier = modifier,
         )
@@ -85,7 +82,6 @@ fun TvUpNextScreen(
         TvUpNextContent(
             uiState = uiState,
             onNavigateToHome = {
-                viewModel.trackDiscoverButtonTapped()
                 onNavigateToHome()
             },
             onOpenPodcast = { openedPodcastUuid = it },
@@ -203,7 +199,6 @@ private fun UpNextList(
     detailsEpisode?.let { episode ->
         TvEpisodeInfoModal(
             episode = episode,
-            actionContext = TvEpisodeActionContext.UpNext,
             onDismissRequest = { detailsEpisode = null },
         )
     }

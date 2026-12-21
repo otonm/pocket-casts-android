@@ -182,9 +182,6 @@ fun TvScaffold(
         }
 
         if (isProfileModalVisible) {
-            LaunchedEffect(Unit) {
-                viewModel.trackProfileShown()
-            }
             var pendingProfileAction by remember { mutableStateOf<(() -> Unit)?>(null) }
             TvProfileModal(
                 profile = uiState.profile,

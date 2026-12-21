@@ -9,8 +9,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.StarredSyncWorker
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.StarredShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -31,7 +29,6 @@ class TvStarredViewModel @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val syncManager: SyncManager,
     private val playbackManager: PlaybackManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     val uiState: StateFlow<TvStarredUiState> = episodeManager.findStarredEpisodesFlow(limit = STARRED_EPISODE_LIMIT)
@@ -50,10 +47,6 @@ class TvStarredViewModel @Inject constructor(
 
     fun onShown() {
         StarredSyncWorker.enqueue(syncManager, context)
-    }
-
-    fun trackStarredShown() {
-        eventHorizon.track(StarredShownEvent)
     }
 
     fun play(episode: PodcastEpisode) {

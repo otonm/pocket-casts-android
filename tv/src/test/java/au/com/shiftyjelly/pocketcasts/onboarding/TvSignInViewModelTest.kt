@@ -11,10 +11,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.AuthResultModel
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceAuthorizeResponse
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SignInShownEvent
-import com.automattic.eventhorizon.SignInType
-import com.automattic.eventhorizon.SignInTypeTappedEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -39,18 +35,6 @@ class TvSignInViewModelTest {
     val coroutineRule = MainCoroutineRule()
 
     private val syncManager = mock<SyncManager>()
-    private val eventHorizon = mock<EventHorizon>()
-
-    @Test
-    fun `trackShown fires sign in shown event`() = runTest {
-        whenever(syncManager.deviceAuthorize()).thenReturn(createDeviceAuthorizeResponse())
-        whenever(syncManager.loginWithDeviceAuth(any(), any(), any())).thenReturn(createLoginSuccess())
-
-        val viewModel = createViewModel()
-        viewModel.trackShown()
-
-        verify(eventHorizon).track(SignInShownEvent)
-    }
 
     @Test
     fun `successful device authorize transitions to Ready state`() = runTest {
@@ -185,31 +169,22 @@ class TvSignInViewModelTest {
     }
 
     @Test
-    fun `switching to email mode tracks password sign in type`() = runTest {
+    fun `switching to email mode updates the selected mode`() = runTest {
         val viewModel = createViewModelWithQrDisabled()
 
         viewModel.selectMode(TvSignInMode.Email)
 
-        verify(eventHorizon).track(SignInTypeTappedEvent(type = SignInType.Password))
+        assertEquals(TvSignInMode.Email, viewModel.mode.value)
     }
 
     @Test
-    fun `switching back to qr mode tracks qr sign in type`() = runTest {
+    fun `switching back to qr mode updates the selected mode`() = runTest {
         val viewModel = createViewModelWithQrDisabled()
 
         viewModel.selectMode(TvSignInMode.Email)
         viewModel.selectMode(TvSignInMode.QrCode)
 
-        verify(eventHorizon).track(SignInTypeTappedEvent(type = SignInType.Qr))
-    }
-
-    @Test
-    fun `reselecting the current mode does not track`() = runTest {
-        val viewModel = createViewModelWithQrDisabled()
-
-        viewModel.selectMode(TvSignInMode.QrCode)
-
-        verify(eventHorizon, never()).track(any())
+        assertEquals(TvSignInMode.QrCode, viewModel.mode.value)
     }
 
     @Test
@@ -352,7 +327,7 @@ class TvSignInViewModelTest {
         assertFalse(viewModel.emailState.value.isSubmitting)
     }
 
-    private fun createViewModel() = TvSignInViewModel(syncManager, eventHorizon)
+    private fun createViewModel() = TvSignInViewModel(syncManager)
 
     private suspend fun createViewModelWithQrDisabled(): TvSignInViewModel {
         whenever(syncManager.deviceAuthorize()).thenThrow(RuntimeException("qr disabled"))

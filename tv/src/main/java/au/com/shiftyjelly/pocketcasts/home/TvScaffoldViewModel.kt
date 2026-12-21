@@ -7,8 +7,6 @@ import au.com.shiftyjelly.pocketcasts.auth.TvSignOutManager
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ProfileShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
@@ -27,7 +25,6 @@ import kotlinx.coroutines.rx2.asFlow
 class TvScaffoldViewModel @Inject constructor(
     private val syncManager: SyncManager,
     private val signOutManager: TvSignOutManager,
-    private val eventHorizon: EventHorizon,
     private val settings: Settings,
     launchRequests: TvLaunchRequests,
     upNextQueue: UpNextQueue,
@@ -76,10 +73,6 @@ class TvScaffoldViewModel @Inject constructor(
 
     fun signOut() {
         signOutManager.signOutAndWipeData()
-    }
-
-    fun trackProfileShown() {
-        eventHorizon.track(ProfileShownEvent)
     }
 
     @OptIn(FlowPreview::class)

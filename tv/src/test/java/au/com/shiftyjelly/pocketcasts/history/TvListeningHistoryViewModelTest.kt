@@ -6,8 +6,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ListeningHistoryShownEvent
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,7 +29,6 @@ class TvListeningHistoryViewModelTest {
         on { findPlaybackHistoryEpisodesFlow() } doReturn history
     }
     private val playbackManager = mock<PlaybackManager>()
-    private val eventHorizon = mock<EventHorizon>()
 
     @Test
     fun `an empty history maps to the empty state`() = runTest {
@@ -86,17 +83,9 @@ class TvListeningHistoryViewModelTest {
         verifyBlocking(playbackManager) { playNowSuspend(episode = episode, sourceView = SourceView.LISTENING_HISTORY) }
     }
 
-    @Test
-    fun `showing the screen tracks the listening history shown event`() = runTest {
-        createViewModel().trackShown()
-
-        verify(eventHorizon).track(ListeningHistoryShownEvent)
-    }
-
     private fun createViewModel() = TvListeningHistoryViewModel(
         episodeManager = episodeManager,
         playbackManager = playbackManager,
-        eventHorizon = eventHorizon,
     )
 
     private fun episode(uuid: String) = PodcastEpisode(uuid = uuid, publishedDate = Date(0))

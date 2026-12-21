@@ -11,12 +11,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.AccountDetailsShowPrivacyPolicyEvent
-import com.automattic.eventhorizon.AccountDetailsShowTosEvent
-import com.automattic.eventhorizon.AccountDetailsSubscriptionEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsAppearanceUseEpisodeArtworkToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralShownEvent
 import com.jakewharton.rxrelay2.BehaviorRelay
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,7 +56,6 @@ class TvSettingsViewModelTest {
         on { isLoggedIn() } doReturn false
         on { isLoggedInObservable } doReturn isLoggedIn
     }
-    private val eventHorizon = mock<EventHorizon>()
 
     @Test
     fun `initial state reflects the current settings`() = runTest {
@@ -94,45 +87,15 @@ class TvSettingsViewModelTest {
     }
 
     @Test
-    fun `setUseEpisodeArtwork updates the shared artwork setting and tracks the toggle event`() = runTest {
+    fun `setUseEpisodeArtwork updates the shared artwork setting`() = runTest {
         createViewModel().setUseEpisodeArtwork(true)
 
         verify(artworkConfigurationSetting).set(eq(ArtworkConfiguration(useEpisodeArtwork = true)), eq(true), any(), any())
-        verify(eventHorizon).track(SettingsAppearanceUseEpisodeArtworkToggledEvent(enabled = true))
-    }
-
-    @Test
-    fun `showing the settings menu tracks the general shown event`() = runTest {
-        createViewModel().trackSettingsShown()
-
-        verify(eventHorizon).track(SettingsGeneralShownEvent)
-    }
-
-    @Test
-    fun `showing the subscription info tracks the subscription event`() = runTest {
-        createViewModel().trackSubscriptionShown()
-
-        verify(eventHorizon).track(AccountDetailsSubscriptionEvent)
-    }
-
-    @Test
-    fun `showing the privacy policy tracks the privacy policy event`() = runTest {
-        createViewModel().trackPrivacyPolicyShown()
-
-        verify(eventHorizon).track(AccountDetailsShowPrivacyPolicyEvent)
-    }
-
-    @Test
-    fun `showing the terms of use tracks the terms of use event`() = runTest {
-        createViewModel().trackTermsOfUseShown()
-
-        verify(eventHorizon).track(AccountDetailsShowTosEvent)
     }
 
     private fun createViewModel() = TvSettingsViewModel(
         settings = settings,
         syncManager = syncManager,
-        eventHorizon = eventHorizon,
     )
 
     private fun subscription(platform: SubscriptionPlatform) = Subscription(

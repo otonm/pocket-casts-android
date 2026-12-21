@@ -5,12 +5,6 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import com.automattic.eventhorizon.AccountDetailsShowPrivacyPolicyEvent
-import com.automattic.eventhorizon.AccountDetailsShowTosEvent
-import com.automattic.eventhorizon.AccountDetailsSubscriptionEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsAppearanceUseEpisodeArtworkToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +17,6 @@ import kotlinx.coroutines.rx2.asFlow
 class TvSettingsViewModel @Inject constructor(
     private val settings: Settings,
     private val syncManager: SyncManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     val uiState: StateFlow<TvSettingsUiState> = combine(
@@ -49,23 +42,6 @@ class TvSettingsViewModel @Inject constructor(
     fun setUseEpisodeArtwork(value: Boolean) {
         val currentConfiguration = settings.artworkConfiguration.value
         settings.artworkConfiguration.set(currentConfiguration.copy(useEpisodeArtwork = value), updateModifiedAt = true)
-        eventHorizon.track(SettingsAppearanceUseEpisodeArtworkToggledEvent(enabled = value))
-    }
-
-    fun trackSettingsShown() {
-        eventHorizon.track(SettingsGeneralShownEvent)
-    }
-
-    fun trackSubscriptionShown() {
-        eventHorizon.track(AccountDetailsSubscriptionEvent)
-    }
-
-    fun trackPrivacyPolicyShown() {
-        eventHorizon.track(AccountDetailsShowPrivacyPolicyEvent)
-    }
-
-    fun trackTermsOfUseShown() {
-        eventHorizon.track(AccountDetailsShowTosEvent)
     }
 }
 

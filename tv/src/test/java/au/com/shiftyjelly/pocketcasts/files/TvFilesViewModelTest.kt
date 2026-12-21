@@ -8,9 +8,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UploadedFilesShownEvent
-import com.automattic.eventhorizon.UploadedFilesSortByChangedEvent
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -53,7 +50,6 @@ class TvFilesViewModelTest {
         on { userEpisodesSortedFlow(any()) } doAnswer { filesBySortOrder.getValue(it.getArgument(0)) }
     }
     private val playbackManager = mock<PlaybackManager>()
-    private val eventHorizon = mock<EventHorizon>()
 
     @Test
     fun `state starts as loading`() = runTest {
@@ -109,7 +105,6 @@ class TvFilesViewModelTest {
             assertEquals(TvFilesUiState.Loaded(alphabetical, Settings.CloudSortOrder.A_TO_Z), awaitItem())
         }
         verify(sortOrderSetting).set(eq(Settings.CloudSortOrder.A_TO_Z), eq(true), any(), any())
-        verify(eventHorizon).track(UploadedFilesSortByChangedEvent(sortBy = Settings.CloudSortOrder.A_TO_Z.analyticsValue))
     }
 
     @Test
@@ -117,7 +112,6 @@ class TvFilesViewModelTest {
         createViewModel().changeSortOrder(Settings.CloudSortOrder.NEWEST_OLDEST)
 
         verify(sortOrderSetting, never()).set(any(), any(), any(), any())
-        verify(eventHorizon, never()).track(any())
     }
 
     @Test
@@ -127,13 +121,6 @@ class TvFilesViewModelTest {
         createViewModel().play(file)
 
         verifyBlocking(playbackManager) { playNowSuspend(episode = file, sourceView = SourceView.FILES) }
-    }
-
-    @Test
-    fun `showing the screen tracks the files shown event`() = runTest {
-        createViewModel().trackFilesShown()
-
-        verify(eventHorizon).track(UploadedFilesShownEvent)
     }
 
     @Test
@@ -147,7 +134,6 @@ class TvFilesViewModelTest {
         userEpisodeManager = userEpisodeManager,
         playbackManager = playbackManager,
         settings = settings,
-        eventHorizon = eventHorizon,
     )
 
     private fun file(uuid: String) = UserEpisode(uuid = uuid, publishedDate = Date(0))

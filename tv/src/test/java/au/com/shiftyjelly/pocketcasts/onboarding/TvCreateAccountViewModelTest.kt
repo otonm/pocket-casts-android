@@ -9,9 +9,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.AuthResultModel
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceAuthorizeResponse
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.CreateAccountShownEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.OnboardingFlowType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -30,16 +27,6 @@ class TvCreateAccountViewModelTest {
     val coroutineRule = MainCoroutineRule()
 
     private val syncManager = mock<SyncManager>()
-    private val eventHorizon = mock<EventHorizon>()
-
-    @Test
-    fun `trackShown fires create account shown event`() = runTest {
-        whenever(syncManager.deviceAuthorize()).thenThrow(RuntimeException("qr disabled"))
-
-        createViewModel().trackShown()
-
-        verify(eventHorizon).track(CreateAccountShownEvent(flow = OnboardingFlowType.InitialOnboarding))
-    }
 
     @Test
     fun `successful device authorize transitions to Ready state`() = runTest {
@@ -94,7 +81,7 @@ class TvCreateAccountViewModelTest {
         verify(syncManager).loginWithDeviceAuth(eq("device-code-123"), any(), isNewAccount = eq(true))
     }
 
-    private fun createViewModel() = TvCreateAccountViewModel(syncManager, eventHorizon)
+    private fun createViewModel() = TvCreateAccountViewModel(syncManager)
 
     private fun createDeviceAuthorizeResponse() = DeviceAuthorizeResponse(
         deviceCode = "device-code-123",

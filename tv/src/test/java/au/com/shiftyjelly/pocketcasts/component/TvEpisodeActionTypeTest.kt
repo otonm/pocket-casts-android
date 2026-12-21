@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.component
 
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import com.automattic.eventhorizon.EpisodeViewSourceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -9,23 +8,21 @@ import org.junit.Test
 class TvEpisodeActionTypeTest {
 
     @Test
-    fun `every action context maps to the matching analytics and event sources`() {
+    fun `every action context maps to the matching source`() {
         val expected = mapOf(
-            TvEpisodeActionContext.PodcastDetails to (SourceView.PODCAST_SCREEN to EpisodeViewSourceType.PodcastScreen),
-            TvEpisodeActionContext.SearchResults to (SourceView.SEARCH_RESULTS to EpisodeViewSourceType.Search),
-            TvEpisodeActionContext.Playlist to (SourceView.FILTERS to EpisodeViewSourceType.Filters),
-            TvEpisodeActionContext.UpNext to (SourceView.UP_NEXT to EpisodeViewSourceType.UpNext),
-            TvEpisodeActionContext.NowPlaying to (SourceView.PLAYER to EpisodeViewSourceType.NowPlaying),
-            TvEpisodeActionContext.Starred to (SourceView.STARRED to EpisodeViewSourceType.Starred),
-            TvEpisodeActionContext.ListeningHistory to (SourceView.LISTENING_HISTORY to EpisodeViewSourceType.ListeningHistory),
-            TvEpisodeActionContext.Files to (SourceView.FILES to EpisodeViewSourceType.Files),
+            TvEpisodeActionContext.PodcastDetails to SourceView.PODCAST_SCREEN,
+            TvEpisodeActionContext.SearchResults to SourceView.SEARCH_RESULTS,
+            TvEpisodeActionContext.Playlist to SourceView.FILTERS,
+            TvEpisodeActionContext.UpNext to SourceView.UP_NEXT,
+            TvEpisodeActionContext.NowPlaying to SourceView.PLAYER,
+            TvEpisodeActionContext.Starred to SourceView.STARRED,
+            TvEpisodeActionContext.ListeningHistory to SourceView.LISTENING_HISTORY,
+            TvEpisodeActionContext.Files to SourceView.FILES,
         )
 
         assertEquals(TvEpisodeActionContext.entries.toSet(), expected.keys)
         TvEpisodeActionContext.entries.forEach { context ->
-            val (source, episodeViewSource) = expected.getValue(context)
-            assertEquals(source, context.source)
-            assertEquals(episodeViewSource, context.episodeViewSource)
+            assertEquals(expected.getValue(context), context.source)
         }
     }
 

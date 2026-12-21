@@ -96,7 +96,6 @@ fun <T> TvSortButton(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    onExpand: () -> Unit = {},
     leftFocusRequester: FocusRequester? = null,
     onMoveDown: (() -> Unit)? = null,
 ) {
@@ -105,7 +104,6 @@ fun <T> TvSortButton(
     Box(modifier = modifier) {
         IconButton(
             onClick = {
-                onExpand()
                 isExpanded = true
             },
             colors = TvButtonDefaults.iconButtonColors(),

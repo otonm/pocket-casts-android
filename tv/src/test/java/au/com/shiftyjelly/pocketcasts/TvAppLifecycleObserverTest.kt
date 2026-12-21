@@ -5,7 +5,6 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import au.com.shiftyjelly.pocketcasts.analytics.AppLifecycleAnalytics
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
@@ -38,8 +37,6 @@ class TvAppLifecycleObserverTest {
 
     @Mock private lateinit var packageManager: PackageManager
 
-    @Mock private lateinit var appLifecycleAnalytics: AppLifecycleAnalytics
-
     @Mock private lateinit var settings: Settings
 
     @Mock private lateinit var syncManager: SyncManager
@@ -56,7 +53,6 @@ class TvAppLifecycleObserverTest {
     fun setUp() {
         observer = TvAppLifecycleObserver(
             appContext = context,
-            appLifecycleAnalytics = appLifecycleAnalytics,
             settings = settings,
             syncManager = syncManager,
             podcastManager = podcastManager,
@@ -72,8 +68,6 @@ class TvAppLifecycleObserverTest {
 
         observer.setup()
 
-        verify(appLifecycleAnalytics).onNewApplicationInstall()
-        verify(appLifecycleAnalytics, never()).onApplicationUpgrade(any())
         verify(settings).setMigratedVersionCode(VERSION_CODE_CURRENT)
     }
 
@@ -84,20 +78,16 @@ class TvAppLifecycleObserverTest {
 
         observer.setup()
 
-        verify(appLifecycleAnalytics).onApplicationUpgrade(VERSION_CODE_PREVIOUS)
-        verify(appLifecycleAnalytics, never()).onNewApplicationInstall()
         verify(settings).setMigratedVersionCode(VERSION_CODE_CURRENT)
     }
 
     @Test
-    fun sameVersionDoesNotTrackOrRewriteMigratedVersion() {
+    fun sameVersionDoesNotRewriteMigratedVersion() {
         stubInstalledVersion()
         whenever(settings.getMigratedVersionCode()).thenReturn(VERSION_CODE_CURRENT)
 
         observer.setup()
 
-        verify(appLifecycleAnalytics, never()).onNewApplicationInstall()
-        verify(appLifecycleAnalytics, never()).onApplicationUpgrade(any())
         verify(settings, never()).setMigratedVersionCode(any())
     }
 

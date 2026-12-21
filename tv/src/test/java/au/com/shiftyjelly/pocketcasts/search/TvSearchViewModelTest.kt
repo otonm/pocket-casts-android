@@ -7,7 +7,6 @@ import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverEpisode
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverFeedLoader
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverPodcast
-import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverPodcastAttribution
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverRow
 import au.com.shiftyjelly.pocketcasts.models.entity.Folder
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -36,24 +35,6 @@ import au.com.shiftyjelly.pocketcasts.servers.model.ExpandedStyle
 import au.com.shiftyjelly.pocketcasts.servers.model.ListFeed
 import au.com.shiftyjelly.pocketcasts.servers.model.ListType
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.DiscoverCategoriesPillTappedEvent
-import com.automattic.eventhorizon.DiscoverListEpisodePlayEvent
-import com.automattic.eventhorizon.DiscoverListEpisodeTappedEvent
-import com.automattic.eventhorizon.DiscoverListImpressionEvent
-import com.automattic.eventhorizon.DiscoverListPodcastTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SearchEmptyResultsEvent
-import com.automattic.eventhorizon.SearchFailedEvent
-import com.automattic.eventhorizon.SearchFilterTappedEvent
-import com.automattic.eventhorizon.SearchHistoryItemTappedEvent
-import com.automattic.eventhorizon.SearchHistoryType
-import com.automattic.eventhorizon.SearchPerformedEvent
-import com.automattic.eventhorizon.SearchPredictiveTermTappedEvent
-import com.automattic.eventhorizon.SearchResultFilterType
-import com.automattic.eventhorizon.SearchResultTappedEvent
-import com.automattic.eventhorizon.SearchResultType
-import com.automattic.eventhorizon.SearchShownEvent
-import com.automattic.eventhorizon.SourceViewType
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +55,6 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.verifyNoInteractions
@@ -112,7 +92,6 @@ class TvSearchViewModelTest {
     private val playbackManager = mock<PlaybackManager>()
     private val searchHistoryManager = mock<SearchHistoryManager>()
     private val folderManager = mock<FolderManager>()
-    private val eventHorizon = mock<EventHorizon>()
 
     init {
         whenever { improvedSearchManager.autoCompleteSearch(any()) }.thenReturn(emptyList())
@@ -475,87 +454,7 @@ class TvSearchViewModelTest {
     }
 
     @Test
-    fun `showing the search screen tracks a search shown event`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val viewModel = createViewModel()
-
-        viewModel.trackSearchShown()
-
-        verify(eventHorizon).track(SearchShownEvent(source = SourceViewType.Search))
-    }
-
-    @Test
-    fun `running a search tracks a search performed event`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(listOf(podcastItem("podcast-1")))
-
-        val viewModel = createViewModel()
-        viewModel.onQueryChange("sugar")
-        advanceUntilIdle()
-
-        verify(eventHorizon).track(SearchPerformedEvent(source = SourceViewType.Search))
-    }
-
-    @Test
-    fun `empty results track a search empty results event with the term`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
-
-        val viewModel = createViewModel()
-        viewModel.onQueryChange("sugar")
-        advanceUntilIdle()
-
-        verify(eventHorizon).track(SearchEmptyResultsEvent(source = SourceViewType.Search, term = "sugar"))
-    }
-
-    @Test
-    fun `a search failure tracks a search failed event with the term`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        whenever { improvedSearchManager.combinedSearch(any()) }.thenThrow(RuntimeException("Network error"))
-
-        val viewModel = createViewModel()
-        viewModel.onQueryChange("sugar")
-        advanceUntilIdle()
-
-        verify(eventHorizon).track(SearchFailedEvent(source = SourceViewType.Search, term = "sugar"))
-    }
-
-    @Test
-    fun `selecting a filter tracks a search filter tapped event`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val viewModel = createViewModel()
-
-        viewModel.onFilterSelected(TvSearchFilter.Episodes)
-
-        assertEquals(TvSearchFilter.Episodes, viewModel.filter.value)
-        verify(eventHorizon).track(SearchFilterTappedEvent(source = SourceViewType.Search, filter = SearchResultFilterType.Episodes))
-    }
-
-    @Test
-    fun `selecting the folders filter tracks a search filter tapped event with the folders filter`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val viewModel = createViewModel()
-
-        viewModel.onFilterSelected(TvSearchFilter.Folders)
-
-        assertEquals(TvSearchFilter.Folders, viewModel.filter.value)
-        verify(eventHorizon).track(SearchFilterTappedEvent(source = SourceViewType.Search, filter = SearchResultFilterType.Folders))
-    }
-
-    @Test
-    fun `re-selecting the current filter does not track another filter tapped event`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val viewModel = createViewModel()
-
-        viewModel.onFilterSelected(TvSearchFilter.Podcasts)
-        viewModel.onFilterSelected(TvSearchFilter.Podcasts)
-
-        assertEquals(TvSearchFilter.Podcasts, viewModel.filter.value)
-        verify(eventHorizon, times(1)).track(SearchFilterTappedEvent(source = SourceViewType.Search, filter = SearchResultFilterType.Podcasts))
-    }
-
-    @Test
-    fun `selecting a suggestion tracks a predictive term tapped event and runs the search`() = runTest {
+    fun `selecting a suggestion runs the search`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
 
@@ -563,12 +462,11 @@ class TvSearchViewModelTest {
         viewModel.selectSuggestion("sugar rush")
         advanceUntilIdle()
 
-        verify(eventHorizon).track(SearchPredictiveTermTappedEvent(source = SourceViewType.Search, term = "sugar rush"))
         assertEquals("sugar rush", viewModel.query.value)
     }
 
     @Test
-    fun `selecting a history item tracks a history item tapped event and runs the search`() = runTest {
+    fun `selecting a history item runs the search`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
 
@@ -576,106 +474,7 @@ class TvSearchViewModelTest {
         viewModel.selectHistoryItem("sugar")
         advanceUntilIdle()
 
-        verify(eventHorizon).track(SearchHistoryItemTappedEvent(source = SourceViewType.Search, type = SearchHistoryType.SearchTerm))
         assertEquals("sugar", viewModel.query.value)
-    }
-
-    @Test
-    fun `tapping a subscribed podcast result tracks a local result`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val viewModel = createViewModel()
-
-        viewModel.trackPodcastResultTapped(podcastItem("podcast-1").copy(isFollowed = true))
-
-        verify(eventHorizon).track(
-            SearchResultTappedEvent(source = SourceViewType.Search, uuid = "podcast-1", resultType = SearchResultType.PodcastLocalResult),
-        )
-    }
-
-    @Test
-    fun `tapping an unsubscribed podcast result tracks a remote result`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val viewModel = createViewModel()
-
-        viewModel.trackPodcastResultTapped(podcastItem("podcast-1"))
-
-        verify(eventHorizon).track(
-            SearchResultTappedEvent(source = SourceViewType.Search, uuid = "podcast-1", resultType = SearchResultType.PodcastRemoteResult),
-        )
-    }
-
-    @Test
-    fun `tapping an episode result tracks an episode result tapped event`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val viewModel = createViewModel()
-
-        viewModel.trackEpisodeResultTapped("episode-1")
-
-        verify(eventHorizon).track(
-            SearchResultTappedEvent(source = SourceViewType.Search, uuid = "episode-1", resultType = SearchResultType.Episode),
-        )
-    }
-
-    @Test
-    fun `tapping a browse category stamps the search source on the pill event`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val viewModel = createViewModel()
-        val category = category(1, "Comedy")
-
-        viewModel.trackCategoryPillTapped(category, index = 3)
-
-        verify(eventHorizon).track(
-            DiscoverCategoriesPillTappedEvent(
-                name = "Comedy",
-                region = "us",
-                index = 3,
-                visits = category.totalVisits.toLong(),
-                sponsored = category.isSponsored ?: false,
-                source = "search",
-            ),
-        )
-    }
-
-    @Test
-    fun `a discover row impression in the idle body is stamped with the search source`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val row = TvDiscoverRow.Podcasts(id = "list-trending", title = "Trending", podcasts = listOf(discoverPodcast("podcast-1")), listId = "list-trending")
-
-        createViewModel().trackDiscoverListShown(row)
-
-        verify(eventHorizon).track(DiscoverListImpressionEvent(listId = "list-trending", source = "search"))
-    }
-
-    @Test
-    fun `opening a discover podcast is stamped with the search source`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val podcast = discoverPodcast("podcast-1")
-        val row = TvDiscoverRow.Podcasts(id = "list-trending", title = "Trending", podcasts = listOf(podcast), listId = "list-trending")
-
-        createViewModel().trackDiscoverPodcastTapped(row, podcast)
-
-        verify(eventHorizon).track(DiscoverListPodcastTappedEvent(listId = "list-trending", podcastUuid = "podcast-1", source = "search"))
-    }
-
-    @Test
-    fun `opening a discover episode's podcast is stamped with the search source`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val episode = TvDiscoverEpisode("episode-1", "Episode", "podcast-1", "Podcast")
-        val row = TvDiscoverRow.Episodes(id = "list-videos", title = "Made for TV", episodes = listOf(episode), listId = "list-videos")
-
-        createViewModel().trackDiscoverEpisodePodcastTapped(row, episode)
-
-        verify(eventHorizon).track(DiscoverListPodcastTappedEvent(listId = "list-videos", podcastUuid = "podcast-1", source = "search"))
-    }
-
-    @Test
-    fun `search does not suppress the home local row ids`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val row = TvDiscoverRow.Podcasts(id = "keep_listening", title = "Keep Listening", podcasts = listOf(discoverPodcast("podcast-1")), listId = "keep_listening")
-
-        createViewModel().trackDiscoverListShown(row)
-
-        verify(eventHorizon).track(DiscoverListImpressionEvent(listId = "keep_listening", source = "search"))
     }
 
     @Test
@@ -737,22 +536,17 @@ class TvSearchViewModelTest {
     }
 
     @Test
-    fun `playLatestEpisode plays the newest episode of a featured podcast and stamps the search source`() = runTest {
+    fun `playLatestEpisode plays the newest episode of a podcast`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         val podcast = subscribedPodcast("podcast-1")
         val newest = podcastEpisode("episode-new")
         whenever(podcastManager.findOrDownloadPodcast("podcast-1")).thenReturn(podcast)
         whenever(episodeManager.findEpisodesByPodcastOrderedByPublishDate(podcast))
             .thenReturn(listOf(newest, podcastEpisode("episode-old")))
-        val row = TvDiscoverRow.FeaturedPodcasts(id = "list-featured", title = "Featured", podcasts = listOf(discoverPodcast("podcast-1")), listId = "list-featured")
 
-        createViewModel().playLatestEpisode(row, discoverPodcast("podcast-1"))
+        createViewModel().playLatestEpisode(discoverPodcast("podcast-1"))
 
         verifyBlocking(playbackManager) { playNowSuspend(episode = newest, sourceView = SourceView.SEARCH) }
-        verify(eventHorizon).track(
-            DiscoverListEpisodeTappedEvent(listId = "list-featured", podcastUuid = "podcast-1", episodeUuid = "episode-new", source = "search"),
-        )
-        verify(eventHorizon).track(DiscoverListEpisodePlayEvent(listId = "list-featured", podcastUuid = "podcast-1"))
     }
 
     @Test
@@ -761,34 +555,14 @@ class TvSearchViewModelTest {
         val podcast = subscribedPodcast("podcast-1")
         whenever(podcastManager.findOrDownloadPodcast("podcast-1")).thenReturn(podcast)
         whenever(episodeManager.findEpisodesByPodcastOrderedByPublishDate(podcast)).thenReturn(emptyList())
-        val row = TvDiscoverRow.FeaturedPodcasts(id = "list-featured", title = "Featured", podcasts = listOf(discoverPodcast("podcast-1")), listId = "list-featured")
         val viewModel = createViewModel()
 
         viewModel.playFailures.test {
-            viewModel.playLatestEpisode(row, discoverPodcast("podcast-1"))
+            viewModel.playLatestEpisode(discoverPodcast("podcast-1"))
 
             awaitItem()
             verifyNoInteractions(playbackManager)
         }
-    }
-
-    @Test
-    fun `playLatestEpisode records the tap even when playback fails`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        val podcast = subscribedPodcast("podcast-1")
-        val newest = podcastEpisode("episode-new")
-        whenever(podcastManager.findOrDownloadPodcast("podcast-1")).thenReturn(podcast)
-        whenever(episodeManager.findEpisodesByPodcastOrderedByPublishDate(podcast)).thenReturn(listOf(newest))
-        whenever { playbackManager.playNowSuspend(episode = newest, sourceView = SourceView.SEARCH) }
-            .thenThrow(RuntimeException("boom"))
-        val row = TvDiscoverRow.FeaturedPodcasts(id = "list-featured", title = "Featured", podcasts = listOf(discoverPodcast("podcast-1")), listId = "list-featured")
-
-        createViewModel().playLatestEpisode(row, discoverPodcast("podcast-1"))
-
-        verify(eventHorizon).track(
-            DiscoverListEpisodeTappedEvent(listId = "list-featured", podcastUuid = "podcast-1", episodeUuid = "episode-new", source = "search"),
-        )
-        verify(eventHorizon).track(DiscoverListEpisodePlayEvent(listId = "list-featured", podcastUuid = "podcast-1"))
     }
 
     private fun podcastEpisode(uuid: String) = PodcastEpisode(uuid = uuid, publishedDate = Date(0))
@@ -982,9 +756,6 @@ class TvSearchViewModelTest {
         playbackManager = playbackManager,
         searchHistoryManager = searchHistoryManager,
         folderManager = folderManager,
-        eventHorizon = eventHorizon,
-        settings = settings,
-        discoverPodcastAttribution = TvDiscoverPodcastAttribution(),
     )
 
     private fun folderEntity(name: String) = Folder(

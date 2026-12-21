@@ -41,22 +41,15 @@ fun TvFolderDetailScreen(
     getFolderPodcasts: suspend (String) -> List<Podcast>,
     onOpenPodcast: (String) -> Unit,
     onClose: () -> Unit,
-    onFolderImpression: (podcastCount: Int) -> Unit,
     modifier: Modifier = Modifier,
     restoreFocusTrigger: Int = 0,
 ) {
     var uiState by remember(folderUuid) { mutableStateOf<TvFolderDetailUiState>(TvFolderDetailUiState.Loading) }
     val currentGetFolderPodcasts by rememberUpdatedState(getFolderPodcasts)
-    val currentOnFolderImpression by rememberUpdatedState(onFolderImpression)
-    var impressionTracked by remember(folderUuid) { mutableStateOf(false) }
     // Reload when the sort changes; the folder's podcasts are returned in its saved sort order.
     LaunchedEffect(folderUuid, sortType) {
         val podcasts = currentGetFolderPodcasts(folderUuid)
         uiState = if (podcasts.isEmpty()) TvFolderDetailUiState.Empty else TvFolderDetailUiState.Loaded(podcasts)
-        if (!impressionTracked) {
-            impressionTracked = true
-            currentOnFolderImpression(podcasts.size)
-        }
     }
 
     TvFolderDetailContent(

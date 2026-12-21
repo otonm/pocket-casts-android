@@ -56,7 +56,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.component.LocalOpenNowPlaying
 import au.com.shiftyjelly.pocketcasts.component.LocalTopBarScrollState
 import au.com.shiftyjelly.pocketcasts.component.LocalTvToastHostState
@@ -77,7 +76,6 @@ import au.com.shiftyjelly.pocketcasts.component.TvTile
 import au.com.shiftyjelly.pocketcasts.component.collapseWithTopBar
 import au.com.shiftyjelly.pocketcasts.component.scrollAwayTopBar
 import au.com.shiftyjelly.pocketcasts.component.tvFocusInactiveWhen
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
 import au.com.shiftyjelly.pocketcasts.discover.TvCategoryPodcastsScreen
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverEpisode
@@ -158,8 +156,6 @@ fun TvSearchScreen(
     val toastHostState = LocalTvToastHostState.current
     val playFailedMessage = stringResource(LR.string.error_generic_message)
 
-    CallOnce { viewModel.trackSearchShown() }
-
     LaunchedEffect(Unit) {
         viewModel.playStarted.collect { openNowPlaying() }
     }
@@ -181,30 +177,23 @@ fun TvSearchScreen(
                 openedFolder = SearchOpenedFolder(item.folder.uuid, item.folder.name, item.folder.podcastsSortType)
             },
             onPodcastResultClick = { podcast ->
-                viewModel.trackPodcastResultTapped(podcast)
                 openedPodcastUuid = podcast.uuid
             },
             onDiscoverPodcastClick = { row, podcast ->
-                viewModel.trackDiscoverPodcastTapped(row, podcast)
                 openedPodcastUuid = podcast.uuid
             },
             onDiscoverEpisodePodcastClick = { row, episode ->
-                viewModel.trackDiscoverEpisodePodcastTapped(row, episode)
                 openedPodcastUuid = episode.podcastUuid
             },
             onDiscoverEpisodePlay = { row, episode ->
-                viewModel.trackDiscoverEpisodePlayed(row, episode)
                 viewModel.playDiscoverEpisode(episode)
             },
-            onDiscoverPlayLatestEpisode = viewModel::playLatestEpisode,
+            onDiscoverPlayLatestEpisode = { _, podcast -> viewModel.playLatestEpisode(podcast) },
             onDiscoverCategoryClick = { discoverCategory, index ->
-                viewModel.trackCategoryPillTapped(discoverCategory, index)
                 openedCategory = TvOpenedCategory(discoverCategory.id, discoverCategory.name, discoverCategory.source)
             },
-            onDiscoverListImpression = viewModel::trackDiscoverListShown,
             onDiscoverRetryRow = viewModel::retryDiscoverRow,
             onPlayEpisode = { episode ->
-                viewModel.trackEpisodeResultTapped(episode.uuid)
                 viewModel.playEpisode(episode)
             },
             onOpenEpisodeActions = viewModel::openEpisodeActions,
@@ -240,7 +229,6 @@ fun TvSearchScreen(
                 getFolderPodcasts = viewModel::folderPodcasts,
                 onOpenPodcast = { openedPodcastUuid = it },
                 onClose = { openedFolder = null },
-                onFolderImpression = {},
                 restoreFocusTrigger = folderRestoreTrigger,
             )
         }
@@ -255,7 +243,6 @@ fun TvSearchScreen(
                 categorySource = openCategory.source,
                 getCategoryPodcasts = { source -> viewModel.categoryPodcasts(openCategory.id, source) },
                 onOpenPodcast = { openedPodcastUuid = it },
-                onPodcastClick = { listId, podcast -> viewModel.trackCategoryPodcastTapped(openCategory, listId, podcast) },
                 onClose = { openedCategory = null },
                 restoreFocusTrigger = categoryRestoreTrigger,
             )
@@ -273,7 +260,6 @@ fun TvSearchScreen(
         ) { uuid ->
             TvPodcastDetailsScreen(
                 podcastUuid = uuid,
-                source = SourceView.SEARCH_RESULTS,
                 onClose = { openedPodcastUuid = null },
             )
         }
@@ -287,7 +273,6 @@ fun TvSearchScreen(
                     viewModel.dismissEpisodeActions()
                 },
                 onGoToPodcast = {
-                    viewModel.trackEpisodeResultTapped(episode.uuid)
                     openedPodcastUuid = episode.podcastUuid
                 },
             )
@@ -295,7 +280,6 @@ fun TvSearchScreen(
         detailsEpisode?.let { episode ->
             TvEpisodeInfoModal(
                 episode = episode,
-                actionContext = TvEpisodeActionContext.SearchResults,
                 onDismissRequest = { detailsEpisode = null },
             )
         }
@@ -322,7 +306,6 @@ private fun TvSearchContent(
     onPlayEpisode: (ImprovedSearchResultItem.EpisodeItem) -> Unit,
     onOpenEpisodeActions: (ImprovedSearchResultItem.EpisodeItem) -> Unit,
     modifier: Modifier = Modifier,
-    onDiscoverListImpression: (TvDiscoverRow) -> Unit = {},
     onDiscoverRetryRow: (TvDiscoverRow) -> Unit = {},
     history: List<String> = emptyList(),
     onHistorySelect: (String) -> Unit = {},
@@ -449,7 +432,6 @@ private fun TvSearchContent(
                     onDiscoverEpisodePlay = onDiscoverEpisodePlay,
                     onDiscoverPlayLatestEpisode = onDiscoverPlayLatestEpisode,
                     onDiscoverCategoryClick = onDiscoverCategoryClick,
-                    onDiscoverListImpression = onDiscoverListImpression,
                     onDiscoverRetryRow = onDiscoverRetryRow,
                     loadCategoryCovers = loadCategoryCovers,
                     restoreFocusTrigger = restoreFocusTrigger,
@@ -493,7 +475,6 @@ private fun TvSearchIdle(
     onDiscoverEpisodePlay: (TvDiscoverRow, TvDiscoverEpisode) -> Unit,
     onDiscoverPlayLatestEpisode: (TvDiscoverRow, TvDiscoverPodcast) -> Unit,
     onDiscoverCategoryClick: (DiscoverCategory, Int) -> Unit,
-    onDiscoverListImpression: (TvDiscoverRow) -> Unit,
     onDiscoverRetryRow: (TvDiscoverRow) -> Unit,
     restoreFocusTrigger: Int,
     loadCategoryCovers: (suspend (DiscoverCategory) -> List<String>)? = null,
@@ -507,7 +488,6 @@ private fun TvSearchIdle(
             onDiscoverEpisodePlay = onDiscoverEpisodePlay,
             onDiscoverPlayLatestEpisode = onDiscoverPlayLatestEpisode,
             onDiscoverCategoryClick = onDiscoverCategoryClick,
-            onDiscoverListImpression = onDiscoverListImpression,
             onDiscoverRetryRow = onDiscoverRetryRow,
             loadCategoryCovers = loadCategoryCovers,
             restoreFocusTrigger = restoreFocusTrigger,
@@ -525,7 +505,6 @@ private fun TvSearchDiscover(
     onDiscoverEpisodePlay: (TvDiscoverRow, TvDiscoverEpisode) -> Unit,
     onDiscoverPlayLatestEpisode: (TvDiscoverRow, TvDiscoverPodcast) -> Unit,
     onDiscoverCategoryClick: (DiscoverCategory, Int) -> Unit,
-    onDiscoverListImpression: (TvDiscoverRow) -> Unit,
     onDiscoverRetryRow: (TvDiscoverRow) -> Unit,
     restoreFocusTrigger: Int,
     modifier: Modifier = Modifier,
@@ -592,7 +571,6 @@ private fun TvSearchDiscover(
                 onEpisodePodcastClick = onDiscoverEpisodePodcastClick,
                 onCategoryClick = onDiscoverCategoryClick,
                 onPlayLatestEpisode = onDiscoverPlayLatestEpisode,
-                onListImpression = onDiscoverListImpression,
                 onRetryRow = onDiscoverRetryRow,
                 contentPadding = ContentPadding,
                 focusRequester = rowFocusRequesters.getOrNull(rowIndex),

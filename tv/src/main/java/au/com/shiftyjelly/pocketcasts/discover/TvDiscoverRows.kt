@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -47,14 +46,12 @@ fun LazyListScope.tvDiscoverRow(
     focusRequester: FocusRequester? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 42.dp),
     onTapBanner: (TvDiscoverBanner) -> Unit = {},
-    onListImpression: (TvDiscoverRow) -> Unit = {},
     onRetryRow: (TvDiscoverRow) -> Unit = {},
     loadCategoryCovers: (suspend (DiscoverCategory) -> List<String>)? = null,
     isPodcastPlaying: () -> Boolean = { false },
 ) {
     when (row) {
         is TvDiscoverRow.FeaturedPodcasts -> item(key = row.id) {
-            LaunchedEffect(row.id) { onListImpression(row) }
             TvRow(
                 title = row.title,
                 items = row.podcasts,
@@ -78,7 +75,6 @@ fun LazyListScope.tvDiscoverRow(
         }
 
         is TvDiscoverRow.SinglePodcast -> item(key = row.id) {
-            LaunchedEffect(row.id) { onListImpression(row) }
             TvRow(
                 title = row.title,
                 items = row.podcasts,
@@ -100,7 +96,6 @@ fun LazyListScope.tvDiscoverRow(
         }
 
         is TvDiscoverRow.Episodes -> item(key = row.id) {
-            LaunchedEffect(row.id) { onListImpression(row) }
             TvRow(
                 title = row.title,
                 items = row.episodes,
@@ -148,7 +143,6 @@ fun LazyListScope.tvDiscoverRow(
         }
 
         is TvDiscoverRow.Podcasts -> item(key = row.id) {
-            LaunchedEffect(row.id) { onListImpression(row) }
             TvRow(
                 title = row.title,
                 items = row.podcasts,

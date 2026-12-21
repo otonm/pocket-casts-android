@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +26,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.component.TvDetailOverlay
 import au.com.shiftyjelly.pocketcasts.component.TvEmptyState
 import au.com.shiftyjelly.pocketcasts.component.TvFolderCard
@@ -58,26 +56,7 @@ fun TvYourPodcastsScreen(
     var openedPodcastUuid by rememberSaveable { mutableStateOf<String?>(null) }
     var gridRestoreTrigger by remember { mutableIntStateOf(0) }
     var folderRestoreTrigger by remember { mutableIntStateOf(0) }
-    var podcastsListShownTracked by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
-
-    LaunchedEffect(uiState) {
-        if (!podcastsListShownTracked) {
-            when (val state = uiState) {
-                is TvYourPodcastsUiState.Loaded -> {
-                    viewModel.trackPodcastsListShown(state.items)
-                    podcastsListShownTracked = true
-                }
-
-                is TvYourPodcastsUiState.Empty -> {
-                    viewModel.trackPodcastsListShown(emptyList())
-                    podcastsListShownTracked = true
-                }
-
-                is TvYourPodcastsUiState.Loading -> Unit
-            }
-        }
-    }
 
     val podcastUuid = openedPodcastUuid
     val folder = openedFolder
@@ -85,15 +64,12 @@ fun TvYourPodcastsScreen(
         TvYourPodcastsContent(
             uiState = uiState,
             onNavigateToHome = {
-                viewModel.trackDiscoverButtonTapped()
                 onNavigateToHome()
             },
             onOpenFolder = {
-                viewModel.trackFolderTapped()
                 openedFolder = OpenedFolder(it.uuid, it.name, it.podcastsSortType)
             },
             onOpenPodcast = {
-                viewModel.trackPodcastTapped()
                 openedPodcastUuid = it
             },
             onChangeSortType = viewModel::changeSortType,
@@ -122,7 +98,6 @@ fun TvYourPodcastsScreen(
                 },
                 getFolderPodcasts = viewModel::folderPodcasts,
                 onOpenPodcast = { openedPodcastUuid = it },
-                onFolderImpression = { podcastCount -> viewModel.trackFolderShown(podcastCount, openFolder.sortType) },
                 onClose = { openedFolder = null },
                 restoreFocusTrigger = folderRestoreTrigger,
             )
@@ -134,7 +109,6 @@ fun TvYourPodcastsScreen(
         ) { uuid ->
             TvPodcastDetailsScreen(
                 podcastUuid = uuid,
-                source = SourceView.PODCAST_LIST,
                 onClose = { openedPodcastUuid = null },
             )
         }

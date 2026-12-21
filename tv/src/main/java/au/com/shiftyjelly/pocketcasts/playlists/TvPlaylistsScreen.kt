@@ -79,15 +79,6 @@ fun TvPlaylistsScreen(
     var isDownloadModalVisible by rememberSaveable { mutableStateOf(false) }
     var openedPlaylist by rememberSaveable(stateSaver = OpenedPlaylistSaver) { mutableStateOf<OpenedPlaylist?>(null) }
     var restoreFocusTrigger by remember { mutableIntStateOf(0) }
-    var filterListShownTracked by remember { mutableStateOf(false) }
-
-    LaunchedEffect(uiState) {
-        val state = uiState
-        if (!filterListShownTracked && state is TvPlaylistsUiState.Loaded) {
-            viewModel.trackPlaylistsListShown(state.playlists.size)
-            filterListShownTracked = true
-        }
-    }
 
     val playlist = openedPlaylist
     Box(modifier = modifier.fillMaxSize()) {
@@ -99,7 +90,6 @@ fun TvPlaylistsScreen(
             refreshEpisodeCount = viewModel::refreshEpisodeCount,
             findPodcastTint = viewModel::findPodcastTint,
             onCreatePlaylist = {
-                viewModel.trackCreateButtonTapped()
                 isDownloadModalVisible = true
             },
             onOpenPlaylist = { preview ->
