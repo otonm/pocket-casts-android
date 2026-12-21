@@ -535,10 +535,6 @@ interface Settings : RemoteConfigFetchSettings {
     fun setTimesToShowBatteryWarning(value: Int)
     fun getTimesToShowBatteryWarning(): Int
 
-    val collectAnalytics: ReadWriteSetting<Boolean>
-    val sendCrashReports: UserSetting<Boolean>
-    val linkCrashReportsToUser: UserSetting<Boolean>
-
     fun setEndOfYearShowBadge2025(value: Boolean)
     fun getEndOfYearShowBadge2025(): Boolean
 

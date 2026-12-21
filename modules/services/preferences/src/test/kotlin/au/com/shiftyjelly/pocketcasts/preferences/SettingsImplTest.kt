@@ -62,19 +62,6 @@ class SettingsImplTest {
     }
 
     @Test
-    fun `clearUserPreferences keeps the analytics consent preferences`() {
-        settings.collectAnalytics.set(false, updateModifiedAt = false)
-        settings.sendCrashReports.set(false, updateModifiedAt = false)
-        settings.linkCrashReportsToUser.set(true, updateModifiedAt = false)
-
-        settings.clearUserPreferences()
-
-        assertFalse(settings.collectAnalytics.value)
-        assertFalse(settings.sendCrashReports.value)
-        assertTrue(settings.linkCrashReportsToUser.value)
-    }
-
-    @Test
     fun `clearUserPreferences keeps the device level keys`() {
         publicPrefs.edit().putString(AccountConstants.ANON_ID_KEY, "anon").commit()
         publicPrefs.edit().putString(Settings.PREFERENCE_STORAGE_CHOICE, "choice").commit()

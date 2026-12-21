@@ -586,9 +586,7 @@ class SettingsImpl @Inject constructor(
     }
 
     override fun clearUserPreferences() {
-        val preservedKeys = listOf(collectAnalytics, sendCrashReports, linkCrashReportsToUser)
-            .flatMap { setting -> listOf(setting.sharedPrefKey, "${setting.sharedPrefKey}ModifiedAt") }
-            .toSet() + setOf(
+        val preservedKeys = setOf(
             PROCESSED_SIGNOUT_KEY,
             MIGRATED_VERSION_CODE_KEY,
             AccountConstants.ANON_ID_KEY,
@@ -1418,24 +1416,6 @@ class SettingsImpl @Inject constructor(
     }
 
     override fun getTimesToShowBatteryWarning(): Int = getInt(SHOWN_BATTERY_WARNING_KEY, 3)
-
-    override val collectAnalytics = UserSetting.BoolPref(
-        sharedPrefKey = "SendUsageStatsKey",
-        defaultValue = true,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val sendCrashReports = UserSetting.BoolPref(
-        sharedPrefKey = "SendCrashReportsKey",
-        defaultValue = true,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val linkCrashReportsToUser = UserSetting.BoolPref(
-        sharedPrefKey = "LinkCrashReportsToUserKey",
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
 
     override fun setEndOfYearShowBadge2025(value: Boolean) {
         setBoolean(END_OF_YEAR_SHOW_BADGE_2025_KEY, value)
