@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import au.com.shiftyjelly.pocketcasts.BuildConfig
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -64,8 +63,6 @@ class PocketCastsWearApplication :
     @Inject lateinit var defaultPlaylistsInitializer: DefaultPlaylistsInitializer
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
-
-    @Inject lateinit var experimentProvider: ExperimentProvider
 
     @Inject lateinit var downloadStatisticsReporter: DownloadStatisticsReporter
 
@@ -162,7 +159,6 @@ class PocketCastsWearApplication :
     }
 
     private fun setupAnalytics() {
-        experimentProvider.initialize()
         downloadStatisticsReporter.setup()
     }
 

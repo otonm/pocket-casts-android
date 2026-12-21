@@ -98,15 +98,6 @@ enum class Feature(
         hasDevToggle = true,
         addedOn = LocalDate.parse("2024-02-28"),
     ),
-    EXPLAT_EXPERIMENT(
-        key = "explat_experiment",
-        title = "ExPlat Experiment",
-        defaultValue = isDebugOrPrototypeBuild,
-        tier = FeatureTier.Free,
-        hasFirebaseRemoteFlag = true,
-        hasDevToggle = true,
-        addedOn = LocalDate.parse("2024-09-26"),
-    ),
     ENGAGE_SDK(
         key = "engage_sdk",
         title = "Integrate Pocket Casts with Engage SDK",
@@ -224,15 +215,6 @@ enum class Feature(
         hasFirebaseRemoteFlag = true,
         hasDevToggle = true,
         addedOn = LocalDate.parse("2025-12-18"),
-    ),
-    LIVE_ANALYTICS(
-        key = "live_analytics",
-        title = "Live analytics debugging",
-        defaultValue = true,
-        tier = FeatureTier.Free,
-        hasFirebaseRemoteFlag = true,
-        hasDevToggle = true,
-        addedOn = LocalDate.parse("2026-03-17"),
     ),
     PLAYBACK_ERROR_INFO_BAR(
         key = "display_errors_on_player",

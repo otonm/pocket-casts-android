@@ -7,7 +7,6 @@ import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -65,8 +64,6 @@ class AutomotiveApplication :
 
     @Inject lateinit var initializeRemoteLogging: InitializeRemoteLogging
 
-    @Inject lateinit var experimentProvider: ExperimentProvider
-
     @Inject lateinit var defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider
 
     @Inject lateinit var firebaseRemoteFeatureProvider: FirebaseRemoteFeatureProvider
@@ -84,7 +81,6 @@ class AutomotiveApplication :
         RxJavaUncaughtExceptionHandling.setUp()
         setupRemoteLogging()
         setupLogging()
-        setupAnalytics()
         setupApp()
     }
 
@@ -168,9 +164,5 @@ class AutomotiveApplication :
             )
         }
         FeatureFlag.initialize(providers)
-    }
-
-    private fun setupAnalytics() {
-        experimentProvider.initialize()
     }
 }

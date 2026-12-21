@@ -3,9 +3,6 @@ package au.com.shiftyjelly.pocketcasts.transcripts
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.Experiment
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.Variation
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
@@ -65,7 +62,6 @@ class TranscriptViewModel @AssistedInject constructor(
     private val episodeManager: EpisodeManager,
     private val userManager: UserManager,
     private val paymentClient: PaymentClient,
-    private val experimentProvider: ExperimentProvider,
     private val sharingClient: TranscriptSharingClient,
     private val bookmarkManager: BookmarkManager,
     val fingerprintTimingManager: FingerprintTimingManager,
@@ -81,9 +77,8 @@ class TranscriptViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             val subscriptionPlans = paymentClient.loadSubscriptionPlans().getOrNull()
-            val isInstallment = FeatureFlag.isEnabled(Feature.NEW_INSTALLMENT_PLAN) &&
-                experimentProvider.getVariation(Experiment.YearlyInstallments) is Variation.Treatment
-            val paywallOffer = subscriptionPlans?.let { findPaywallOffer(it, isInstallment) } ?: PaywallOffer.None
+            // YearlyInstallments A/B experiment removed; resolved to Control (no installment offers)
+            val paywallOffer = subscriptionPlans?.let { findPaywallOffer(it, isInstallment = false) } ?: PaywallOffer.None
             _uiState.update { state ->
                 state.copy(paywallOffer = paywallOffer)
             }

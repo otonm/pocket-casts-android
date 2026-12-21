@@ -4,9 +4,6 @@ import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.account.onboarding.upgrade.OnboardingSubscriptionPlan
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.Experiment
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.Variation
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
 import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
 import au.com.shiftyjelly.pocketcasts.payment.PurchaseResult
@@ -36,7 +33,6 @@ import kotlinx.coroutines.launch
 class OnboardingUpgradeFeaturesViewModel @AssistedInject constructor(
     private val paymentClient: PaymentClient,
     private val notificationManager: NotificationManager,
-    private val experimentProvider: ExperimentProvider,
     @Assisted private val flow: OnboardingFlow,
 ) : ViewModel() {
     private val _state = MutableStateFlow<OnboardingUpgradeFeaturesState>(OnboardingUpgradeFeaturesState.Loading)
@@ -56,18 +52,14 @@ class OnboardingUpgradeFeaturesViewModel @AssistedInject constructor(
                 OnboardingUpgradeFeaturesState.LoadedPlansFilter.PLUS_ONLY
             }
 
-        // Determine if installment plans should be used based on feature flag and experiment
-        val isFeatureEnabled = FeatureFlag.isEnabled(Feature.NEW_INSTALLMENT_PLAN)
-        val experimentVariation = experimentProvider.getVariation(Experiment.YearlyInstallments)
-        val shouldUseInstallmentPlans = isFeatureEnabled && experimentVariation is Variation.Treatment
-
         return OnboardingUpgradeFeaturesState.Loaded(
             subscriptionPlans,
             selectedBillingCycle = flow.preselectedBillingCycle,
             selectedTier = if (plansFilter == OnboardingUpgradeFeaturesState.LoadedPlansFilter.PATRON_ONLY) SubscriptionTier.Patron else flow.preselectedTier,
             plansFilter = plansFilter,
             purchaseFailed = false,
-            shouldUseInstallmentPlans = shouldUseInstallmentPlans,
+            // YearlyInstallments A/B experiment removed; resolved to Control (no installment plans)
+            shouldUseInstallmentPlans = false,
         )
     }
 
@@ -207,7 +199,7 @@ sealed class OnboardingUpgradeFeaturesState {
         }
 
         private fun plusYearlyPlan(): SubscriptionPlan.Base {
-            // Use installment plan based on feature flag and experiment
+            // Installment plans disabled: A/B experiment resolved to Control
             return subscriptionPlans.getYearlyPlanWithFeatureFlag(SubscriptionTier.Plus, shouldUseInstallmentPlans)
         }
 
