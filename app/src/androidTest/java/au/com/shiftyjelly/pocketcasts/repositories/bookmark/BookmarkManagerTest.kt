@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.repositories.bookmark
 
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.db.dao.EpisodeDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.TranscriptDao
@@ -18,7 +17,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptWindowEx
 import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.podcast.TranscriptService
 import com.automattic.eventhorizon.BookmarkSourceType
-import com.automattic.eventhorizon.EventHorizon
 import com.squareup.moshi.Moshi
 import java.time.Instant
 import java.util.Date
@@ -47,7 +45,6 @@ class BookmarkManagerTest {
             .build()
         bookmarkManager = BookmarkManagerImpl(
             appDatabase = appDatabase,
-            eventHorizon = EventHorizon(TestEventSink()),
             syncManager = mock<SyncManager>(),
             podcastCacheServiceManager = mock<PodcastCacheServiceManager>(),
             transcriptWindowExtractor = TranscriptWindowExtractor(
@@ -56,7 +53,6 @@ class BookmarkManagerTest {
                 fingerprintTimingManager = { mock<FingerprintTimingManager>() },
                 playbackManager = { mock<PlaybackManager>() },
             ),
-            bookmarkGenerationAnalytics = BookmarkGenerationAnalytics(EventHorizon(TestEventSink())),
         )
         episodeDao = appDatabase.episodeDao()
     }

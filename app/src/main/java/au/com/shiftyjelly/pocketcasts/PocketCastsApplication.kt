@@ -7,7 +7,6 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.work.Configuration
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsController
 import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
@@ -122,8 +121,6 @@ class PocketCastsApplication :
 
     @Inject lateinit var defaultPlaylistsInitializer: DefaultPlaylistsInitializer
 
-    @Inject lateinit var analyticsController: AnalyticsController
-
     @Inject lateinit var downloadStatisticsReporter: DownloadStatisticsReporter
 
     @Inject @ApplicationScope
@@ -197,8 +194,6 @@ class PocketCastsApplication :
     }
 
     private fun setupAnalytics() {
-        analyticsController.clearAllData()
-        analyticsController.refreshMetadata()
         downloadStatisticsReporter.setup()
         experimentProvider.initialize()
     }

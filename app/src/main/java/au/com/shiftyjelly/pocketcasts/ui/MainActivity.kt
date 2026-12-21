@@ -25,7 +25,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -170,7 +169,6 @@ import au.com.shiftyjelly.pocketcasts.referrals.ReferralsGuestPassFragment
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
 import au.com.shiftyjelly.pocketcasts.repositories.bumpstats.BumpStatsTask
 import au.com.shiftyjelly.pocketcasts.repositories.di.NotificationPermissionChecker
-import au.com.shiftyjelly.pocketcasts.repositories.endofyear.EndOfYearManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.opml.OpmlImportTask
 import au.com.shiftyjelly.pocketcasts.repositories.payment.PlayInAppMessages
@@ -221,21 +219,6 @@ import au.com.shiftyjelly.pocketcasts.views.helper.OffsettingBottomSheetCallback
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
 import au.com.shiftyjelly.pocketcasts.views.helper.WarningsHelper
 import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.automattic.eventhorizon.DiscoverTabOpenedEvent
-import com.automattic.eventhorizon.EndOfYearModalDismissedEvent
-import com.automattic.eventhorizon.EndOfYearModalShownEvent
-import com.automattic.eventhorizon.EndOfYearModalTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FiltersTabOpenedEvent
-import com.automattic.eventhorizon.PlaybackErrorShownEvent
-import com.automattic.eventhorizon.PlaybackErrorTappedEvent
-import com.automattic.eventhorizon.PlayerErrorBannerSource
-import com.automattic.eventhorizon.PodcastsTabOpenedEvent
-import com.automattic.eventhorizon.ProfileTabOpenedEvent
-import com.automattic.eventhorizon.UpNextDismissedEvent
-import com.automattic.eventhorizon.UpNextShownEvent
-import com.automattic.eventhorizon.UpNextSourceType
-import com.automattic.eventhorizon.UpNextTabOpenedEvent
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
@@ -312,9 +295,6 @@ class MainActivity :
 
     @Inject
     lateinit var warningsHelper: WarningsHelper
-
-    @Inject
-    lateinit var eventHorizon: EventHorizon
 
     @Inject
     lateinit var syncManager: SyncManager
@@ -551,20 +531,12 @@ class MainActivity :
                         enter = slideInVertically(initialOffsetY = { it }) + expandVertically(expandFrom = Alignment.Top),
                         exit = slideOutVertically(targetOffsetY = { it }) + shrinkVertically(shrinkTowards = Alignment.Top),
                     ) { notice ->
-                        LaunchedEffect(notice) {
-                            if (!viewModel.isPlayerOpen) {
-                                eventHorizon.track(PlaybackErrorShownEvent(playerSource = PlayerErrorBannerSource.MiniPlayer))
-                            }
-                        }
                         PlaybackErrorInfoBar(
                             message = notice.message,
                             linkText = notice.linkText,
                             onClick = when (notice.type) {
                                 PlaybackNoticeType.PLAYBACK -> {
                                     {
-                                        if (!viewModel.isPlayerOpen) {
-                                            eventHorizon.track(PlaybackErrorTappedEvent(playerSource = PlayerErrorBannerSource.MiniPlayer))
-                                        }
                                         PlaybackIssuesBottomSheetFragment.show(supportFragmentManager, notice.supportUrl)
                                     }
                                 }
@@ -681,16 +653,12 @@ class MainActivity :
 
         setupBottomSheetTranslation()
 
-        if (savedInstanceState == null) {
-            trackTabOpened(selectedTab, isInitial = true)
-        }
         navigator.infoStream()
             .doOnNext {
                 updateSystemColors()
                 if (it is NavigatorAction.TabSwitched) {
                     val currentTab = navigator.currentTab()
                     if (settings.selectedTab() != currentTab) {
-                        trackTabOpened(currentTab)
                         when (currentTab) {
                             VR.id.navigation_profile -> {
                                 resetEoYBadgeIfNeeded()
@@ -1086,11 +1054,6 @@ class MainActivity :
     }
 
     private fun showUpNextFragment(source: UpNextSource) {
-        eventHorizon.track(
-            UpNextShownEvent(
-                source = source.analyticsValue,
-            ),
-        )
         showBottomSheet(UpNextFragment.newInstance(source = source))
     }
 
@@ -1106,28 +1069,12 @@ class MainActivity :
                             parent = viewGroup,
                             shouldShow = shouldShow,
                             onClick = {
-                                eventHorizon.track(
-                                    EndOfYearModalTappedEvent(
-                                        currentYear = EndOfYearManager.YEAR_TO_SYNC.value.toLong(),
-                                    ),
-                                )
                                 showStoriesOrAccount(StoriesSource.MODAL.key)
                             },
                             onExpand = {
-                                eventHorizon.track(
-                                    EndOfYearModalShownEvent(
-                                        currentYear = EndOfYearManager.YEAR_TO_SYNC.value.toLong(),
-                                    ),
-                                )
                                 settings.setEndOfYearShowModal(false)
                             },
-                            onCollapse = {
-                                eventHorizon.track(
-                                    EndOfYearModalDismissedEvent(
-                                        currentYear = EndOfYearManager.YEAR_TO_SYNC.value.toLong(),
-                                    ),
-                                )
-                            },
+                            onCollapse = { },
                         )
                     }
                 }
@@ -1150,16 +1097,12 @@ class MainActivity :
                             Playback2026LaunchBottomSheet(
                                 parent = viewGroup,
                                 onClick = {
-                                    eventHorizon.track(EndOfYearModalTappedEvent(currentYear = Playback2026.YEAR.value.toLong()))
                                     showPlayback2026OrAccount(Playback2026.Source.Modal.name)
                                 },
                                 onExpand = {
-                                    eventHorizon.track(EndOfYearModalShownEvent(currentYear = Playback2026.YEAR.value.toLong()))
                                     settings.playback2026SheetShown.set(true, updateModifiedAt = false)
                                 },
-                                onCollapse = {
-                                    eventHorizon.track(EndOfYearModalDismissedEvent(currentYear = Playback2026.YEAR.value.toLong()))
-                                },
+                                onCollapse = { },
                             )
                         }
                     }
@@ -1377,15 +1320,6 @@ class MainActivity :
                 settings.updatePlayerOrUpNextBottomSheetState(newState)
                 if (newState == BottomSheetBehavior.STATE_COLLAPSED) {
                     val fragment = supportFragmentManager.findFragmentByTag(bottomSheetTag)
-
-                    if (fragment is UpNextFragment) {
-                        val source = fragment.args?.source?.analyticsValue ?: UpNextSourceType.Unknown
-                        eventHorizon.track(
-                            UpNextDismissedEvent(
-                                source = source,
-                            ),
-                        )
-                    }
                     fragment?.let(::removeBottomSheetFragment)
 
                     binding.playerBottomSheet.isDragEnabled = true
@@ -2226,36 +2160,6 @@ class MainActivity :
             val message = data?.getStringExtra(AccountActivity.PROMO_CODE_RETURN_DESCRIPTION)
             showUpgradedFromPromoCode(message ?: "")
         }
-    }
-
-    private fun trackTabOpened(tab: Int, isInitial: Boolean = false) {
-        val event = when (tab) {
-            VR.id.navigation_podcasts -> PodcastsTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            VR.id.navigation_upnext -> UpNextTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            VR.id.navigation_filters -> FiltersTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            VR.id.navigation_discover -> DiscoverTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            VR.id.navigation_profile -> ProfileTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            else -> {
-                Timber.e("Can't open invalid tab")
-                null
-            }
-        }
-        event?.let(eventHorizon::track)
     }
 
     override fun checkNotificationPermission(onPermissionGranted: () -> Unit) {

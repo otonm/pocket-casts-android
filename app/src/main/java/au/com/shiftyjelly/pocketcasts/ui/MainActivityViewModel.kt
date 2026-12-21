@@ -25,8 +25,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.settings.whatsnew.WhatsNewFragment
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBookmarksHelper
-import com.automattic.eventhorizon.BookmarkDeletedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import javax.inject.Inject
@@ -55,7 +53,6 @@ class MainActivityViewModel
     private val multiSelectBookmarksHelper: MultiSelectBookmarksHelper,
     private val podcastManager: PodcastManager,
     private val bookmarkManager: BookmarkManager,
-    private val eventHorizon: EventHorizon,
     private val whatsNewManager: WhatsNewManager,
 ) : ViewModel() {
     private val _state = MutableStateFlow(State())
@@ -214,11 +211,6 @@ class MainActivityViewModel
             } else {
                 _snackbarMessage.emit(LR.string.bookmarks_deleted_singular)
                 bookmarkManager.deleteToSync(bookmarkUuid)
-                eventHorizon.track(
-                    BookmarkDeletedEvent(
-                        source = SourceView.NOTIFICATION_BOOKMARK.analyticsValue,
-                    ),
-                )
             }
         }
     }
