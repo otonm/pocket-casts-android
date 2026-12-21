@@ -65,7 +65,6 @@ class MultiSelectEpisodesHelperTest {
         downloadQueue = downloadQueue,
         settings = settings,
         applicationScope = mock<CoroutineScope>(),
-        crashLogging = mock(),
         shareDialogFactory = mock(),
         addToPlaylistFragmentFactory = mock(),
     ).apply { source = SourceView.PODCAST_SCREEN }

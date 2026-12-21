@@ -218,7 +218,6 @@ import au.com.shiftyjelly.pocketcasts.views.helper.HasBackstack
 import au.com.shiftyjelly.pocketcasts.views.helper.OffsettingBottomSheetCallback
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
 import au.com.shiftyjelly.pocketcasts.views.helper.WarningsHelper
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
@@ -311,9 +310,6 @@ class MainActivity :
     @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
-
-    @Inject
-    lateinit var crashLogging: CrashLogging
 
     @Inject
     lateinit var paymentClient: PaymentClient
@@ -1947,7 +1943,6 @@ class MainActivity :
             }
         } catch (e: Exception) {
             Timber.e(e)
-            crashLogging.sendReport(e)
         }
     }
 

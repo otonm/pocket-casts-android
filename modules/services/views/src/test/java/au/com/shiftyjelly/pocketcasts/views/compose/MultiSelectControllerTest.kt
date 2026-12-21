@@ -46,7 +46,6 @@ class MultiSelectControllerTest {
         downloadQueue = mock(),
         settings = mock<Settings> { on { multiSelectItemsFlow } doReturn MutableStateFlow(emptyList()) },
         applicationScope = mock<CoroutineScope>(),
-        crashLogging = mock(),
         shareDialogFactory = mock(),
         addToPlaylistFragmentFactory = mock(),
     )

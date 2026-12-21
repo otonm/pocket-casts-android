@@ -75,7 +75,6 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.isPositive
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.jakewharton.rxrelay2.BehaviorRelay
 import com.jakewharton.rxrelay2.Relay
 import dagger.Lazy
@@ -99,7 +98,6 @@ import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
@@ -149,7 +147,6 @@ open class PlaybackManager @Inject constructor(
     private val sleepTimer: SleepTimer,
     private val playbackManagerNetworkWatcherFactory: PlaybackManagerNetworkWatcher.Factory,
     @ApplicationScope private val applicationScope: CoroutineScope,
-    private val crashLogging: CrashLogging,
     private val upNextHistoryManager: UpNextHistoryManager,
     private val notificationManager: NotificationManager,
     private val autoPlaySelector: AutoPlaySelector,
@@ -1457,20 +1454,6 @@ open class PlaybackManager @Inject constructor(
                     else -> event.message
                 }
 
-                val crashTags = buildMap {
-                    put("episodeUuid", episode?.uuid.orEmpty())
-                    put("playedUpTo", episode?.playedUpTo?.roundToInt()?.toString().orEmpty())
-                    if (stuckException != null) {
-                        put("stuckType", stuckTypeToString(stuckException.stuckType))
-                        put("timeoutMs", stuckException.timeoutMs.toString())
-                    }
-                }
-
-                crashLogging.sendReport(
-                    message = if (stuckException != null) "Stuck player error" else "Playback error",
-                    exception = event.error ?: IllegalStateException(event.message),
-                    tags = crashTags,
-                )
                 playbackStateRelay.accept(
                     playbackState.copy(
                         state = PlaybackState.State.ERROR,
@@ -1501,16 +1484,6 @@ open class PlaybackManager @Inject constructor(
     private fun isBufferingStuck(exception: StuckPlayerException): Boolean {
         return exception.stuckType == StuckPlayerException.STUCK_BUFFERING_NOT_LOADING ||
             exception.stuckType == StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS
-    }
-
-    @OptIn(UnstableApi::class)
-    private fun stuckTypeToString(stuckType: Int): String = when (stuckType) {
-        StuckPlayerException.STUCK_BUFFERING_NOT_LOADING -> "BUFFERING_NOT_LOADING"
-        StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS -> "BUFFERING_NO_PROGRESS"
-        StuckPlayerException.STUCK_PLAYING_NO_PROGRESS -> "PLAYING_NO_PROGRESS"
-        StuckPlayerException.STUCK_PLAYING_NOT_ENDING -> "PLAYING_NOT_ENDING"
-        StuckPlayerException.STUCK_SUPPRESSED -> "SUPPRESSED"
-        else -> "UNKNOWN($stuckType)"
     }
 
     suspend fun onBufferingStateChanged() {
@@ -2145,7 +2118,6 @@ open class PlaybackManager @Inject constructor(
                         },
                         onError = {
                             Timber.e(it, "Error observing episode")
-                            crashLogging.sendReport(it)
                         },
                     )
             }
@@ -2318,13 +2290,11 @@ open class PlaybackManager @Inject constructor(
             } ?: run {
                 val message = "notificationPermissionChecker was null (this should never happen)"
                 LogBuffer.e(LogBuffer.TAG_PLAYBACK, message)
-                crashLogging.recordEvent(message)
                 manager.notify(NotificationBroadcastReceiver.NOTIFICATION_TAG_PLAYBACK_ERROR, NotificationBroadcastReceiver.NOTIFICATION_ID, notification)
             }
         } catch (e: Exception) {
             val message = "Could not post notification ${e.message}"
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, message)
-            crashLogging.sendReport(e, message = message)
         }
     }
 

@@ -29,7 +29,6 @@ dependencies {
 
     api(libs.androidx.appcompat)
     api(libs.androidx.preference.ktx)
-    api(libs.automattic.crashlogging)
     api(libs.dagger.hilt.android)
 
     api(projects.modules.services.compose)

@@ -5,7 +5,6 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import au.com.shiftyjelly.pocketcasts.BuildConfig
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
-import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadStatusObserver
 import au.com.shiftyjelly.pocketcasts.repositories.file.StorageOptions
@@ -23,8 +22,6 @@ import au.com.shiftyjelly.pocketcasts.utils.TimberDebugTree
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.utils.log.RxJavaUncaughtExceptionHandling
 import au.com.shiftyjelly.pocketcasts.wear.networking.ConnectivityLogger
-import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.google.firebase.FirebaseApp
 import com.squareup.moshi.Moshi
 import dagger.hilt.android.HiltAndroidApp
 import java.io.File
@@ -63,11 +60,7 @@ class PocketCastsWearApplication :
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject lateinit var initializeRemoteLogging: InitializeRemoteLogging
-
     @Inject lateinit var connectivityLogger: ConnectivityLogger
-
-    @Inject lateinit var crashLogging: CrashLogging
 
     @Inject @ApplicationScope
     lateinit var applicationScope: CoroutineScope
@@ -75,15 +68,8 @@ class PocketCastsWearApplication :
     override fun onCreate() {
         super.onCreate()
         RxJavaUncaughtExceptionHandling.setUp()
-        setupCrashLogging()
         setupLogging()
         setupApp()
-    }
-
-    private fun setupCrashLogging() {
-        initializeRemoteLogging()
-        // Setup the Firebase, the documentation says this isn't needed but in production we sometimes get the following error "FirebaseApp is not initialized in this process au.com.shiftyjelly.pocketcasts. Make sure to call FirebaseApp.initializeApp(Context) first."
-        FirebaseApp.initializeApp(this)
     }
 
     private fun setupLogging() {
@@ -142,7 +128,7 @@ class PocketCastsWearApplication :
         }
     }
 
-    /** Runs a deferred startup step, reporting failures to the log buffer and Sentry without skipping later steps. */
+    /** Runs a deferred startup step, reporting failures to the log buffer without skipping later steps. */
     private inline fun runStartupStep(name: String, block: () -> Unit) {
         try {
             block()
@@ -150,7 +136,6 @@ class PocketCastsWearApplication :
             throw e
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "${WearLogging.PREFIX} Deferred startup step failed: $name")
-            crashLogging.sendReport(e, message = "${WearLogging.PREFIX} Deferred startup step failed: $name")
         }
     }
 

@@ -30,7 +30,6 @@ import au.com.shiftyjelly.pocketcasts.views.dialog.ShareDialogFactory
 import au.com.shiftyjelly.pocketcasts.views.helper.CloudDeleteHelper
 import au.com.shiftyjelly.pocketcasts.views.helper.DeleteState
 import au.com.shiftyjelly.pocketcasts.views.swipe.AddToPlaylistFragmentFactory
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.google.android.material.snackbar.Snackbar
 import javax.inject.Inject
 import kotlin.math.min
@@ -53,7 +52,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
     val downloadQueue: DownloadQueue,
     val settings: Settings,
     @ApplicationScope private val applicationScope: CoroutineScope,
-    private val crashLogging: CrashLogging,
     private val shareDialogFactory: ShareDialogFactory,
     private val addToPlaylistFragmentFactory: AddToPlaylistFragmentFactory,
 ) : MultiSelectHelper<BaseEpisode>() {
@@ -64,7 +62,6 @@ class MultiSelectEpisodesHelper @Inject constructor(
         .asLiveData()
         .combineLatest(_selectedListLive)
         .map { (actions, selectedEpisodes) ->
-            crashLogging.recordEvent("MultiSelectEpisodesHelper toolbarActions updated (${actions.size}): ${actions.map { it::class.java.simpleName }}, ${selectedEpisodes.size} selectedEpisodes from $source")
             actions.mapNotNull {
                 MultiSelectEpisodeAction.actionForGroup(it.groupId, selectedEpisodes)
             }

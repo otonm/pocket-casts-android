@@ -28,7 +28,6 @@ import au.com.shiftyjelly.pocketcasts.servers.model.NetworkLoadableList
 import au.com.shiftyjelly.pocketcasts.servers.model.SponsoredPodcast
 import au.com.shiftyjelly.pocketcasts.servers.model.transformWithRegion
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.reactivex.BackpressureStrategy
 import io.reactivex.Flowable
@@ -40,7 +39,6 @@ import io.reactivex.rxkotlin.addTo
 import io.reactivex.rxkotlin.combineLatest
 import io.reactivex.rxkotlin.subscribeBy
 import io.reactivex.schedulers.Schedulers
-import java.io.InvalidObjectException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +58,6 @@ class DiscoverViewModel @Inject constructor(
     val episodeManager: EpisodeManager,
     val playbackManager: PlaybackManager,
     val categoriesManager: CategoriesManager,
-    val crashLogging: CrashLogging,
     val syncManager: SyncManager,
 ) : ViewModel() {
     private val disposables = CompositeDisposable()
@@ -222,7 +219,6 @@ class DiscoverViewModel @Inject constructor(
                 if (isInvalidSponsoredSource) {
                     val message = "Invalid sponsored source found."
                     Timber.e(message)
-                    crashLogging.sendReport(InvalidObjectException(message))
                 }
                 !isInvalidSponsoredSource
             }

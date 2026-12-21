@@ -170,7 +170,6 @@ class MultiSelectToolbarItemsTest {
         downloadQueue = mock(),
         settings = mock<Settings> { on { multiSelectItemsFlow } doReturn MutableStateFlow(order) },
         applicationScope = mock<CoroutineScope>(),
-        crashLogging = mock(),
         shareDialogFactory = mock(),
         addToPlaylistFragmentFactory = mock(),
     )

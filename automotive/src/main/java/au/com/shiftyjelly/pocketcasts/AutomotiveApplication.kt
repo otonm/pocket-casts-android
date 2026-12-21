@@ -8,7 +8,6 @@ import androidx.core.content.getSystemService
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
-import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadStatusObserver
 import au.com.shiftyjelly.pocketcasts.repositories.jobs.VersionMigrationsWorker
@@ -62,8 +61,6 @@ class AutomotiveApplication :
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject lateinit var initializeRemoteLogging: InitializeRemoteLogging
-
     @Inject lateinit var defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider
 
     @Inject lateinit var firebaseRemoteFeatureProvider: FirebaseRemoteFeatureProvider
@@ -79,7 +76,6 @@ class AutomotiveApplication :
         setupFeatureFlags()
 
         RxJavaUncaughtExceptionHandling.setUp()
-        setupRemoteLogging()
         setupLogging()
         setupApp()
     }
@@ -138,10 +134,6 @@ class AutomotiveApplication :
     override fun onTerminate() {
         super.onTerminate()
         Log.d(Settings.LOG_TAG_AUTO, "Terminate")
-    }
-
-    private fun setupRemoteLogging() {
-        initializeRemoteLogging()
     }
 
     private fun setupLogging() {

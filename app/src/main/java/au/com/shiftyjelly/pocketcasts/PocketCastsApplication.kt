@@ -8,7 +8,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.work.Configuration
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
-import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
 import au.com.shiftyjelly.pocketcasts.discover.worker.CuratedPodcastsSyncWorker
 import au.com.shiftyjelly.pocketcasts.endofyear.playback2026.Playback2026
 import au.com.shiftyjelly.pocketcasts.engage.EngageSdkBridge
@@ -52,7 +51,6 @@ import au.com.shiftyjelly.pocketcasts.utils.log.RxJavaUncaughtExceptionHandling
 import au.com.shiftyjelly.pocketcasts.widget.PlayerWidgetManager
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
-import com.google.firebase.FirebaseApp
 import com.squareup.moshi.Moshi
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
@@ -128,8 +126,6 @@ class PocketCastsApplication :
 
     @Inject lateinit var sleepTimerRestartWhenShakingDevice: SleepTimerRestartWhenShakingDevice
 
-    @Inject lateinit var initializeRemoteLogging: InitializeRemoteLogging
-
     @Inject lateinit var databaseExportHelper: DatabaseExportHelper
 
     @Inject lateinit var engageSdkBridge: EngageSdkBridge
@@ -179,14 +175,14 @@ class PocketCastsApplication :
         PlaybackServiceToggle.ensureCorrectServiceEnabled(this)
 
         RxJavaUncaughtExceptionHandling.setUp()
-        setupCrashLogging()
+        setupExceptionHandler()
         setupLogging()
 
         setupApp()
         cleanupDatabaseExportFileIfExists()
     }
 
-    private fun setupCrashLogging() {
+    private fun setupExceptionHandler() {
         val exceptionHandler = ChainedExceptionHandler(
             listOfNotNull(
                 LogBufferUncaughtExceptionHandler(),
@@ -195,11 +191,6 @@ class PocketCastsApplication :
             ),
         )
         Thread.setDefaultUncaughtExceptionHandler(exceptionHandler)
-
-        initializeRemoteLogging()
-
-        // Setup the Firebase, the documentation says this isn't needed but in production we sometimes get the following error "FirebaseApp is not initialized in this process au.com.shiftyjelly.pocketcasts. Make sure to call FirebaseApp.initializeApp(Context) first."
-        FirebaseApp.initializeApp(this)
     }
 
     override val workManagerConfiguration: Configuration

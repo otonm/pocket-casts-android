@@ -19,7 +19,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.SuggestedFoldersManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.google.android.play.core.ktx.requestReview
 import com.google.android.play.core.review.testing.FakeReviewManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,7 +46,6 @@ class DeveloperViewModel
     private val suggestedFoldersManager: SuggestedFoldersManager,
     private val settings: Settings,
     @ApplicationContext private val context: Context,
-    private val crashLogging: CrashLogging,
     private val appReviewManagerImpl: AppReviewManagerImpl,
     private val whatsNewManager: WhatsNewManager,
     private val mockBillingSettings: MockBillingSettings,
@@ -190,7 +188,6 @@ class DeveloperViewModel
     }
 
     fun onSendCrash(crashMessage: String) {
-        crashLogging.sendReport(Exception(crashMessage))
         Timber.d("Test crash message: \"$crashMessage\"")
     }
 

@@ -9,7 +9,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.servers.cdn.StaticServiceManager
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,7 +24,6 @@ import timber.log.Timber
 class BlazeAdsManagerImpl @Inject constructor(
     private val settings: Settings,
     private val staticServiceManager: StaticServiceManager,
-    private val crashLogging: CrashLogging,
     appDatabase: AppDatabase,
     @ApplicationContext private val context: Context,
 ) : BlazeAdsManager {
@@ -42,7 +40,6 @@ class BlazeAdsManagerImpl @Inject constructor(
             blazeAdDao.replaceAll(ads)
         } catch (e: Exception) {
             Timber.e(e)
-            crashLogging.sendReport(e)
         }
     }
 

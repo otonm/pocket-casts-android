@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.views.review
 
 import androidx.appcompat.app.AppCompatActivity
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.google.android.play.core.review.ReviewManager
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,7 +12,6 @@ import timber.log.Timber
 class InAppReviewHelper @Inject constructor(
     private val settings: Settings,
     private val reviewManager: ReviewManager,
-    private val crashLogging: CrashLogging,
 ) {
     suspend fun launchReviewDialog(
         activity: AppCompatActivity,
@@ -33,7 +31,6 @@ class InAppReviewHelper @Inject constructor(
             }
         } catch (e: Exception) {
             Timber.e("Could not launch review dialog.")
-            crashLogging.sendReport(e)
         }
     }
 }

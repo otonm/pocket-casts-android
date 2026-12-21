@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackServiceToggle
@@ -16,7 +15,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.PreferencesFea
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBufferUncaughtExceptionHandler
 import au.com.shiftyjelly.pocketcasts.utils.log.RxJavaUncaughtExceptionHandling
-import com.google.firebase.FirebaseApp
 import dagger.hilt.android.HiltAndroidApp
 import java.io.File
 import javax.inject.Inject
@@ -45,8 +43,6 @@ class TvApplication :
 
     @Inject lateinit var appLifecycleObserver: TvAppLifecycleObserver
 
-    @Inject lateinit var initializeRemoteLogging: InitializeRemoteLogging
-
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -55,7 +51,7 @@ class TvApplication :
             Timber.plant(TimberDebugTree())
         }
         RxJavaUncaughtExceptionHandling.setUp()
-        setupCrashLogging()
+        setupLogging()
         setupFeatureFlags()
         notificationHelper.setupNotificationChannels()
         appLifecycleObserver.setup()
@@ -67,7 +63,7 @@ class TvApplication :
         }
     }
 
-    private fun setupCrashLogging() {
+    private fun setupLogging() {
         LogBuffer.setup(File(filesDir, "logs").absolutePath)
         val exceptionHandler = ChainedExceptionHandler(
             listOfNotNull(
@@ -76,8 +72,6 @@ class TvApplication :
             ),
         )
         Thread.setDefaultUncaughtExceptionHandler(exceptionHandler)
-        initializeRemoteLogging()
-        FirebaseApp.initializeApp(this)
     }
 
     private fun setupFeatureFlags() {

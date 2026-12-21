@@ -6,7 +6,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -39,9 +38,6 @@ class PodcastRefresherImplTest {
     @Mock
     lateinit var cacheServiceManager: PodcastCacheServiceManager
 
-    @Mock
-    lateinit var crashLogging: CrashLogging
-
     private lateinit var podcastRefresher: PodcastRefresherImpl
 
     @Before
@@ -51,7 +47,6 @@ class PodcastRefresherImplTest {
             episodeManager = episodeManager,
             appDatabase = appDatabase,
             cacheServiceManager = cacheServiceManager,
-            crashLogging = crashLogging,
         )
     }
 

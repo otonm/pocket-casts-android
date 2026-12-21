@@ -2,8 +2,6 @@ package au.com.shiftyjelly.pocketcasts.repositories.di
 
 import android.content.Context
 import androidx.work.WorkerFactory
-import au.com.shiftyjelly.pocketcasts.crashlogging.CrashReportPermissionCheck
-import au.com.shiftyjelly.pocketcasts.crashlogging.ObserveUser
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
 import au.com.shiftyjelly.pocketcasts.payment.PurchaseApprover
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -83,12 +81,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptParser
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.WebVttParser
-import au.com.shiftyjelly.pocketcasts.repositories.user.ObserveTrackableUser
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManagerImpl
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserSettingsCrashReportPermission
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManagerImpl
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.RemoteConfigFetchSettings
@@ -208,12 +204,6 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun provideAlternateEnclosureManager(impl: AlternateEnclosureManagerImpl): AlternateEnclosureManager
-
-    @Binds
-    abstract fun provideObserveUser(observeTrackableUser: ObserveTrackableUser): ObserveUser
-
-    @Binds
-    abstract fun provideCrashReportPermissionCheck(userSettingsCrashReportPermission: UserSettingsCrashReportPermission): CrashReportPermissionCheck
 
     @Binds
     abstract fun provideExternalDataManager(externalDataManagerImpl: ExternalDataManagerImpl): ExternalDataManager

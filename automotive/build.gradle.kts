@@ -2,14 +2,9 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.sentry)
     alias(libs.plugins.aboutlibraries)
     alias(libs.plugins.aboutlibraries.android)
     alias(libs.plugins.compose.compiler)
-}
-
-sentry {
-    projectName = "pocket-casts-automotive"
 }
 
 android {
@@ -65,7 +60,6 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.preference.ktx)
-    implementation(libs.automattic.crashlogging)
     implementation(libs.compose.material)
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
@@ -74,7 +68,6 @@ dependencies {
     implementation(libs.coroutines.reactive)
     implementation(libs.dagger.hilt.android)
     implementation(libs.dagger.hilt.core)
-    implementation(libs.encryptedlogging)
     implementation(libs.guava)
     implementation(libs.hilt.work)
     implementation(libs.material)
@@ -98,7 +91,6 @@ dependencies {
     implementation(projects.modules.features.shared)
     implementation(projects.modules.services.compose)
     implementation(projects.modules.services.coroutines)
-    implementation(projects.modules.services.crashlogging)
     implementation(projects.modules.services.images)
     implementation(projects.modules.services.localization)
     implementation(projects.modules.services.mediaNoop)

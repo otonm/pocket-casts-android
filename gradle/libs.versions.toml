@@ -51,12 +51,10 @@ protobuf-plugin = "0.10.1"
 retrofit = "3.0.0"
 room = "2.8.5"
 security-lint = "1.0.4"
-sentry-plugin = "6.28.0"
 tasker-plugin = "0.4.10"
 test = "1.7.0"
 tv-material = "1.1.0"
 espresso = "3.7.0"
-tracks = "6.0.9"
 wear-compose = "1.6.2"
 webkit = "1.18.0"
 window = "1.5.0"
@@ -261,9 +259,6 @@ androidx-test-junit-ext = "androidx.test.ext:junit:1.3.0"
 androidx-test-rules = { module = "androidx.test:rules", version.ref = "test" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "test" }
 
-# Tracks
-automattic-crashlogging = { module = "com.automattic.tracks:crashlogging", version.ref = "tracks" }
-
 # Wear
 wear-input = "androidx.wear:wear-input:1.2.0"
 wear-remote-interactions = "androidx.wear:wear-remote-interactions:1.2.0"
@@ -311,7 +306,6 @@ capturable = "dev.shreyaspatil:capturable:3.0.1"
 compose-webview = "io.github.kevinnzou:compose-webview:0.33.6"
 desugar-jdk = "com.android.tools:desugar_jdk_libs:2.1.5"
 device-names = "com.jaredrummler:android-device-names:2.1.1"
-encryptedlogging = "com.automattic:encryptedlogging:1.1.2"
 engage = "com.google.android.engage:engage-core:1.6.0"
 flexbox = "com.google.android.flexbox:flexbox:3.0.0"
 guava = "com.google.guava:guava:33.8.0-android" # Required to fix conflict between versions in exoplayer and workmanager
@@ -347,6 +341,5 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 measure-builds = { id = "com.automattic.android.measure-builds", version.ref = "measure-builds" }
 protobuf = { id = "com.google.protobuf", version.ref = "protobuf-plugin" }
 room = { id = "androidx.room", version.ref = "room" }
-sentry = { id = "io.sentry.android.gradle", version.ref = "sentry-plugin" }
 spotless = "com.diffplug.spotless:8.12.0"
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

@@ -27,7 +27,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.utils.Optional
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.BackpressureStrategy
@@ -75,7 +74,6 @@ class UserManagerImpl @Inject constructor(
     private val playlistDao: PlaylistDao,
     private val playlistsInitializer: DefaultPlaylistsInitializer,
     @ApplicationScope private val applicationScope: CoroutineScope,
-    private val crashLogging: CrashLogging,
     private val endOfYearSync: EndOfYearSync,
     private val notificationScheduler: NotificationScheduler,
     private val whatsNewManager: Lazy<WhatsNewManager>,
@@ -105,7 +103,7 @@ class UserManagerImpl @Inject constructor(
                     signOut(playbackManager, wasInitiatedByUser = false)
                 }
             } catch (t: Throwable) {
-                crashLogging.sendReport(t, message = "Account monitoring crash.")
+                // Intentionally swallowed: a failure here must not propagate into the account listener.
             }
         }
 

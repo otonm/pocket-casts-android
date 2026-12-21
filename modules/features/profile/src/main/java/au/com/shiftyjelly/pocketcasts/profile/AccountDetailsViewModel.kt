@@ -19,7 +19,6 @@ import au.com.shiftyjelly.pocketcasts.utils.Gravatar
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.toDurationFromNow
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +38,6 @@ class AccountDetailsViewModel @Inject constructor(
     private val paymentClient: PaymentClient,
     private val syncManager: SyncManager,
     private val settings: Settings,
-    private val crashLogging: CrashLogging,
 ) : ViewModel() {
     internal val deleteAccountState = MutableStateFlow<DeleteAccountState>(DeleteAccountState.Empty)
     internal val signInState = userManager.getSignInState()
@@ -182,7 +180,6 @@ class AccountDetailsViewModel @Inject constructor(
     private fun deleteAccountError(throwable: Throwable) {
         deleteAccountState.value = DeleteAccountState.Failure(message = null)
         Timber.e(throwable)
-        crashLogging.sendReport(throwable, message = "Delete account failed")
     }
 
     fun clearDeleteAccountState() {

@@ -12,7 +12,6 @@ import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
 import au.com.shiftyjelly.pocketcasts.utils.DateUtil
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -22,7 +21,6 @@ class PodcastRefresherImpl @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val appDatabase: AppDatabase,
     private val cacheServiceManager: PodcastCacheServiceManager,
-    private val crashLogging: CrashLogging,
 ) : PodcastRefresher {
     private val playlistDao = appDatabase.playlistDao()
     private val alternateEnclosureDao = appDatabase.alternateEnclosureDao()
@@ -132,7 +130,6 @@ class PodcastRefresherImpl @Inject constructor(
             LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Refreshing podcast ${existingPodcast.uuid} - ${String.format(Locale.ENGLISH, "%d ms", SystemClock.elapsedRealtime() - startTime)}")
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "Error refreshing podcast ${existingPodcast.uuid} in background")
-            crashLogging.sendReport(e)
         }
     }
 

@@ -2,13 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.sentry)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.google.services)
-}
-
-sentry {
-    projectName = "pocket-casts-tv"
 }
 
 android {
@@ -83,7 +78,6 @@ dependencies {
 
     implementation(projects.modules.features.shared)
     implementation(projects.modules.services.compose)
-    implementation(projects.modules.services.crashlogging)
     implementation(projects.modules.services.images)
     implementation(projects.modules.services.localization)
     implementation(projects.modules.services.qr)

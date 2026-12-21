@@ -12,8 +12,6 @@ import com.diffplug.gradle.spotless.SpotlessTask
 import com.google.devtools.ksp.gradle.KspExtension
 import com.google.devtools.ksp.gradle.KspGradleSubplugin
 import com.google.gms.googleservices.GoogleServicesTask
-import io.sentry.android.gradle.extensions.SentryPluginExtension
-import io.sentry.android.gradle.tasks.SentryCliExecTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.plugin.KotlinBasePlugin
@@ -28,7 +26,6 @@ plugins {
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.aboutlibraries) apply false
     alias(libs.plugins.spotless)
-    alias(libs.plugins.sentry) apply false
     alias(libs.plugins.kotlin.parcelize) apply false
     alias(libs.plugins.measure.builds)
     alias(libs.plugins.protobuf) apply false
@@ -231,14 +228,7 @@ subprojects {
         dependencies.constraints.add("ksp", "org.jetbrains.kotlin:kotlin-metadata-jvm:$kotlinVersion")
     }
 
-    plugins.withId(rootProject.libs.plugins.sentry.get().pluginId) {
-        applyCommonSentryConfiguration()
-    }
-
     configurations.configureEach {
-        // Exclude the NDK from the Sentry Android SDK as we don't use it.
-        exclude("io.sentry", "sentry-android-ndk")
-
         // https://github.com/android/android-test/issues/999
         if (name == "androidTestImplementation") {
             exclude("com.google.protobuf", "protobuf-lite")
@@ -293,7 +283,6 @@ subprojects {
                 buildConfigField("String", "SETTINGS_ENCRYPT_SECRET", "\"${project.property("settingsEncryptSecret")}\"")
                 buildConfigField("String", "SHARING_SERVER_SECRET", "\"${project.property("sharingServerSecret")}\"")
                 buildConfigField("String", "GOOGLE_SIGN_IN_SERVER_CLIENT_ID", "\"${project.property("googleSignInServerClientId")}\"")
-                buildConfigField("String", "SENTRY_DSN", "\"${project.property("pocketcastsSentryDsn")}\"")
                 buildConfigField("String", "BUILD_PLATFORM", "\"${project.property("buildPlatform")}\"")
                 buildConfigField("String", "ENCRYPTION_KEY", "\"${project.property("encryptionKey")}\"")
                 buildConfigField("String", "APP_SECRET", "\"${project.property("appSecret")}\"")
@@ -530,36 +519,6 @@ fun Project.applyReleaseGoogleServicesJson() {
                     }
                 }
             }
-    }
-}
-
-fun Project.applyCommonSentryConfiguration() {
-    val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").orNull?.trim()?.ifEmpty { null }
-
-    extensions.getByType(SentryPluginExtension::class.java).apply {
-        authToken = sentryAuthToken
-        org = "a8c"
-
-        val shouldUploadDebugFiles = System.getenv()["CI"].toBoolean() &&
-            !project.properties["skipSentryProguardMappingUpload"]?.toString().toBoolean()
-        includeProguardMapping = shouldUploadDebugFiles
-        includeSourceContext = shouldUploadDebugFiles
-
-        tracingInstrumentation.enabled = false
-        autoInstallation.enabled = false
-        includeDependenciesReport = false
-        ignoredBuildTypes = setOf("debug", "debugProd", "prototype")
-    }
-
-    tasks.withType<SentryCliExecTask>().configureEach {
-        doFirst {
-            if (sentryAuthToken == null) {
-                throw GradleException(
-                    "SENTRY_AUTH_TOKEN is not set (or is blank). Export it to upload debug files to Sentry, " +
-                        "or pass -PskipSentryProguardMappingUpload=true to skip the upload.",
-                )
-            }
-        }
     }
 }
 

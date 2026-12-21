@@ -3,13 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.sentry)
     alias(libs.plugins.google.services)
     alias(libs.plugins.compose.compiler)
-}
-
-sentry {
-    projectName = "pocket-casts-android"
 }
 
 android {
@@ -67,7 +62,6 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.mediarouter)
-    implementation(libs.automattic.crashlogging)
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
     implementation(libs.compose.ui)
@@ -81,7 +75,6 @@ dependencies {
             because("Force using the latest datastore version to stop the app crashing with Glance widgets. Glance and Horologist libraries both include this library. Pull request https://github.com/Automattic/pocket-casts-android/pull/4031.")
         }
     }
-    implementation(libs.encryptedlogging)
     implementation(libs.firebase.config)
     implementation(libs.fragment.ktx)
     implementation(libs.guava)
@@ -120,7 +113,6 @@ dependencies {
     implementation(projects.modules.features.widgets)
     implementation(projects.modules.services.compose)
     implementation(projects.modules.services.coroutines)
-    implementation(projects.modules.services.crashlogging)
     implementation(projects.modules.services.deeplink)
     implementation(projects.modules.services.localization)
     implementation(projects.modules.services.mediaNoop)
