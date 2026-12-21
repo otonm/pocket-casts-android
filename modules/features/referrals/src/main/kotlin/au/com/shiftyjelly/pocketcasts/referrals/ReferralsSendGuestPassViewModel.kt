@@ -18,9 +18,6 @@ import au.com.shiftyjelly.pocketcasts.sharing.SharingClient
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.utils.exception.NoNetworkException
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ReferralShareScreenDismissedEvent
-import com.automattic.eventhorizon.ReferralShareScreenShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +29,6 @@ class ReferralsSendGuestPassViewModel @Inject constructor(
     private val referralsManager: ReferralManager,
     private val paymentClient: PaymentClient,
     private val sharingClient: SharingClient,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
     private val _state: MutableStateFlow<UiState> = MutableStateFlow(UiState.Loading)
     val state: StateFlow<UiState> = _state
@@ -92,14 +88,6 @@ class ReferralsSendGuestPassViewModel @Inject constructor(
                 .build()
             sharingClient.share(request)
         }
-    }
-
-    fun onShown() {
-        eventHorizon.track(ReferralShareScreenShownEvent)
-    }
-
-    fun onDispose() {
-        eventHorizon.track(ReferralShareScreenDismissedEvent)
     }
 
     sealed class UiState {

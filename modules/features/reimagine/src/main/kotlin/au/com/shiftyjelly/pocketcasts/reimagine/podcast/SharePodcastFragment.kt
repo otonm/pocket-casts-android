@@ -38,7 +38,6 @@ class SharePodcastFragment : BaseDialogFragment() {
             defaultViewModelCreationExtras.withCreationCallback<SharePodcastViewModel.Factory> { factory ->
                 factory.create(
                     podcastUuid = args.podcastUuid,
-                    sourceView = args.source,
                 )
             }
         },
@@ -47,13 +46,6 @@ class SharePodcastFragment : BaseDialogFragment() {
     @Inject internal lateinit var shareListenerFactory: SharePodcastListener.Factory
 
     override val statusBarIconColor = StatusBarIconColor.Light
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            viewModel.onScreenShown()
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,

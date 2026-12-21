@@ -5,7 +5,6 @@ import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import au.com.shiftyjelly.pocketcasts.analytics.AppLifecycleAnalytics
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManager
@@ -16,7 +15,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.DefaultReleaseFeatureProvider
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.FirebaseRemoteFeatureProvider
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.PreferencesFeatureProvider
-import au.com.shiftyjelly.pocketcasts.utils.getVersionCode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import javax.inject.Inject
@@ -26,7 +24,6 @@ import kotlinx.coroutines.launch
 
 class AppLifecycleObserver(
     @ApplicationContext private val appContext: Context,
-    private val appLifecycleAnalytics: AppLifecycleAnalytics,
     private val appLifecycleOwner: LifecycleOwner = ProcessLifecycleOwner.get(),
     private val appLifecycleProviderImpl: AppLifecycleProviderImpl,
     private val applicationScope: CoroutineScope,
@@ -34,7 +31,6 @@ class AppLifecycleObserver(
     private val defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider,
     private val firebaseRemoteFeatureProvider: FirebaseRemoteFeatureProvider,
     private val networkConnectionWatcher: NetworkConnectionWatcherImpl,
-    private val versionCode: Int,
     private val preferencesFeatureProvider: PreferencesFeatureProvider,
     private val settings: Settings,
     private val notificationScheduler: NotificationScheduler,
@@ -44,7 +40,6 @@ class AppLifecycleObserver(
     constructor(
         @ApplicationContext appContext: Context,
         @ApplicationScope applicationScope: CoroutineScope,
-        appLifecycleAnalytics: AppLifecycleAnalytics,
         appLifecycleProviderImpl: AppLifecycleProviderImpl,
         blazeAdsManager: BlazeAdsManager,
         defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider,
@@ -56,14 +51,12 @@ class AppLifecycleObserver(
     ) : this(
         appContext = appContext,
         applicationScope = applicationScope,
-        appLifecycleAnalytics = appLifecycleAnalytics,
         appLifecycleOwner = ProcessLifecycleOwner.get(),
         appLifecycleProviderImpl = appLifecycleProviderImpl,
         blazeAdsManager = blazeAdsManager,
         defaultReleaseFeatureProvider = defaultReleaseFeatureProvider,
         firebaseRemoteFeatureProvider = firebaseRemoteFeatureProvider,
         networkConnectionWatcher = networkConnectionWatcher,
-        versionCode = appContext.getVersionCode(),
         preferencesFeatureProvider = preferencesFeatureProvider,
         settings = settings,
         notificationScheduler = notificationScheduler,
@@ -88,16 +81,6 @@ class AppLifecycleObserver(
         }
     }
 
-    override fun onResume(owner: LifecycleOwner) {
-        super.onResume(owner)
-        appLifecycleAnalytics.onApplicationEnterForeground()
-    }
-
-    override fun onPause(owner: LifecycleOwner) {
-        super.onPause(owner)
-        appLifecycleAnalytics.onApplicationEnterBackground()
-    }
-
     override fun onDestroy(owner: LifecycleOwner) {
         applicationScope.cancel("Application onTerminate")
         networkConnectionWatcher.stopWatching()
@@ -117,13 +100,10 @@ class AppLifecycleObserver(
     }
 
     private fun handleNewInstallOrUpgrade() {
-        // Track app upgrade and install
         val previousVersionCode = settings.getMigratedVersionCode()
 
         val isNewInstall = previousVersionCode == 0
         if (isNewInstall) {
-            appLifecycleAnalytics.onNewApplicationInstall()
-
             // new installs default to not forcing up next to use the dark theme
             settings.useDarkUpNextTheme.set(false, updateModifiedAt = false)
 
@@ -163,8 +143,6 @@ class AppLifecycleObserver(
                     notificationScheduler.setupOnboardingNotifications()
                 }
             }
-        } else if (previousVersionCode < versionCode) {
-            appLifecycleAnalytics.onApplicationUpgrade(previousVersionCode)
         }
     }
 

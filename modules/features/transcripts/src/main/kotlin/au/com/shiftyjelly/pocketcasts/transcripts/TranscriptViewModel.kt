@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.transcripts
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.analytics.experiments.Experiment
 import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
@@ -19,7 +18,6 @@ import au.com.shiftyjelly.pocketcasts.payment.SubscriptionPlans
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.payment.getOrNull
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
-import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
@@ -34,19 +32,7 @@ import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
 import au.com.shiftyjelly.pocketcasts.utils.search.kmpSearch
 import com.automattic.eventhorizon.BookmarkSourceType
-import com.automattic.eventhorizon.EventHorizon
 import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
-import com.automattic.eventhorizon.SyncedTranscriptsAutoScrollResumedEvent
-import com.automattic.eventhorizon.SyncedTranscriptsSeekFailedEvent
-import com.automattic.eventhorizon.SyncedTranscriptsSeekUsedEvent
-import com.automattic.eventhorizon.Trackable
-import com.automattic.eventhorizon.TranscriptErrorEvent
-import com.automattic.eventhorizon.TranscriptGeneratedPaywallShownEvent
-import com.automattic.eventhorizon.TranscriptSearchNextResultEvent
-import com.automattic.eventhorizon.TranscriptSearchPreviousResultEvent
-import com.automattic.eventhorizon.TranscriptSearchShownEvent
-import com.automattic.eventhorizon.TranscriptShownEvent
-import com.automattic.eventhorizon.TranscriptSourceType
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -55,7 +41,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -82,10 +67,8 @@ class TranscriptViewModel @AssistedInject constructor(
     private val userManager: UserManager,
     private val paymentClient: PaymentClient,
     private val experimentProvider: ExperimentProvider,
-    private val eventHorizon: EventHorizon,
     private val sharingClient: TranscriptSharingClient,
     private val bookmarkManager: BookmarkManager,
-    private val chatManager: ChatManager,
     val fingerprintTimingManager: FingerprintTimingManager,
     val playbackManager: PlaybackManager,
 ) : ViewModel() {
@@ -145,13 +128,6 @@ class TranscriptViewModel @AssistedInject constructor(
                 is Transcript.Text -> if (transcript.entries.isNotEmpty()) {
                     TranscriptState.Loaded(transcript)
                 } else {
-                    track { source, podcastUuid, episodeUuid ->
-                        TranscriptErrorEvent(
-                            podcastUuid = podcastUuid,
-                            episodeUuid = episodeUuid,
-                            source = source,
-                        )
-                    }
                     TranscriptState.NoContent
                 }
 
@@ -160,13 +136,6 @@ class TranscriptViewModel @AssistedInject constructor(
                 }
 
                 null -> {
-                    track { source, podcastUuid, episodeUuid ->
-                        TranscriptErrorEvent(
-                            podcastUuid = podcastUuid,
-                            episodeUuid = episodeUuid,
-                            source = source,
-                        )
-                    }
                     TranscriptState.Failure
                 }
             }
@@ -176,10 +145,6 @@ class TranscriptViewModel @AssistedInject constructor(
                 observeSyncedState()
                 // Playback can start after the transcript is shown, for example from the episode details toolbar.
                 observePlaybackForSyncing(episodeUuid)
-            }
-
-            if (transcriptState is TranscriptState.Loaded) {
-                trackTranscriptShown(transcriptState.transcript, episodeUuid)
             }
         }
     }
@@ -210,12 +175,9 @@ class TranscriptViewModel @AssistedInject constructor(
         }
     }
 
-    private var currentPlaybackPositionMs: Int = 0
-
     private fun observePlaybackState() {
         viewModelScope.launch {
             playbackManager.playbackStateFlow.collect { playbackState ->
-                currentPlaybackPositionMs = playbackState.positionMs
                 _uiState.update { state ->
                     state.copy(playingEpisodeUuid = playbackState.episodeUuid.ifEmpty { null })
                 }
@@ -258,8 +220,8 @@ class TranscriptViewModel @AssistedInject constructor(
 
     /**
      * Bounded on-demand resolve for entries outside the dense mapping, mirroring generated chapter
-     * seeks. Returns the playback position (ms) sought to, or `null` when the resolve failed
-     * (which tracks a seek failure). Last tap wins.
+     * seeks. Returns the playback position (ms) sought to, or `null` when the resolve failed.
+     * Last tap wins.
      */
     suspend fun resolveAndSeekToEntry(entry: TranscriptEntry): Int? {
         val textEntry = entry as? TranscriptEntry.Text ?: return null
@@ -272,7 +234,7 @@ class TranscriptViewModel @AssistedInject constructor(
         try {
             val episode = episodeManager.findByUuid(episodeUuid)
             if (episode == null) {
-                trackSeekFailed("episode_not_found", currentState.syncedState)
+                notifyTapToSeekUnavailable(currentState.syncedState)
                 return null
             }
             val result = fingerprintTimingManager.resolvePlaybackTime(episode, textEntry.startTimeMs.milliseconds, GeneratedChaptersDownloadTriggerType.TranscriptView)
@@ -286,7 +248,7 @@ class TranscriptViewModel @AssistedInject constructor(
                 }
 
                 is ChapterSeekResult.Unresolved -> {
-                    trackSeekFailed(result.reason, currentState.syncedState)
+                    notifyTapToSeekUnavailable(currentState.syncedState)
                     null
                 }
             }
@@ -296,30 +258,7 @@ class TranscriptViewModel @AssistedInject constructor(
     }
 
     private fun performTapSeek(seekTimeMs: Int) {
-        val fromPositionSeconds = currentPlaybackPositionMs / 1000L
         playbackManager.seekToTimeMs(seekTimeMs)
-        track { source, podcastUuid, episodeUuid ->
-            SyncedTranscriptsSeekUsedEvent(
-                fromPositionSeconds = fromPositionSeconds,
-                toPositionSeconds = seekTimeMs / 1000L,
-                podcastUuid = podcastUuid,
-                episodeUuid = episodeUuid,
-                source = source,
-            )
-        }
-    }
-
-    private fun trackSeekFailed(reason: String, syncedState: FingerprintTimingManager.State) {
-        track { source, podcastUuid, episodeUuid ->
-            SyncedTranscriptsSeekFailedEvent(
-                reason = reason,
-                syncedState = syncedState.analyticsName(),
-                podcastUuid = podcastUuid,
-                episodeUuid = episodeUuid,
-                source = source,
-            )
-        }
-        notifyTapToSeekUnavailable(syncedState)
     }
 
     // Prompt to download only when it could help, not if already downloaded or sync is unavailable.
@@ -352,13 +291,6 @@ class TranscriptViewModel @AssistedInject constructor(
     }
 
     fun openSearch() {
-        track { source, podcastUuid, episodeUuid ->
-            TranscriptSearchShownEvent(
-                podcastUuid = podcastUuid,
-                episodeUuid = episodeUuid,
-                source = source,
-            )
-        }
         _uiState.update { state ->
             state.copy(searchState = state.searchState.copy(isSearchOpen = true))
         }
@@ -421,13 +353,6 @@ class TranscriptViewModel @AssistedInject constructor(
     }
 
     fun selectPreviousSearchMatch() {
-        track { source, podcastUuid, episodeUuid ->
-            TranscriptSearchPreviousResultEvent(
-                podcastUuid = podcastUuid,
-                episodeUuid = episodeUuid,
-                source = source,
-            )
-        }
         _uiState.update { state ->
             val previousMatches = state.searchState.matches.previous()
             state.copy(searchState = state.searchState.copy(matches = previousMatches))
@@ -435,13 +360,6 @@ class TranscriptViewModel @AssistedInject constructor(
     }
 
     fun selectNextSearchMatch() {
-        track { source, podcastUuid, episodeUuid ->
-            TranscriptSearchNextResultEvent(
-                podcastUuid = podcastUuid,
-                episodeUuid = episodeUuid,
-                source = source,
-            )
-        }
         _uiState.update { state ->
             val nextMatches = state.searchState.matches.next()
             state.copy(searchState = state.searchState.copy(matches = nextMatches))
@@ -516,67 +434,6 @@ class TranscriptViewModel @AssistedInject constructor(
         return bookmark to isNew
     }
 
-    private suspend fun trackTranscriptShown(transcript: Transcript, episodeUuid: String) {
-        val isPaywallVisible = !_uiState.value.isPlusUser && transcript.isGenerated
-        if (isPaywallVisible) {
-            track { source, podcastUuid, episodeUuid ->
-                TranscriptGeneratedPaywallShownEvent(
-                    podcastUuid = podcastUuid,
-                    episodeUuid = episodeUuid,
-                    source = source,
-                )
-            }
-        } else {
-            val hasEpisodeChat = if (FeatureFlag.isEnabled(Feature.EPISODE_CHAT)) {
-                try {
-                    chatManager.hasChatWithMessages(episodeUuid)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-            } else {
-                null
-            }
-            track { source, podcastUuid, episodeUuid ->
-                TranscriptShownEvent(
-                    type = transcript.type.analyticsValue,
-                    showAsWebpage = transcript is Transcript.Web,
-                    podcastUuid = podcastUuid,
-                    episodeUuid = episodeUuid,
-                    source = source,
-                    hasEpisodeChat = hasEpisodeChat,
-                )
-            }
-        }
-    }
-
-    fun trackAutoScrollResumed(manualScrollDurationMs: Long?) {
-        track { source, podcastUuid, episodeUuid ->
-            SyncedTranscriptsAutoScrollResumedEvent(
-                manualScrollDurationMs = manualScrollDurationMs,
-                podcastUuid = podcastUuid,
-                episodeUuid = episodeUuid,
-                source = source,
-            )
-        }
-    }
-
-    fun track(event: (TranscriptSourceType, podcastUuid: String, episodeUuid: String) -> Trackable) {
-        val podcastUuid = podcastUuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE
-        val episodeUuid = episodeUuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE
-        val event = event(source.analyticsValue, podcastUuid, episodeUuid)
-        eventHorizon.track(event)
-    }
-
-    private fun FingerprintTimingManager.State.analyticsName() = when (this) {
-        FingerprintTimingManager.State.Idle -> "idle"
-        FingerprintTimingManager.State.Preparing -> "preparing"
-        is FingerprintTimingManager.State.Active -> "active"
-        is FingerprintTimingManager.State.Failed -> "failed"
-        is FingerprintTimingManager.State.Unavailable -> "unavailable"
-    }
-
     private suspend fun updateEpisodeMetadata(episodeUuid: String) {
         if (this.episodeUuid != episodeUuid) {
             this.episodeUuid = episodeUuid
@@ -584,15 +441,9 @@ class TranscriptViewModel @AssistedInject constructor(
         }
     }
 
-    enum class Source(
-        val analyticsValue: TranscriptSourceType,
-    ) {
-        Episode(
-            analyticsValue = TranscriptSourceType.Episode,
-        ),
-        Player(
-            analyticsValue = TranscriptSourceType.Player,
-        ),
+    enum class Source {
+        Episode,
+        Player,
     }
 
     @AssistedFactory

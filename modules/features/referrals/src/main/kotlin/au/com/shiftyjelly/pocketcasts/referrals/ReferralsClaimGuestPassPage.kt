@@ -24,7 +24,6 @@ import androidx.compose.material.SnackbarHostState
 import androidx.compose.material.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,7 +42,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.Devices
 import au.com.shiftyjelly.pocketcasts.compose.adaptive.isAtLeastMediumHeight
 import au.com.shiftyjelly.pocketcasts.compose.buttons.GradientRowButton
@@ -85,10 +83,6 @@ fun ReferralsClaimGuestPassPage(
         val state by viewModel.state.collectAsStateWithLifecycle()
         val activity = LocalContext.current.getActivity()
         val snackbarHostState = remember { SnackbarHostState() }
-
-        CallOnce {
-            viewModel.onShown()
-        }
 
         ReferralsClaimGuestPassContent(
             state = state,
@@ -142,14 +136,6 @@ fun ReferralsClaimGuestPassPage(
                     SnackbarEvent.RedeemFailed -> redeemFailedString
                 }
                 snackbarHostState.showSnackbar(text)
-            }
-        }
-
-        DisposableEffect(Unit) {
-            onDispose {
-                // Fragment will remain on orientation changes
-                val fragmentRemoved = activity?.supportFragmentManager?.findFragmentByTag(ReferralsGuestPassFragment::class.java.name) == null
-                if (fragmentRemoved) viewModel.onDispose()
             }
         }
     }

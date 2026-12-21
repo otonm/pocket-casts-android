@@ -53,8 +53,6 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSourc
 import au.com.shiftyjelly.pocketcasts.utils.ScreenshotCaptureDetector
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.views.activity.WebViewActivity
-import com.automattic.eventhorizon.EndOfYearStoryCloseSourceType
-import com.automattic.eventhorizon.EndOfYearStoryOpenSourceType
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import java.io.File
@@ -83,7 +81,6 @@ class StoriesActivity : ComponentActivity() {
                 factory.create(
                     year = year,
                     topListTitle = getString(LR.string.end_of_year_story_top_podcasts_list_title, year.value),
-                    source = source,
                 )
             }
         },
@@ -120,9 +117,6 @@ class StoriesActivity : ComponentActivity() {
             hideSystemBars()
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (savedInstanceState == null) {
-            viewModel.trackStoriesShown()
-        }
         screenshotDetector = ScreenshotCaptureDetector.create(this) {
             screenshotDetectedFlow.tryEmit(Unit)
         }
@@ -160,8 +154,6 @@ class StoriesActivity : ComponentActivity() {
         var showScreenshotDialog by remember { mutableStateOf(false) }
 
         BackHandler {
-            val story = state.stories.getOrNull(pagerState.currentPage)
-            viewModel.trackStoriesClosed(source = EndOfYearStoryCloseSourceType.BackButton, story = story)
             finish()
         }
 
@@ -181,11 +173,8 @@ class StoriesActivity : ComponentActivity() {
                 onReleaseStory = { viewModel.resumeStoryAutoProgress(StoryProgressPauseReason.UserHoldingStory) },
                 onLearnAboutRatings = ::openRatingsInfo,
                 onClickUpsell = ::startUpsellFlow,
-                onClickPlusContinue = viewModel::trackPlusContinued,
                 onRestartPlayback = storyChanger::reset,
                 onClose = {
-                    val story = state.stories.getOrNull(pagerState.currentPage)
-                    viewModel.trackStoriesClosed(source = EndOfYearStoryCloseSourceType.CloseButton, story = story)
                     finish()
                 },
             )
@@ -217,7 +206,6 @@ class StoriesActivity : ComponentActivity() {
             viewModel.switchStory.collect {
                 val story = state.stories.getOrNull(pagerState.currentPage)
                 if (story is Story.Ending) {
-                    viewModel.trackStoriesAutoFinished(story = story)
                     finish()
                 } else {
                     storyChanger.change(moveForward = true)
@@ -260,7 +248,6 @@ class StoriesActivity : ComponentActivity() {
                 val currentStory = state.stories.getOrNull(pagerState.currentPage)
                 if (currentStory?.isShareable == true) {
                     viewModel.pauseStoryAutoProgress(StoryProgressPauseReason.ScreenshotDialog)
-                    viewModel.screenshotDetected(story = currentStory, activity = this@StoriesActivity)
                     showScreenshotDialog = true
                 }
             }
@@ -301,13 +288,11 @@ class StoriesActivity : ComponentActivity() {
     }
 
     private fun startUpsellFlow() {
-        viewModel.trackUpsellShown()
         val flow = OnboardingFlow.Upsell(OnboardingUpgradeSource.END_OF_YEAR)
         onboardingLauncher.launch(OnboardingActivity.newInstance(this, flow))
     }
 
     private fun openRatingsInfo() {
-        viewModel.trackLearnRatingsShown()
         WebViewActivity.show(
             this,
             getString(LR.string.podcast_ratings_page_title),
@@ -319,26 +304,11 @@ class StoriesActivity : ComponentActivity() {
         viewModel.share(story, file)
     }
 
-    enum class StoriesSource(
-        val key: String,
-        val analyticsValue: EndOfYearStoryOpenSourceType,
-    ) {
-        MODAL(
-            key = "modal",
-            analyticsValue = EndOfYearStoryOpenSourceType.Modal,
-        ),
-        PROFILE(
-            key = "profile",
-            analyticsValue = EndOfYearStoryOpenSourceType.Profile,
-        ),
-        USER_LOGIN(
-            key = "user_login",
-            analyticsValue = EndOfYearStoryOpenSourceType.UserLogin,
-        ),
-        UNKNOWN(
-            key = "unknown",
-            analyticsValue = EndOfYearStoryOpenSourceType.Unknown,
-        ),
+    enum class StoriesSource(val key: String) {
+        MODAL(key = "modal"),
+        PROFILE(key = "profile"),
+        USER_LOGIN(key = "user_login"),
+        UNKNOWN(key = "unknown"),
         ;
 
         companion object {
@@ -408,7 +378,6 @@ private class StoryChanger(
     }
 
     fun reset() {
-        viewModel.trackReplayStoriesTapped()
         scope.launch { pagerState.scrollToPage(0) }
     }
 }

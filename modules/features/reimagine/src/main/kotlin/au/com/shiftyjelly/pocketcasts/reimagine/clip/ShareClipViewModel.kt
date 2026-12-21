@@ -41,7 +41,6 @@ class ShareClipViewModel @AssistedInject constructor(
     @Assisted initialClipRange: Clip.Range,
     @Assisted private val clipPlayer: ClipPlayer,
     @Assisted private val clipSharingClient: ClipSharingClient,
-    @Assisted private val clipAnalytics: ClipAnalytics,
     private val episodeManager: EpisodeManager,
     private val podcastManager: PodcastManager,
     private val settings: Settings,
@@ -93,14 +92,12 @@ class ShareClipViewModel @AssistedInject constructor(
             return
         } else if (clipPlayer.play(clip)) {
             Timber.tag(TAG).d("Clip playback started")
-            clipAnalytics.playTapped()
         }
     }
 
     fun pauseClip() {
         if (clipPlayer.pause()) {
             Timber.tag(TAG).d("Clip playback paused")
-            clipAnalytics.pauseTapped()
         }
     }
 
@@ -118,7 +115,6 @@ class ShareClipViewModel @AssistedInject constructor(
 
     fun onScreenShown() {
         Timber.tag(TAG).d("Clip screen shown")
-        clipAnalytics.screenShown()
     }
 
     fun updateClipProgress(progress: Duration) {
@@ -214,12 +210,10 @@ class ShareClipViewModel @AssistedInject constructor(
     ): Result<SharingRequest> {
         return when (cardType) {
             is VisualCardType -> {
-                clipAnalytics.clipShared(clipRange, ClipShareType.Link, cardType)
                 Result.success(clipLinkRequest(podcast, episode, clipRange, platform, cardType, sourceView))
             }
 
             is CardType.Audio -> {
-                clipAnalytics.clipShared(clipRange, ClipShareType.Audio, cardType)
                 Result.success(audioClipRequest(podcast, episode, clipRange, sourceView))
             }
         }
@@ -294,7 +288,6 @@ class ShareClipViewModel @AssistedInject constructor(
             initialClipRange: Clip.Range,
             clipPlayer: ClipPlayer,
             clipSharingClient: ClipSharingClient,
-            clipAnalytics: ClipAnalytics,
         ): ShareClipViewModel
     }
 

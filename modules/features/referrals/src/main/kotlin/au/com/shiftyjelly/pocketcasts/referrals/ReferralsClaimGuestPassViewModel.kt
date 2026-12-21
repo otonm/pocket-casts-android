@@ -22,12 +22,6 @@ import au.com.shiftyjelly.pocketcasts.utils.exception.NoNetworkException
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ReferralActivateTappedEvent
-import com.automattic.eventhorizon.ReferralClaimScreenShownEvent
-import com.automattic.eventhorizon.ReferralNotNowTappedEvent
-import com.automattic.eventhorizon.ReferralPurchaseShownEvent
-import com.automattic.eventhorizon.ReferralPurchaseSuccessEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -46,7 +40,6 @@ class ReferralsClaimGuestPassViewModel @Inject constructor(
     private val userManager: UserManager,
     private val paymentClient: PaymentClient,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     private val experimentProvider: ExperimentProvider,
 ) : ViewModel() {
     private val _state: MutableStateFlow<UiState> = MutableStateFlow(UiState.Loading)
@@ -115,7 +108,6 @@ class ReferralsClaimGuestPassViewModel @Inject constructor(
     }
 
     fun onActivatePassClick() {
-        eventHorizon.track(ReferralActivateTappedEvent)
         job = viewModelScope.launch {
             userManager.getSignInState().asFlow()
                 .stateIn(viewModelScope)
@@ -163,20 +155,10 @@ class ReferralsClaimGuestPassViewModel @Inject constructor(
         referralPlan: ReferralSubscriptionPlan,
         activity: Activity,
     ) {
-        eventHorizon.track(
-            ReferralPurchaseShownEvent(
-                isInstallment = referralPlan.key.isInstallment,
-            ),
-        )
         viewModelScope.launch {
             val purchaseResult = paymentClient.purchaseSubscriptionPlan(referralPlan.key, purchaseSource = "referrals", activity)
             when (purchaseResult) {
                 PurchaseResult.Purchased -> {
-                    eventHorizon.track(
-                        ReferralPurchaseSuccessEvent(
-                            isInstallment = referralPlan.key.isInstallment,
-                        ),
-                    )
                     redeemReferralCode(settings.referralClaimCode.value)
                 }
 
@@ -235,18 +217,6 @@ class ReferralsClaimGuestPassViewModel @Inject constructor(
     private fun updateLoading(show: Boolean) {
         (_state.value as? UiState.Loaded)
             ?.let { loadedState -> _state.update { loadedState.copy(isLoading = show) } }
-    }
-
-    fun onShown() {
-        eventHorizon.track(ReferralClaimScreenShownEvent)
-    }
-
-    fun onDispose() {
-        val loadedState = state.value as? UiState.Loaded
-        // No need to track not now event when page is auto-closed and disposed on flow complete
-        if (loadedState?.flowComplete == false) {
-            eventHorizon.track(ReferralNotNowTappedEvent)
-        }
     }
 
     sealed class NavigationEvent {

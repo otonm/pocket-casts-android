@@ -1074,7 +1074,6 @@ class MainActivity :
                             onExpand = {
                                 settings.setEndOfYearShowModal(false)
                             },
-                            onCollapse = { },
                         )
                     }
                 }
@@ -1102,7 +1101,6 @@ class MainActivity :
                                 onExpand = {
                                     settings.playback2026SheetShown.set(true, updateModifiedAt = false)
                                 },
-                                onCollapse = { },
                             )
                         }
                     }
@@ -2212,7 +2210,7 @@ class MainActivity :
                 .collect { signal ->
                     if (canDisplayAppRatingsPrompt(signal.reason)) {
                         AppReviewDialogFragment
-                            .newInstance(signal.reason, signal.reviewInfo)
+                            .newInstance(signal.reviewInfo)
                             .show(supportFragmentManager, "app_review_prompt")
                         signal.consume()
                     } else {

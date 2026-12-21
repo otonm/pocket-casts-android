@@ -18,9 +18,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import androidx.fragment.app.viewModels
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.components.AnimatedPlayPauseButton
 import au.com.shiftyjelly.pocketcasts.compose.components.rememberViewInteropNestedScrollConnection
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
@@ -33,9 +31,6 @@ import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptPage
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptShareButton
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.EpisodeTranscriptShownEvent
-import com.automattic.eventhorizon.TranscriptGeneratedPaywallSubscribeTappedEvent
-import com.automattic.eventhorizon.TranscriptTextHighlightedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import javax.inject.Inject
@@ -80,16 +75,6 @@ class TranscriptFragment : BaseDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = contentWithoutConsumedInsets {
-        CallOnce {
-            viewModel.track { source, _, _ ->
-                EpisodeTranscriptShownEvent(
-                    episodeUuid = args.episodeUuid,
-                    podcastUuid = args.podcastUuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE,
-                    source = source,
-                )
-            }
-        }
-
         DialogBox {
             val uiState by viewModel.uiState.collectAsState()
 
@@ -113,26 +98,10 @@ class TranscriptFragment : BaseDialogFragment() {
                 onShowSearchBar = viewModel::openSearch,
                 onHideSearchBar = viewModel::hideSearch,
                 onClickSubscribe = {
-                    viewModel.track { source, podcastUuid, episodeUuid ->
-                        TranscriptGeneratedPaywallSubscribeTappedEvent(
-                            podcastUuid = podcastUuid,
-                            episodeUuid = episodeUuid,
-                            source = source,
-                        )
-                    }
                     OnboardingLauncher.openOnboardingFlow(
                         requireActivity(),
                         OnboardingFlow.Upsell(OnboardingUpgradeSource.GENERATED_TRANSCRIPTS),
                     )
-                },
-                onHighlightText = {
-                    viewModel.track { source, podcastUuid, episodeUuid ->
-                        TranscriptTextHighlightedEvent(
-                            podcastUuid = podcastUuid,
-                            episodeUuid = episodeUuid,
-                            source = source,
-                        )
-                    }
                 },
                 toolbarTrailingContent = { toolbarColors ->
                     Row(

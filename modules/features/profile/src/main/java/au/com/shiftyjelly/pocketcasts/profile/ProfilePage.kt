@@ -81,7 +81,6 @@ internal fun ProfilePage(
     onPlayback2026Click: () -> Unit,
     onClaimReferralsClick: () -> Unit,
     onHideReferralsCardClick: () -> Unit,
-    onReferralsCardShow: () -> Unit,
     onReferralsSheetShow: () -> Unit,
     onSectionClick: (ProfileSection) -> Unit,
     onRefreshClick: () -> Unit,
@@ -174,7 +173,6 @@ internal fun ProfilePage(
                         state = state.referralsState,
                         onClick = onClaimReferralsClick,
                         onHideBannerClick = onHideReferralsCardClick,
-                        onBannerShow = onReferralsCardShow,
                         onShowReferralsSheet = onReferralsSheetShow,
                         modifier = Modifier.padding(horizontal = horizontalPadding),
                     )
@@ -475,7 +473,6 @@ private fun ProfilePageStub(
         onPlayback2026Click = {},
         onSendReferralsClick = {},
         onHideReferralsCardClick = {},
-        onReferralsCardShow = {},
         onReferralsSheetShow = {},
         onSectionClick = {},
         onRefreshClick = {},

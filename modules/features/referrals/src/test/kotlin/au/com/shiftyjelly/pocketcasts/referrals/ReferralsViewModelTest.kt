@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.referrals
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
@@ -14,7 +13,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.referrals.ReferralsViewModel.UiState
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
 import io.reactivex.Flowable
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -192,7 +190,6 @@ class ReferralsViewModelTest {
             userManager = userManager,
             paymentClient = paymentClient,
             settings = settings,
-            eventHorizon = EventHorizon(TestEventSink()),
         )
     }
 }

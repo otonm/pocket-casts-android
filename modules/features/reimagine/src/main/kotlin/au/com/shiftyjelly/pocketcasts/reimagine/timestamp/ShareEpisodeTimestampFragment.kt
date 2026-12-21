@@ -43,7 +43,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
                 factory.create(
                     podcastUuid = args.podcastUuid,
                     episodeUuid = args.episodeUuid,
-                    sourceView = args.source,
                 )
             }
         },
@@ -51,13 +50,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
 
     @Inject
     internal lateinit var shareListenerFactory: ShareEpisodeTimestampListener.Factory
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            viewModel.onScreenShown()
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,

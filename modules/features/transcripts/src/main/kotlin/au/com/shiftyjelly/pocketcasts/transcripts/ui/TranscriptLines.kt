@@ -66,7 +66,6 @@ internal fun TranscriptLines(
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
     theme: TranscriptTheme = TranscriptTheme.default(MaterialTheme.theme.colors),
-    onHighlightText: (() -> Unit)? = null,
     onBookmarkText: ((String) -> Unit)? = null,
 ) {
     val customMenuItems = remember(onBookmarkText != null) {
@@ -89,7 +88,7 @@ internal fun TranscriptLines(
     ) {
         ProvideTextSelectionToolbar(
             customMenuItems = customMenuItems,
-            onHighlightText = onHighlightText,
+            onHighlightText = null,
             onBookmarkText = onBookmarkText,
         ) {
             SelectionContainer {

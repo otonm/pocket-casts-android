@@ -127,9 +127,6 @@ class ProfileFragment :
             onHideReferralsCardClick = {
                 referralsViewModel.onHideBannerClick()
             },
-            onReferralsCardShow = {
-                referralsViewModel.onBannerShown()
-            },
             onReferralsSheetShow = {
                 requireActivity().supportFragmentManager
                     .findFragmentByTag(ReferralsGuestPassFragment::class.java.name)

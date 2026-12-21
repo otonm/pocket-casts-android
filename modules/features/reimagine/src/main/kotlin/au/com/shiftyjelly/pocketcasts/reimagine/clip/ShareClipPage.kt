@@ -131,9 +131,6 @@ internal fun ShareClipPage(
     useEpisodeArtwork: Boolean,
     useKeyboardInput: Boolean,
     assetController: BackgroundAssetController,
-    onNavigationButtonClick: () -> Unit,
-    onEditClick: () -> Unit,
-    onCloseClick: () -> Unit,
     listener: ShareClipPageListener,
     state: ClipPageState = rememberClipPageState(
         firstVisibleItemIndex = (clipRange.startInSeconds - 10).coerceAtLeast(0),
@@ -154,9 +151,6 @@ internal fun ShareClipPage(
             useKeyboardInput = useKeyboardInput,
             assetController = assetController,
             listener = listener,
-            onNavigationButtonClick = onNavigationButtonClick,
-            onEditClick = onEditClick,
-            onCloseClick = onCloseClick,
             state = state,
             snackbarHostState = snackbarHostState,
         )
@@ -174,9 +168,6 @@ internal fun ShareClipPage(
             useKeyboardInput = useKeyboardInput,
             assetController = assetController,
             listener = listener,
-            onNavigationButtonClick = onNavigationButtonClick,
-            onEditClick = onEditClick,
-            onCloseClick = onCloseClick,
             state = state,
             snackbarHostState = snackbarHostState,
         )
@@ -197,9 +188,6 @@ private fun VerticalClipPage(
     useKeyboardInput: Boolean,
     assetController: BackgroundAssetController,
     listener: ShareClipPageListener,
-    onNavigationButtonClick: () -> Unit,
-    onEditClick: () -> Unit,
-    onCloseClick: () -> Unit,
     state: ClipPageState,
     snackbarHostState: SnackbarHostState,
 ) {
@@ -228,7 +216,6 @@ private fun VerticalClipPage(
                         sharingState = sharingState,
                         shareColors = shareColors,
                         selectedCard = selectedCard,
-                        onEditClick = onEditClick,
                         listener = listener,
                         state = state,
                     )
@@ -255,7 +242,6 @@ private fun VerticalClipPage(
                     shareColors = shareColors,
                     useKeyboardInput = useKeyboardInput,
                     selectedCard = selectedCard,
-                    onNavigationButtonClick = onNavigationButtonClick,
                     listener = listener,
                     state = state,
                 )
@@ -264,7 +250,6 @@ private fun VerticalClipPage(
         CloseButton(
             shareColors = shareColors,
             onClick = {
-                onCloseClick()
                 listener.onClose()
             },
             modifier = Modifier
@@ -293,9 +278,6 @@ private fun HorizontalClipPage(
     useKeyboardInput: Boolean,
     assetController: BackgroundAssetController,
     listener: ShareClipPageListener,
-    onNavigationButtonClick: () -> Unit,
-    onCloseClick: () -> Unit,
-    onEditClick: () -> Unit,
     state: ClipPageState,
     snackbarHostState: SnackbarHostState,
 ) {
@@ -312,7 +294,6 @@ private fun HorizontalClipPage(
                     sharingState = sharingState,
                     shareColors = shareColors,
                     selectedCard = CardType.Horizontal,
-                    onEditClick = onEditClick,
                     listener = listener,
                     state = state,
                 )
@@ -347,7 +328,6 @@ private fun HorizontalClipPage(
                         useKeyboardInput = useKeyboardInput,
                         selectedCard = CardType.Horizontal,
                         listener = listener,
-                        onNavigationButtonClick = onNavigationButtonClick,
                         state = state,
                         modifier = Modifier.weight(1f),
                     )
@@ -360,7 +340,6 @@ private fun HorizontalClipPage(
         CloseButton(
             shareColors = shareColors,
             onClick = {
-                onCloseClick()
                 listener.onClose()
             },
             modifier = Modifier
@@ -380,7 +359,6 @@ private fun DescriptionContent(
     sharingState: SharingState,
     shareColors: ShareColors,
     selectedCard: CardType,
-    onEditClick: () -> Unit,
     listener: ShareClipPageListener,
     state: ClipPageState,
 ) {
@@ -452,7 +430,6 @@ private fun DescriptionContent(
                             onClickLabel = stringResource(LR.string.share_clip_edit_label),
                             role = Role.Button,
                             onClick = {
-                                onEditClick()
                                 listener.onShowClipSelection()
                             },
                         )
@@ -562,7 +539,6 @@ private fun PageControlsContent(
     useKeyboardInput: Boolean,
     selectedCard: CardType,
     listener: ShareClipPageListener,
-    onNavigationButtonClick: () -> Unit,
     state: ClipPageState,
     modifier: Modifier = Modifier,
 ) {
@@ -583,7 +559,6 @@ private fun PageControlsContent(
                 useKeyboardInput = useKeyboardInput,
                 selectedCard = selectedCard,
                 listener = listener,
-                onNavigationButtonClick = onNavigationButtonClick,
                 state = state,
             )
 
@@ -612,7 +587,6 @@ private fun ClipControls(
     shareColors: ShareColors,
     useKeyboardInput: Boolean,
     selectedCard: CardType,
-    onNavigationButtonClick: () -> Unit,
     listener: ShareClipPageListener,
     state: ClipPageState,
 ) {
@@ -637,8 +611,6 @@ private fun ClipControls(
         )
         BaseRowButton(
             onClick = {
-                onNavigationButtonClick()
-
                 if (!sharingState.iSharing) {
                     when (selectedCard) {
                         CardType.Vertical, CardType.Horizontal, CardType.Square -> {
@@ -869,9 +841,6 @@ internal fun ShareClipPagePreview(
         useKeyboardInput = useKeyboardInput,
         assetController = BackgroundAssetController.preview(),
         listener = ShareClipPageListener.Preview,
-        onNavigationButtonClick = {},
-        onCloseClick = {},
-        onEditClick = {},
         state = rememberClipPageState(
             firstVisibleItemIndex = 0,
         ),

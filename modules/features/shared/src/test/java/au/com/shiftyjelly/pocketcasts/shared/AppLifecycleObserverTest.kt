@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.shared
 import android.content.Context
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import au.com.shiftyjelly.pocketcasts.analytics.AppLifecycleAnalytics
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManager
@@ -36,7 +35,6 @@ import org.mockito.kotlin.whenever
 
 private const val VERSION_CODE_DEFAULT = 0
 private const val VERSION_CODE_AFTER_FIRST_INSTALL = 1
-private const val VERSION_CODE_AFTER_SECOND_INSTALL = 2
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(MockitoJUnitRunner::class)
@@ -66,8 +64,6 @@ class AppLifecycleObserverTest {
     @Mock private lateinit var newFeaturesNotificationSetting: UserSetting<Boolean>
 
     @Mock private lateinit var offerNotificationSetting: UserSetting<Boolean>
-
-    @Mock private lateinit var appLifecycleAnalytics: AppLifecycleAnalytics
 
     @Mock private lateinit var preferencesFeatureProvider: PreferencesFeatureProvider
 
@@ -108,14 +104,12 @@ class AppLifecycleObserverTest {
 
         appLifecycleObserver = AppLifecycleObserver(
             appContext = context,
-            appLifecycleAnalytics = appLifecycleAnalytics,
             appLifecycleOwner = appLifecycleOwner,
             appLifecycleProviderImpl = appLifecycleProviderImpl,
             blazeAdsManager = blazeAdsManager,
             preferencesFeatureProvider = preferencesFeatureProvider,
             defaultReleaseFeatureProvider = defaultReleaseFeatureProvider,
             firebaseRemoteFeatureProvider = firebaseRemoteFeatureProvider,
-            versionCode = VERSION_CODE_AFTER_SECOND_INSTALL,
             settings = settings,
             networkConnectionWatcher = networkConnectionWatcher,
             applicationScope = coroutineScope,
@@ -139,7 +133,6 @@ class AppLifecycleObserverTest {
 
         appLifecycleObserver.setup()
 
-        verify(appLifecycleAnalytics).onNewApplicationInstall()
         verify(autoPlayNextEpisodeSetting).set(true, updateModifiedAt = false)
         verify(autoDownloadOnFollowPodcastSetting).set(true, updateModifiedAt = false)
         verify(dailyRemindersNotificationSetting).set(true, updateModifiedAt = false)
@@ -150,7 +143,6 @@ class AppLifecycleObserverTest {
         verify(useUpNextDarkThemeSetting).set(false, updateModifiedAt = false)
         verify(freeAccountEncouragementLastShownSetting).set(any(), any(), any(), any())
 
-        verify(appLifecycleAnalytics, never()).onApplicationUpgrade(any())
         verify(notificationScheduler, times(1)).setupOnboardingNotifications()
         verify(notificationScheduler, times(1)).setupReEngagementNotification()
         verify(notificationScheduler, times(1)).setupTrendingAndRecommendationsNotifications()
@@ -165,13 +157,10 @@ class AppLifecycleObserverTest {
 
         appLifecycleObserver.setup()
 
-        verify(appLifecycleAnalytics).onNewApplicationInstall()
-
         verify(autoPlayNextEpisodeSetting, never()).set(any(), any(), any(), any())
         verify(autoDownloadOnFollowPodcastSetting, never()).set(any(), any(), any(), any())
         verify(dailyRemindersNotificationSetting, never()).set(any(), any(), any(), any())
         verify(useUpNextDarkThemeSetting).set(false, updateModifiedAt = false)
-        verify(appLifecycleAnalytics, never()).onApplicationUpgrade(any())
         verify(notificationScheduler, never()).setupOnboardingNotifications()
         verify(notificationScheduler, times(1)).setupReEngagementNotification()
         verify(notificationScheduler, times(1)).setupTrendingAndRecommendationsNotifications()
@@ -186,13 +175,10 @@ class AppLifecycleObserverTest {
 
         appLifecycleObserver.setup()
 
-        verify(appLifecycleAnalytics).onNewApplicationInstall()
-
         verify(autoPlayNextEpisodeSetting, never()).set(any(), any(), any(), any())
         verify(autoDownloadOnFollowPodcastSetting, never()).set(any(), any(), any(), any())
         verify(dailyRemindersNotificationSetting, never()).set(any(), any(), any(), any())
         verify(useUpNextDarkThemeSetting).set(false, updateModifiedAt = false)
-        verify(appLifecycleAnalytics, never()).onApplicationUpgrade(any())
         verify(notificationScheduler, never()).setupOnboardingNotifications()
         verify(notificationScheduler, times(1)).setupReEngagementNotification()
         verify(notificationScheduler, times(1)).setupTrendingAndRecommendationsNotifications()
@@ -207,13 +193,10 @@ class AppLifecycleObserverTest {
 
         appLifecycleObserver.setup()
 
-        verify(appLifecycleAnalytics).onNewApplicationInstall()
-
         verify(autoPlayNextEpisodeSetting, never()).set(any(), any(), any(), any())
         verify(autoDownloadOnFollowPodcastSetting, never()).set(any(), any(), any(), any())
         verify(dailyRemindersNotificationSetting, never()).set(any(), any(), any(), any())
         verify(useUpNextDarkThemeSetting).set(false, updateModifiedAt = false)
-        verify(appLifecycleAnalytics, never()).onApplicationUpgrade(any())
         verify(notificationScheduler, never()).setupOnboardingNotifications()
         verify(notificationScheduler, times(1)).setupReEngagementNotification()
     }
@@ -226,9 +209,6 @@ class AppLifecycleObserverTest {
 
         appLifecycleObserver.setup()
 
-        verify(appLifecycleAnalytics).onApplicationUpgrade(VERSION_CODE_AFTER_FIRST_INSTALL)
-
-        verify(appLifecycleAnalytics, never()).onNewApplicationInstall()
         verify(autoPlayNextEpisodeSetting, never()).set(any(), any(), any(), any())
         verify(autoDownloadOnFollowPodcastSetting, never()).set(any(), any(), any(), any())
         verify(dailyRemindersNotificationSetting, never()).set(any(), any(), any(), any())

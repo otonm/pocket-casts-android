@@ -31,7 +31,6 @@ fun EndOfYearLaunchBottomSheet(
     parent: ViewGroup,
     onClick: () -> Unit,
     onExpand: () -> Unit,
-    onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
     shouldShow: Boolean = true,
     @DrawableRes imageId: Int = IR.drawable.playback_launch_banner,
@@ -48,7 +47,7 @@ fun EndOfYearLaunchBottomSheet(
         sheetState = sheetState,
         shouldShow = shouldShow,
         onExpand = onExpand,
-        onCollapse = onCollapse,
+        onCollapse = { },
         content = BottomSheetContentState.Content(
             imageContent = {
                 ImageContent(

@@ -29,13 +29,8 @@ import au.com.shiftyjelly.pocketcasts.utils.parceler.ColorParceler
 import au.com.shiftyjelly.pocketcasts.utils.parceler.DurationParceler
 import au.com.shiftyjelly.pocketcasts.utils.toHhMmSs
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ShareScreenCloseButtonTappedEvent
-import com.automattic.eventhorizon.ShareScreenEditButtonTappedEvent
-import com.automattic.eventhorizon.ShareScreenNavigationButtonTappedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
-import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -58,7 +53,6 @@ class ShareClipFragment : BaseDialogFragment() {
                     args.clipRange,
                     clipPlayerFactory.create(requireActivity().applicationContext),
                     sharingClient.asClipClient(),
-                    clipAnalytics,
                 )
             }
         },
@@ -70,24 +64,9 @@ class ShareClipFragment : BaseDialogFragment() {
     @Inject
     lateinit var sharingClient: SharingClient
 
-    @Inject
-    lateinit var eventHorizon: EventHorizon
-
-    @Inject
-    lateinit var clipAnalyticsFactory: ClipAnalytics.Factory
-
-    private lateinit var clipAnalytics: ClipAnalytics
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setStyle(STYLE_NORMAL, UR.style.Theme_ClipSharing)
-        clipAnalytics = clipAnalyticsFactory.create(
-            episodeId = args.episodeUuid,
-            podcastId = args.podcastUuid,
-            clipId = args.clipUuid,
-            sourceView = args.source,
-            initialClipRange = args.clipRange,
-        )
         if (savedInstanceState == null) {
             viewModel.onScreenShown()
         }
@@ -126,9 +105,6 @@ class ShareClipFragment : BaseDialogFragment() {
             assetController = assetController,
             listener = listener,
             snackbarHostState = snackbarHostState,
-            onNavigationButtonClick = { eventHorizon.track(ShareScreenNavigationButtonTappedEvent) },
-            onEditClick = { eventHorizon.track(ShareScreenEditButtonTappedEvent) },
-            onCloseClick = { eventHorizon.track(ShareScreenCloseButtonTappedEvent) },
         )
 
         LaunchedEffect(Unit) {
@@ -153,8 +129,6 @@ class ShareClipFragment : BaseDialogFragment() {
     @Parcelize
     private class Args(
         val episodeUuid: String,
-        val podcastUuid: String,
-        val clipUuid: String,
         @TypeParceler<Duration, DurationParceler>() val clipStart: Duration,
         @TypeParceler<Duration, DurationParceler>() val clipEnd: Duration,
         @TypeParceler<Color, ColorParceler>() val baseColor: Color,
@@ -181,8 +155,6 @@ class ShareClipFragment : BaseDialogFragment() {
                     NEW_INSTANCE_ARG,
                     Args(
                         episodeUuid = episode.uuid,
-                        podcastUuid = episode.podcastUuid,
-                        clipUuid = UUID.randomUUID().toString(),
                         clipStart = clipRange.start,
                         clipEnd = clipRange.end,
                         baseColor = Color(baseColor),

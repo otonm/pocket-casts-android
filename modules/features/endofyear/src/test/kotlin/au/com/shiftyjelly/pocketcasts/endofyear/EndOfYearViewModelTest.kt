@@ -33,7 +33,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.sharing.SharingResponse
 import au.com.shiftyjelly.pocketcasts.utils.accessibility.AccessibilityManager
-import com.automattic.eventhorizon.EventHorizon
 import java.time.Instant
 import java.time.Year
 import java.util.Date
@@ -115,13 +114,11 @@ class EndOfYearViewModelTest {
         viewModel = EndOfYearViewModel(
             year = Year.of(1000),
             topListTitle = "Top list title",
-            source = StoriesActivity.StoriesSource.UNKNOWN,
             endOfYearSync = endOfYearSync,
             endOfYearManager = endOfYearManager,
             settings = settings,
             listServiceManager = listServiceManager,
             sharingClient = FakeSharingClient(),
-            eventHorizon = EventHorizon {},
             accessibilityManager = FakeAccessibilityManager(isTalkBackEnabled = false),
         )
     }
