@@ -194,7 +194,7 @@ class PodcastsFragment :
         setupToolbarAndStatusBar(
             toolbar = toolbar,
             menu = R.menu.podcasts_menu,
-            chromeCastButton = Shown(chromeCastAnalytics),
+            chromeCastButton = Shown,
         )
         toolbar.setOnMenuItemClickListener(this)
 
