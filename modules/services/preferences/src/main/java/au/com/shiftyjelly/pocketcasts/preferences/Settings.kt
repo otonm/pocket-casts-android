@@ -469,7 +469,7 @@ interface Settings : RemoteConfigFetchSettings {
     val headphoneControlsPreviousAction: UserSetting<HeadphoneAction>
     val headphoneControlsPlayBookmarkConfirmationSound: UserSetting<Boolean>
 
-    // Firebase remote config
+    // Remote config
     fun getPeriodicSaveTimeMs(): Long
     fun getPlayerReleaseTimeOutMs(): Long
     fun getPodcastSearchDebounceMs(): Long

@@ -9,7 +9,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationScheduler
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.DefaultReleaseFeatureProvider
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.FirebaseRemoteFeatureProvider
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.PreferencesFeatureProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -69,8 +68,6 @@ class AppLifecycleObserverTest {
 
     @Mock private lateinit var defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider
 
-    @Mock private lateinit var firebaseRemoteFeatureProvider: FirebaseRemoteFeatureProvider
-
     @Mock private lateinit var appLifecycleOwner: LifecycleOwner
 
     @Mock private lateinit var appLifecycle: Lifecycle
@@ -109,7 +106,6 @@ class AppLifecycleObserverTest {
             blazeAdsManager = blazeAdsManager,
             preferencesFeatureProvider = preferencesFeatureProvider,
             defaultReleaseFeatureProvider = defaultReleaseFeatureProvider,
-            firebaseRemoteFeatureProvider = firebaseRemoteFeatureProvider,
             settings = settings,
             networkConnectionWatcher = networkConnectionWatcher,
             applicationScope = coroutineScope,

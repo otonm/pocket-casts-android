@@ -10,7 +10,6 @@ import au.com.shiftyjelly.pocketcasts.utils.ChainedExceptionHandler
 import au.com.shiftyjelly.pocketcasts.utils.TimberDebugTree
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.DefaultReleaseFeatureProvider
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.FirebaseRemoteFeatureProvider
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.PreferencesFeatureProvider
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBufferUncaughtExceptionHandler
@@ -36,8 +35,6 @@ class TvApplication :
     @Inject lateinit var notificationHelper: NotificationHelper
 
     @Inject lateinit var defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider
-
-    @Inject lateinit var firebaseRemoteFeatureProvider: FirebaseRemoteFeatureProvider
 
     @Inject lateinit var preferencesFeatureProvider: PreferencesFeatureProvider
 
@@ -78,10 +75,7 @@ class TvApplication :
         val providers = if (BuildConfig.DEBUG || BuildConfig.IS_PROTOTYPE) {
             listOf(preferencesFeatureProvider)
         } else {
-            listOf(
-                firebaseRemoteFeatureProvider,
-                defaultReleaseFeatureProvider,
-            )
+            listOf(defaultReleaseFeatureProvider)
         }
         FeatureFlag.initialize(providers)
     }

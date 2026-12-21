@@ -43,10 +43,8 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.preferences.model.ThemeSetting
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
-import au.com.shiftyjelly.pocketcasts.utils.config.FirebaseConfig
 import au.com.shiftyjelly.pocketcasts.utils.extensions.getString
 import au.com.shiftyjelly.pocketcasts.utils.extensions.splitIgnoreEmpty
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.charset.Charset
@@ -77,7 +75,6 @@ class SettingsImpl @Inject constructor(
     @PublicSharedPreferences private val sharedPreferences: SharedPreferences,
     @PrivateSharedPreferences private val privatePreferences: SharedPreferences,
     @ApplicationContext private val context: Context,
-    private val firebaseRemoteConfig: FirebaseRemoteConfig,
     private val moshi: Moshi,
 ) : Settings {
 
@@ -257,7 +254,7 @@ class SettingsImpl @Inject constructor(
 
     override val cacheEntirePlayingEpisode = UserSetting.BoolPref(
         sharedPrefKey = "cacheEntirePlayingEpisode",
-        defaultValue = firebaseRemoteConfig.getBoolean(FirebaseConfig.EXOPLAYER_CACHE_ENTIRE_PLAYING_EPISODE_SETTING_DEFAULT),
+        defaultValue = true,
         sharedPrefs = sharedPreferences,
     )
 
@@ -1138,48 +1135,43 @@ class SettingsImpl @Inject constructor(
     )
 
     override fun getCustomStorageLimitGb(): Long {
-        return getRemoteConfigLong(FirebaseConfig.CLOUD_STORAGE_LIMIT)
+        return 10L
     }
 
     override fun getPeriodicSaveTimeMs(): Long {
-        return getRemoteConfigLong(FirebaseConfig.PERIODIC_SAVE_TIME_MS)
+        return 60000L
     }
 
     override fun getPlayerReleaseTimeOutMs(): Long {
-        return getRemoteConfigLong(FirebaseConfig.PLAYER_RELEASE_TIME_OUT_MS)
+        return 500L
     }
 
     override fun getPodcastSearchDebounceMs(): Long {
-        return getRemoteConfigLong(FirebaseConfig.PODCAST_SEARCH_DEBOUNCE_MS)
+        return 2000L
     }
 
     override fun getEpisodeSearchDebounceMs(): Long {
-        return getRemoteConfigLong(FirebaseConfig.EPISODE_SEARCH_DEBOUNCE_MS)
+        return 2000L
     }
 
     override fun getSlumberStudiosPromoCode(): String {
-        return firebaseRemoteConfig.getString(FirebaseConfig.SLUMBER_STUDIOS_YEARLY_PROMO_CODE)
+        return ""
     }
 
     override fun getSleepTimerDeviceShakeThreshold(): Long {
-        return getRemoteConfigLong(FirebaseConfig.SLEEP_TIMER_DEVICE_SHAKE_THRESHOLD)
+        return 30L
     }
 
     override fun getRefreshPodcastsBatchSize(): Long {
-        return getRemoteConfigLong(FirebaseConfig.REFRESH_PODCASTS_BATCH_SIZE)
+        return 200L
     }
 
     override fun getExoPlayerCacheEntirePlayingEpisodeSizeInMB(): Long {
-        return firebaseRemoteConfig.getLong(FirebaseConfig.EXOPLAYER_CACHE_ENTIRE_PLAYING_EPISODE_SIZE_IN_MB)
+        return 500L
     }
 
     override fun getPlaybackEpisodePositionChangedOnSyncThresholdSecs(): Long {
-        return firebaseRemoteConfig.getLong(FirebaseConfig.PLAYBACK_EPISODE_POSITION_CHANGED_ON_SYNC_THRESHOLD_SECS)
-    }
-
-    private fun getRemoteConfigLong(key: String): Long {
-        val value = firebaseRemoteConfig.getLong(key)
-        return if (value == 0L) (FirebaseConfig.defaults[key] as? Long ?: 0L) else value
+        return 5L
     }
 
     override val upNextSwipe = UserSetting.PrefFromInt(

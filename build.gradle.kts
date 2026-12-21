@@ -11,7 +11,6 @@ import com.automattic.android.measure.reporters.SlowSlowTasksMetricsReporter
 import com.diffplug.gradle.spotless.SpotlessTask
 import com.google.devtools.ksp.gradle.KspExtension
 import com.google.devtools.ksp.gradle.KspGradleSubplugin
-import com.google.gms.googleservices.GoogleServicesTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.plugin.KotlinBasePlugin
@@ -23,7 +22,6 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hilt) apply false
-    alias(libs.plugins.google.services) apply false
     alias(libs.plugins.aboutlibraries) apply false
     alias(libs.plugins.spotless)
     alias(libs.plugins.kotlin.parcelize) apply false
@@ -478,47 +476,6 @@ subprojects {
             lintChecks(libs.security.lint)
             lintChecks(libs.wordpress.lint)
         }
-    }
-
-    plugins.withId(rootProject.libs.plugins.google.services.get().pluginId) {
-        applyReleaseGoogleServicesJson()
-    }
-}
-
-fun Project.applyReleaseGoogleServicesJson() {
-    val decryptedGoogleServicesJson = File(gradle.extra["a8cSecretsDir"] as File, "google-services.json")
-    val staleGoogleServicesJson = file("google-services.json")
-
-    if (staleGoogleServicesJson.exists()) {
-        val message = "$staleGoogleServicesJson predates the move out of the checkout. It is no longer read; delete it."
-        // CI checkouts grow one of their own whenever a job builds a base revision that predates this
-        // change, and nobody is there to delete it. Drop this branch once no supported base copies it.
-        if (gradle.extra["isCi"] == true) {
-            logger.warn(message)
-        } else {
-            throw GradleException(message)
-        }
-    }
-
-    // The google-services plugin registers the task from an `onVariants` callback that AGP fires during
-    // its own `afterEvaluate`. Configuration actions run in attachment order, so a rule attached while
-    // this script evaluates runs before the plugin's and has its value overwritten; `afterEvaluate` puts
-    // ours last.
-    afterEvaluate {
-        // `debug` and `debugProd` keep reading the files tracked under `src/`, which point at a separate Firebase project.
-        tasks.withType<GoogleServicesTask>()
-            .matching { it.name.matches(Regex("process(Release|Prototype)GoogleServices")) }
-            .configureEach {
-                googleServicesJsonFiles.set(listOf(decryptedGoogleServicesJson))
-                doFirst {
-                    if (!decryptedGoogleServicesJson.exists()) {
-                        throw GradleException(
-                            "$decryptedGoogleServicesJson is missing. " +
-                                "Please run `a8c-secrets decrypt` to apply secrets.",
-                        )
-                    }
-                }
-            }
     }
 }
 

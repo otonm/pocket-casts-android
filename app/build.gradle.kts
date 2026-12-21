@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.google.services)
     alias(libs.plugins.compose.compiler)
 }
 
@@ -56,7 +55,6 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(platform(libs.compose.bom))
-    implementation(platform(libs.firebase.bom))
 
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.appcompat)
@@ -75,7 +73,6 @@ dependencies {
             because("Force using the latest datastore version to stop the app crashing with Glance widgets. Glance and Horologist libraries both include this library. Pull request https://github.com/Automattic/pocket-casts-android/pull/4031.")
         }
     }
-    implementation(libs.firebase.config)
     implementation(libs.fragment.ktx)
     implementation(libs.guava)
     implementation(libs.hilt.work)

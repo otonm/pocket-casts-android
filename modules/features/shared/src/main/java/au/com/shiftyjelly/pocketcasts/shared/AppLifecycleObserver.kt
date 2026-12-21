@@ -13,7 +13,6 @@ import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.DefaultReleaseFeatureProvider
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.FirebaseRemoteFeatureProvider
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.PreferencesFeatureProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -29,7 +28,6 @@ class AppLifecycleObserver(
     private val applicationScope: CoroutineScope,
     private val blazeAdsManager: BlazeAdsManager,
     private val defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider,
-    private val firebaseRemoteFeatureProvider: FirebaseRemoteFeatureProvider,
     private val networkConnectionWatcher: NetworkConnectionWatcherImpl,
     private val preferencesFeatureProvider: PreferencesFeatureProvider,
     private val settings: Settings,
@@ -44,7 +42,6 @@ class AppLifecycleObserver(
         blazeAdsManager: BlazeAdsManager,
         defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider,
         networkConnectionWatcher: NetworkConnectionWatcherImpl,
-        firebaseRemoteFeatureProvider: FirebaseRemoteFeatureProvider,
         preferencesFeatureProvider: PreferencesFeatureProvider,
         settings: Settings,
         notificationScheduler: NotificationScheduler,
@@ -55,7 +52,6 @@ class AppLifecycleObserver(
         appLifecycleProviderImpl = appLifecycleProviderImpl,
         blazeAdsManager = blazeAdsManager,
         defaultReleaseFeatureProvider = defaultReleaseFeatureProvider,
-        firebaseRemoteFeatureProvider = firebaseRemoteFeatureProvider,
         networkConnectionWatcher = networkConnectionWatcher,
         preferencesFeatureProvider = preferencesFeatureProvider,
         settings = settings,
@@ -91,10 +87,7 @@ class AppLifecycleObserver(
         val providers = if (BuildConfig.DEBUG || BuildConfig.IS_PROTOTYPE) {
             listOf(preferencesFeatureProvider)
         } else {
-            listOf(
-                firebaseRemoteFeatureProvider,
-                defaultReleaseFeatureProvider,
-            )
+            listOf(defaultReleaseFeatureProvider)
         }
         FeatureFlag.initialize(providers)
     }

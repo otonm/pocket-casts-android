@@ -52,7 +52,6 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(platform(libs.compose.bom))
-    implementation(platform(libs.firebase.bom))
 
     implementation(libs.aboutlibraries.compose)
     implementation(libs.aboutlibraries.core)
@@ -114,4 +113,3 @@ dependencies {
     androidTestImplementation(libs.junit)
 }
 
-apply(plugin = "com.google.gms.google-services")

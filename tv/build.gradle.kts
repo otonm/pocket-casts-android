@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.google.services)
 }
 
 android {
@@ -73,8 +72,6 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.tv.material)
 
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.config)
 
     implementation(projects.modules.features.shared)
     implementation(projects.modules.services.compose)

@@ -10,7 +10,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration.Element
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.servers.di.NetworkModule
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,12 +28,10 @@ class AdvancedSettingsTest {
         sharedPreferences = context.getSharedPreferences(fileName, Context.MODE_PRIVATE)
         sharedPreferences.edit().clear().commit()
         val moshi = NetworkModule().provideMoshi()
-        val firebaseRemoteConfig = FirebaseRemoteConfig.getInstance()
         settings = SettingsImpl(
             sharedPreferences = sharedPreferences,
             privatePreferences = sharedPreferences,
             context = context,
-            firebaseRemoteConfig = firebaseRemoteConfig,
             moshi = moshi,
         )
     }
@@ -134,7 +131,6 @@ class AdvancedSettingsTest {
             sharedPreferences = sharedPreferences,
             privatePreferences = sharedPreferences,
             context = InstrumentationRegistry.getInstrumentation().targetContext,
-            firebaseRemoteConfig = FirebaseRemoteConfig.getInstance(),
             moshi = NetworkModule().provideMoshi(),
         )
 

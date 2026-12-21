@@ -42,7 +42,6 @@ dependencies {
     api(projects.modules.services.views)
 
     implementation(platform(libs.compose.bom))
-    implementation(platform(libs.firebase.bom))
 
     implementation(libs.aboutlibraries.compose)
     implementation(libs.aboutlibraries.core)
@@ -56,8 +55,6 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.webview)
     implementation(libs.coroutines.core)
-    implementation(libs.firebase.analytics)
-    implementation(libs.firebase.config)
     implementation(libs.fragment.compose)
     implementation(libs.fragment.ktx)
     implementation(libs.hilt.lifecycle.viewmodel.compose)

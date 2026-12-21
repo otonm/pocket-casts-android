@@ -391,7 +391,7 @@ class Theme @Inject constructor(private val settings: Settings) {
     fun updateWindowStatusBarIcons(window: Window?, statusBarIconColor: StatusBarIconColor? = null) {
         window ?: return
 
-        // Fixes the issue where the window internal DecorView is null and causes a crash. https://console.firebase.google.com/project/singular-vector-91401/crashlytics/app/android:au.com.shiftyjelly.pocketcasts/issues/d44d873d36442ac43b59f56fe95e311b
+        // Fixes the issue where the window internal DecorView is null and causes a crash.
         if (window.peekDecorView() == null) {
             return
         }
