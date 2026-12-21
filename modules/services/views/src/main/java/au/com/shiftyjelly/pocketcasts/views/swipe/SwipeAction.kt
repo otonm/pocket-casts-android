@@ -3,41 +3,20 @@ package au.com.shiftyjelly.pocketcasts.views.swipe
 import android.content.Context
 import android.graphics.Color
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
-import com.automattic.eventhorizon.SwipeActionType
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 import au.com.shiftyjelly.pocketcasts.ui.R as UR
 
-enum class SwipeAction(
-    val analyticsValue: SwipeActionType,
-) : SwipeButton.UiState {
-    AddToUpNextTop(
-        analyticsValue = SwipeActionType.UpNextAddTop,
-    ),
-    AddToUpNextBottom(
-        analyticsValue = SwipeActionType.UpNextAddBottom,
-    ),
-    RemoveFromUpNext(
-        analyticsValue = SwipeActionType.UpNextRemove,
-    ),
-    Share(
-        analyticsValue = SwipeActionType.Share,
-    ),
-    Archive(
-        analyticsValue = SwipeActionType.Archive,
-    ),
-    Unarchive(
-        analyticsValue = SwipeActionType.Unarchive,
-    ),
-    RemoveFromPlaylist(
-        analyticsValue = SwipeActionType.RemoveFromPlaylist,
-    ),
-    DeleteUserEpisode(
-        analyticsValue = SwipeActionType.Delete,
-    ),
-    AddToPlaylist(
-        analyticsValue = SwipeActionType.AddToPlaylist,
-    ),
+enum class SwipeAction : SwipeButton.UiState {
+    AddToUpNextTop,
+    AddToUpNextBottom,
+    RemoveFromUpNext,
+    Share,
+    Archive,
+    Unarchive,
+    RemoveFromPlaylist,
+    DeleteUserEpisode,
+    AddToPlaylist,
     ;
 
     override fun contentDescription(context: Context) = when (this) {

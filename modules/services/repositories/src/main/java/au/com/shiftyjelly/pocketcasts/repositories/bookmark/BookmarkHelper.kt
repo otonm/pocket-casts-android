@@ -23,7 +23,6 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.isAppForeground
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.BookmarkSourceType
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -35,7 +34,6 @@ class BookmarkHelper(
     suspend fun handleAddBookmarkAction(
         context: Context,
         isAndroidAutoConnected: Boolean,
-        fromMediaAction: Boolean,
     ) {
         if (!shouldAllowAddBookmark()) return
         if (context.isAppForeground() &&
@@ -56,18 +54,12 @@ class BookmarkHelper(
                 timeSecs = timeInSecs,
             )
 
-            val creationSource = bookmarkSource(
-                fromMediaAction = fromMediaAction,
-                isAutomotive = Util.isAutomotive(context),
-                isAndroidAutoConnected = isAndroidAutoConnected,
-            )
             val isNew = bookmark == null
             if (bookmark == null) {
                 bookmark = bookmarkManager.add(
                     episode = episode,
                     timeSecs = timeInSecs,
                     title = context.getString(LR.string.bookmark),
-                    creationSource = creationSource,
                 )
             }
 
@@ -83,17 +75,6 @@ class BookmarkHelper(
     }
 
     private fun shouldAllowAddBookmark() = settings.cachedSubscription.value != null
-}
-
-internal fun bookmarkSource(
-    fromMediaAction: Boolean,
-    isAutomotive: Boolean,
-    isAndroidAutoConnected: Boolean,
-): BookmarkSourceType = when {
-    !fromMediaAction -> BookmarkSourceType.Headphones
-    isAutomotive -> BookmarkSourceType.Automotive
-    isAndroidAutoConnected -> BookmarkSourceType.AndroidAuto
-    else -> BookmarkSourceType.Unknown
 }
 
 private fun buildAndShowNotification(

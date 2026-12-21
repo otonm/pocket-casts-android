@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.models.type
 
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
-import com.automattic.eventhorizon.UserType
 import java.time.Instant
 
 sealed interface SignInState {
@@ -26,8 +25,6 @@ sealed interface SignInState {
 
     val isExpiredTrial: Boolean
 
-    val analyticsValue: UserType
-
     data class SignedIn(
         val email: String,
         val subscription: Subscription?,
@@ -49,13 +46,6 @@ sealed interface SignInState {
 
         override val isExpiredTrial: Boolean
             get() = subscription?.platform == SubscriptionPlatform.Gift && subscription.expiryDate < Instant.now()
-
-        override val analyticsValue: UserType
-            get() = if (subscription == null) {
-                UserType.Free
-            } else {
-                UserType.Paid
-            }
     }
 
     data object SignedOut : SignInState {
@@ -76,8 +66,5 @@ sealed interface SignInState {
 
         override val isExpiredTrial: Boolean
             get() = false
-
-        override val analyticsValue: UserType
-            get() = UserType.Unsigned
     }
 }

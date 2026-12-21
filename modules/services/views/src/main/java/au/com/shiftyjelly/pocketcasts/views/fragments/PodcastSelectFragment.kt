@@ -24,7 +24,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.viewmodels.PodcastSelectViewModel
-import com.automattic.eventhorizon.SelectPodcastsSourceType
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.parcelize.Parcelize
@@ -133,16 +132,8 @@ private data class PodcastSelectFragmentArgs(
     val source: PodcastSelectFragmentSource,
 ) : Parcelable
 
-enum class PodcastSelectFragmentSource(
-    val analyticsValue: SelectPodcastsSourceType,
-) {
-    AUTO_ADD(
-        analyticsValue = SelectPodcastsSourceType.AutoAdd,
-    ),
-    NOTIFICATIONS(
-        analyticsValue = SelectPodcastsSourceType.Notifications,
-    ),
-    FILTERS(
-        analyticsValue = SelectPodcastsSourceType.Filters,
-    ),
+enum class PodcastSelectFragmentSource {
+    AUTO_ADD,
+    NOTIFICATIONS,
+    FILTERS,
 }

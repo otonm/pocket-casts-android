@@ -269,8 +269,12 @@ class Support @Inject constructor(
                     podcastsOutput.append("Custom auto archive: ").append(podcast.overrideGlobalArchive.toString()).append(eol)
                     if (podcast.overrideGlobalArchive) {
                         podcastsOutput.append("Episode limit: ").append(podcast.autoArchiveEpisodeLimit).append(eol)
-                        podcastsOutput.append("Archive after playing: ").append(podcast.autoArchiveAfterPlaying?.analyticsValue).append(eol)
-                        podcastsOutput.append("Archive inactive: ").append(podcast.autoArchiveInactive?.analyticsValue).append(eol)
+                        podcastsOutput.append("Archive after playing: ")
+                            .append(podcast.autoArchiveAfterPlaying?.let { context.getString(it.stringRes) })
+                            .append(eol)
+                        podcastsOutput.append("Archive inactive: ")
+                            .append(podcast.autoArchiveInactive?.let { context.getString(it.stringRes) })
+                            .append(eol)
                     }
                     podcastsOutput.append("Auto add to up next: ").append(autoAddToUpNextToString(podcast.autoAddToUpNext)).append(eol)
                     podcastsOutput.append("Auto add to up next modified: ").append(podcast.autoAddToUpNextModified).append(eol)
@@ -288,8 +292,12 @@ class Support @Inject constructor(
 
             output.append(eol)
             output.append("Auto archive settings").append(eol)
-            output.append("  Auto archive played episodes after: ${settings.autoArchiveAfterPlaying.value.analyticsValue}").append(eol)
-            output.append("  Auto archive inactive episodes after: ${settings.autoArchiveInactive.value.analyticsValue}").append(eol)
+            output.append("  Auto archive played episodes after: ")
+                .append(context.getString(settings.autoArchiveAfterPlaying.value.stringRes))
+                .append(eol)
+            output.append("  Auto archive inactive episodes after: ")
+                .append(context.getString(settings.autoArchiveInactive.value.stringRes))
+                .append(eol)
             output.append("  Auto archive starred episodes: ${settings.autoArchiveIncludesStarred.value}").append(eol)
 
             output.append(eol)
@@ -394,7 +402,9 @@ class Support @Inject constructor(
                 output.append(eol)
 
                 output.append("Notifications").append(eol)
-                output.append("Play over notifications? ").append(settings.playOverNotification.value.analyticsValue).append(eol)
+                output.append("Play over notifications? ")
+                    .append(context.getString(settings.playOverNotification.value.titleRes))
+                    .append(eol)
                 output.append("Hide notification on pause? ").append(if (settings.hideNotificationOnPause.value) "yes" else "no").append(eol)
                 output.append(eol)
 

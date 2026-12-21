@@ -29,7 +29,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -149,7 +148,6 @@ class TranscriptViewModelTest {
             episode = any(),
             timeSecs = eq(12),
             title = any(),
-            creationSource = any(),
             addedAt = any(),
             passage = eq(selected),
             passageLocation = eq(0),
@@ -544,7 +542,7 @@ class TranscriptViewModelTest {
     fun `resolve failure while preparing notifies tap to seek unavailable`() = runTest {
         setUpTapToSeek()
         whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any(), eq(GeneratedChaptersDownloadTriggerType.TranscriptView)))
+        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_MATCH))
         syncedStateFlow.value = FingerprintTimingManager.State.Preparing
 
@@ -563,7 +561,7 @@ class TranscriptViewModelTest {
     fun `resolve and seek follows a bounded resolve outside the dense mapping`() = runTest {
         setUpTapToSeek()
         whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Resolved(playbackTime = 45.seconds, usedPrior = false))
         syncedStateFlow.value = FingerprintTimingManager.State.Preparing
 
@@ -580,7 +578,7 @@ class TranscriptViewModelTest {
     fun `user seek cancels an active tap resolve`() = runTest {
         setUpTapToSeek()
         whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any(), any())).doSuspendableAnswer { awaitCancellation() }
+        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any())).doSuspendableAnswer { awaitCancellation() }
         syncedStateFlow.value = FingerprintTimingManager.State.Preparing
 
         awaitTapToSeekAvailable()
@@ -600,7 +598,7 @@ class TranscriptViewModelTest {
     fun `resolve failure when sync failed notifies tap to seek unavailable`() = runTest {
         setUpTapToSeek()
         whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_MATCH))
         syncedStateFlow.value = FingerprintTimingManager.State.Failed(
             RuntimeException("no match"),
@@ -621,7 +619,7 @@ class TranscriptViewModelTest {
     fun `resolve failure when sync unavailable emits no message`() = runTest {
         setUpTapToSeek()
         whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_REFERENCE))
         syncedStateFlow.value = FingerprintTimingManager.State.Unavailable(episodeUuid = "episode-uuid")
 
@@ -645,7 +643,7 @@ class TranscriptViewModelTest {
             downloadStatus = EpisodeDownloadStatus.Downloaded,
         )
         whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(episode)
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_MATCH))
         syncedStateFlow.value = FingerprintTimingManager.State.Preparing
 

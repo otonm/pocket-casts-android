@@ -2,9 +2,6 @@ package au.com.shiftyjelly.pocketcasts.payment
 
 import androidx.annotation.Keep
 import au.com.shiftyjelly.pocketcasts.payment.PricingSchedule.RecurrenceMode
-import com.automattic.eventhorizon.SubscriptionFrequencyType
-import com.automattic.eventhorizon.SubscriptionOfferType
-import com.automattic.eventhorizon.SubscriptionTierType
 import java.math.BigDecimal
 
 data class Product(
@@ -400,44 +397,22 @@ sealed interface SubscriptionPlan {
 }
 
 @Keep
-enum class SubscriptionTier(
-    val analyticsValue: SubscriptionTierType,
-) {
-    Plus(
-        analyticsValue = SubscriptionTierType.Plus,
-    ),
-    Patron(
-        analyticsValue = SubscriptionTierType.Patron,
-    ),
+enum class SubscriptionTier {
+    Plus,
+    Patron,
 }
 
 @Keep
-enum class BillingCycle(
-    val analyticsValue: SubscriptionFrequencyType,
-) {
-    Monthly(
-        analyticsValue = SubscriptionFrequencyType.Monthly,
-    ),
-    Yearly(
-        analyticsValue = SubscriptionFrequencyType.Yearly,
-    ),
+enum class BillingCycle {
+    Monthly,
+    Yearly,
 }
 
-enum class SubscriptionOffer(
-    val analyticsValue: SubscriptionOfferType,
-) {
-    IntroOffer(
-        analyticsValue = SubscriptionOfferType.IntroOffer,
-    ),
-    Trial(
-        analyticsValue = SubscriptionOfferType.FreeTrial,
-    ),
-    Referral(
-        analyticsValue = SubscriptionOfferType.Referral,
-    ),
-    Winback(
-        analyticsValue = SubscriptionOfferType.Winback,
-    ),
+enum class SubscriptionOffer {
+    IntroOffer,
+    Trial,
+    Referral,
+    Winback,
     ;
 
     fun offerId(

@@ -6,7 +6,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeDefault
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeForPodcast
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeForProfile
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
-import com.automattic.eventhorizon.BookmarkSourceType
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -15,7 +14,6 @@ interface BookmarkManager {
         episode: BaseEpisode,
         timeSecs: Int,
         title: String,
-        creationSource: BookmarkSourceType,
         addedAt: Instant = Instant.now(),
         passage: String? = null,
         passageLocation: Int? = null,

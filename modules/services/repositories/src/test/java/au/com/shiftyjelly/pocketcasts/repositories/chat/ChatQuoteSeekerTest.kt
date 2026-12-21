@@ -14,7 +14,6 @@ import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintPolicy
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
 import dagger.Lazy
 import java.util.Date
 import kotlin.time.Duration.Companion.milliseconds
@@ -102,12 +101,12 @@ class ChatQuoteSeekerTest {
         whenever(timingManager.densePlaybackTime(EPISODE_UUID, 1_383_380.milliseconds)).thenReturn(1_413_480.milliseconds)
 
         assertEquals(1_413_480, seeker().seek(generatedQuote))
-        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
     fun `a prefetched playback time is reused by the tap`() = runTest {
-        whenever(timingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Resolved(31_000.milliseconds, usedPrior = false))
         val seeker = seeker()
         val quoteTime = ChatQuoteSeeker.QuoteTime(timeMs = 1_000, referenceTimeMs = 1_000)
@@ -116,14 +115,14 @@ class ChatQuoteSeekerTest {
         runCurrent()
 
         assertEquals(31_000, seeker.playbackTimeMs(episode, quoteTime))
-        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
     fun `prefetches resolve one at a time and a tap does not wait for the queue`() = runTest {
         val first = CompletableDeferred<ChapterSeekResult>()
-        whenever(timingManager.resolvePlaybackTime(any(), eq(1_000.milliseconds), any())).doSuspendableAnswer { first.await() }
-        whenever(timingManager.resolvePlaybackTime(any(), eq(2_000.milliseconds), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), eq(1_000.milliseconds))).doSuspendableAnswer { first.await() }
+        whenever(timingManager.resolvePlaybackTime(any(), eq(2_000.milliseconds)))
             .thenReturn(ChapterSeekResult.Resolved(32_000.milliseconds, usedPrior = false))
         val seeker = seeker()
         val firstTime = ChatQuoteSeeker.QuoteTime(timeMs = 1_000, referenceTimeMs = 1_000)
@@ -132,7 +131,7 @@ class ChatQuoteSeekerTest {
         seeker.prefetchPlaybackTime(episode, firstTime)
         seeker.prefetchPlaybackTime(episode, secondTime)
         runCurrent()
-        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), eq(2_000.milliseconds), any()) }
+        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), eq(2_000.milliseconds)) }
 
         assertEquals(32_000, seeker.playbackTimeMs(episode, secondTime))
         first.complete(ChapterSeekResult.Resolved(31_000.milliseconds, usedPrior = false))
@@ -141,7 +140,7 @@ class ChatQuoteSeekerTest {
 
     @Test
     fun `an unresolved playback time is retried on the next tap`() = runTest {
-        whenever(timingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_METERED_NETWORK))
             .thenReturn(ChapterSeekResult.Resolved(31_000.milliseconds, usedPrior = false))
         val seeker = seeker()
@@ -160,27 +159,27 @@ class ChatQuoteSeekerTest {
         runCurrent()
 
         assertNull(seeker.playbackTime(episode, quoteTime).await())
-        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
     fun `a prefetched quote finds its transcript time before resolving`() = runTest {
         whenever(transcriptManager.loadGeneratedTranscript(EPISODE_UUID)).thenReturn(generatedTranscript)
-        whenever(timingManager.resolvePlaybackTime(any(), eq(1_383_380.milliseconds), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), eq(1_383_380.milliseconds)))
             .thenReturn(ChapterSeekResult.Resolved(1_353_280.milliseconds, usedPrior = false))
         val seeker = seeker()
 
         seeker.prefetchQuote(episode, generatedQuote)
         runCurrent()
 
-        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), eq(1_383_380.milliseconds), any()) }
+        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), eq(1_383_380.milliseconds)) }
         assertEquals(1_353_280, seeker.seek(generatedQuote))
-        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
     fun `a playback time that throws is retried on the next tap`() = runTest {
-        whenever(timingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), any()))
             .thenThrow(IllegalStateException("decoder"))
             .thenReturn(ChapterSeekResult.Resolved(31_000.milliseconds, usedPrior = false))
         val seeker = seeker()
@@ -193,7 +192,7 @@ class ChatQuoteSeekerTest {
     @Test
     fun `prefetching keeps going after a quote fails to load`() = runTest {
         whenever(transcriptManager.loadGeneratedTranscript(EPISODE_UUID)).thenThrow(IllegalStateException("network"))
-        whenever(timingManager.resolvePlaybackTime(any(), eq(2_000.milliseconds), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), eq(2_000.milliseconds)))
             .thenReturn(ChapterSeekResult.Resolved(32_000.milliseconds, usedPrior = false))
         val seeker = seeker(scope = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext.job)))
 
@@ -201,12 +200,12 @@ class ChatQuoteSeekerTest {
         seeker.prefetchPlaybackTime(episode, ChatQuoteSeeker.QuoteTime(timeMs = 2_000, referenceTimeMs = 2_000))
         runCurrent()
 
-        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), eq(2_000.milliseconds), any()) }
+        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), eq(2_000.milliseconds)) }
     }
 
     @Test
     fun `reloading the episode forgets its playback times`() = runTest {
-        whenever(timingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Resolved(31_000.milliseconds, usedPrior = false))
             .thenReturn(ChapterSeekResult.Resolved(45_000.milliseconds, usedPrior = false))
         val seeker = seeker()
@@ -225,7 +224,7 @@ class ChatQuoteSeekerTest {
 
     @Test
     fun `pausing keeps the episode's playback times`() = runTest {
-        whenever(timingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Resolved(31_000.milliseconds, usedPrior = false))
         val seeker = seeker()
         val quoteTime = ChatQuoteSeeker.QuoteTime(timeMs = 1_000, referenceTimeMs = 1_000)
@@ -236,14 +235,14 @@ class ChatQuoteSeekerTest {
         runCurrent()
 
         assertEquals(31_000, seeker.playbackTime(episode, quoteTime).await())
-        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
     fun `a prefetch queued before a forget resolves against the new load`() = runTest {
         val first = CompletableDeferred<ChapterSeekResult>()
-        whenever(timingManager.resolvePlaybackTime(any(), eq(1_000.milliseconds), any())).doSuspendableAnswer { first.await() }
-        whenever(timingManager.resolvePlaybackTime(any(), eq(2_000.milliseconds), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), eq(1_000.milliseconds))).doSuspendableAnswer { first.await() }
+        whenever(timingManager.resolvePlaybackTime(any(), eq(2_000.milliseconds)))
             .thenReturn(ChapterSeekResult.Resolved(32_000.milliseconds, usedPrior = false))
         val seeker = seeker()
         val secondTime = ChatQuoteSeeker.QuoteTime(timeMs = 2_000, referenceTimeMs = 2_000)
@@ -255,14 +254,14 @@ class ChatQuoteSeekerTest {
         first.complete(ChapterSeekResult.Resolved(31_000.milliseconds, usedPrior = false))
         runCurrent()
 
-        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), eq(2_000.milliseconds), any()) }
+        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), eq(2_000.milliseconds)) }
         assertEquals(32_000, seeker.playbackTime(episode, secondTime).await())
-        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), eq(2_000.milliseconds), any()) }
+        verifyBlocking(timingManager, times(1)) { resolvePlaybackTime(any(), eq(2_000.milliseconds)) }
     }
 
     @Test
     fun `forgotten playback times are resolved again`() = runTest {
-        whenever(timingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Resolved(31_000.milliseconds, usedPrior = false))
             .thenReturn(ChapterSeekResult.Resolved(45_000.milliseconds, usedPrior = false))
         val seeker = seeker()
@@ -277,7 +276,7 @@ class ChatQuoteSeekerTest {
     @Test
     fun `generated quote falls back to a bounded resolve`() = runTest {
         whenever(transcriptManager.loadGeneratedTranscript(EPISODE_UUID)).thenReturn(generatedTranscript)
-        whenever(timingManager.resolvePlaybackTime(eq(episode), eq(1_383_380.milliseconds), eq(GeneratedChaptersDownloadTriggerType.Chat)))
+        whenever(timingManager.resolvePlaybackTime(eq(episode), eq(1_383_380.milliseconds)))
             .thenReturn(ChapterSeekResult.Resolved(1_353_280.milliseconds, usedPrior = false))
 
         assertEquals(1_353_280, seeker().seek(generatedQuote))
@@ -286,7 +285,7 @@ class ChatQuoteSeekerTest {
     @Test
     fun `generated quote uses the transcript time when fingerprints cannot resolve it`() = runTest {
         whenever(transcriptManager.loadGeneratedTranscript(EPISODE_UUID)).thenReturn(generatedTranscript)
-        whenever(timingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(timingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_REFERENCE))
 
         assertEquals(1_383_380, seeker().seek(generatedQuote))
@@ -315,7 +314,7 @@ class ChatQuoteSeekerTest {
         whenever(transcriptManager.loadTranscript(EPISODE_UUID)).thenReturn(authorTranscript)
 
         assertEquals(1_390_200, seeker().seek(authorQuote))
-        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
@@ -335,7 +334,7 @@ class ChatQuoteSeekerTest {
         whenever(transcriptManager.loadGeneratedTranscript(EPISODE_UUID)).thenReturn(generatedTranscript)
 
         assertEquals(1_383_380, seeker(appPlatform = AppPlatform.Automotive).seek(generatedQuote))
-        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
@@ -351,13 +350,13 @@ class ChatQuoteSeekerTest {
         whenever(transcriptManager.loadGeneratedTranscript(EPISODE_UUID)).thenReturn(generatedTranscript)
 
         assertEquals(1_383_380, seeker(policy = FingerprintPolicy.TAP_ONLY).seek(generatedQuote))
-        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(timingManager, never()) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
     fun `fingerprint lookups that take too long use the transcript time`() = runTest {
         whenever(transcriptManager.loadGeneratedTranscript(EPISODE_UUID)).thenReturn(generatedTranscript)
-        whenever(timingManager.resolvePlaybackTime(any(), any(), any())).doSuspendableAnswer { awaitCancellation() }
+        whenever(timingManager.resolvePlaybackTime(any(), any())).doSuspendableAnswer { awaitCancellation() }
 
         assertEquals(1_383_380, seeker().seek(generatedQuote))
     }

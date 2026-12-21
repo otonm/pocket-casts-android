@@ -23,7 +23,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintDecodePolicy
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintPolicy
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -397,7 +396,6 @@ class FingerprintTimingManager @Inject constructor(
     suspend fun resolvePlaybackTime(
         episode: BaseEpisode,
         referenceTime: Duration,
-        trigger: GeneratedChaptersDownloadTriggerType,
     ): ChapterSeekResult {
         if (decodePolicy.current() != FingerprintPolicy.PLATFORM) {
             return densePlaybackTime(episode.uuid, referenceTime)

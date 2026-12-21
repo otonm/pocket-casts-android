@@ -1,8 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.models.type
 
 import au.com.shiftyjelly.pocketcasts.models.converter.EpisodeDownloadStatusConverter
-import com.automattic.eventhorizon.PlaylistMediaType
-import com.automattic.eventhorizon.PlaylistReleaseDateType
 import java.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -78,18 +76,10 @@ data class SmartRules(
         }
     }
 
-    enum class MediaTypeRule(
-        val analyticsValue: PlaylistMediaType,
-    ) : SmartRule {
-        Any(
-            analyticsValue = PlaylistMediaType.All,
-        ),
-        Audio(
-            analyticsValue = PlaylistMediaType.Audio,
-        ),
-        Video(
-            analyticsValue = PlaylistMediaType.Video,
-        ),
+    enum class MediaTypeRule : SmartRule {
+        Any,
+        Audio,
+        Video,
         ;
 
         override fun toSqlWhereClause(clock: Clock) = buildString {
@@ -103,31 +93,24 @@ data class SmartRules(
 
     enum class ReleaseDateRule(
         private val duration: Duration,
-        val analyticsValue: PlaylistReleaseDateType,
     ) : SmartRule {
         AnyTime(
             duration = Duration.INFINITE,
-            analyticsValue = PlaylistReleaseDateType.Anytime,
         ),
         Last24Hours(
             duration = 1.days,
-            analyticsValue = PlaylistReleaseDateType.Last24Hours,
         ),
         Last3Days(
             duration = 3.days,
-            analyticsValue = PlaylistReleaseDateType.Last3Days,
         ),
         LastWeek(
             duration = 7.days,
-            analyticsValue = PlaylistReleaseDateType.LastWeek,
         ),
         Last2Weeks(
             duration = 14.days,
-            analyticsValue = PlaylistReleaseDateType.Last2Weeks,
         ),
         LastMonth(
             duration = 31.days,
-            analyticsValue = PlaylistReleaseDateType.LastMonth,
         ),
         ;
 

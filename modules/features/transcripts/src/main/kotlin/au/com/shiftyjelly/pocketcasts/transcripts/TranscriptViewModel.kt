@@ -27,8 +27,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
 import au.com.shiftyjelly.pocketcasts.utils.search.kmpSearch
-import com.automattic.eventhorizon.BookmarkSourceType
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -231,7 +229,7 @@ class TranscriptViewModel @AssistedInject constructor(
                 notifyTapToSeekUnavailable(currentState.syncedState)
                 return null
             }
-            val result = fingerprintTimingManager.resolvePlaybackTime(episode, textEntry.startTimeMs.milliseconds, GeneratedChaptersDownloadTriggerType.TranscriptView)
+            val result = fingerprintTimingManager.resolvePlaybackTime(episode, textEntry.startTimeMs.milliseconds)
             return when (result) {
                 is ChapterSeekResult.Resolved -> {
                     // Resolving can take seconds; drop the seek if the episode changed meanwhile.
@@ -414,7 +412,6 @@ class TranscriptViewModel @AssistedInject constructor(
             episode = episode,
             timeSecs = timeSecs,
             title = context.getString(LR.string.bookmark),
-            creationSource = BookmarkSourceType.Transcript,
             passage = passage.text,
             passageLocation = passage.location,
             referenceTime = referenceTimeSecs,

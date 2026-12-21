@@ -3,95 +3,67 @@ package au.com.shiftyjelly.pocketcasts.settings.onboarding
 import android.os.Parcelable
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
-import com.automattic.eventhorizon.OnboardingFlowType
 import kotlinx.parcelize.Parcelize
 
 @Parcelize
 sealed interface OnboardingFlow : Parcelable {
-    val analyticsValue: OnboardingFlowType
     val source: OnboardingUpgradeSource get() = OnboardingUpgradeSource.UNKNOWN
     val preselectedTier: SubscriptionTier get() = SubscriptionTier.Plus
     val preselectedBillingCycle: BillingCycle get() = BillingCycle.Yearly
 
     @Parcelize
-    data object LoggedOut : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.LoggedOut
-    }
+    data object LoggedOut : OnboardingFlow
 
     @Parcelize
-    data object InitialOnboarding : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.InitialOnboarding
-    }
+    data object InitialOnboarding : OnboardingFlow
 
     @Parcelize
-    data object EngageSdk : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.EngageSdk
-    }
+    data object EngageSdk : OnboardingFlow
 
     @Parcelize
-    data object DeviceApproval : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.LoggedOut
-    }
+    data object DeviceApproval : OnboardingFlow
 
     @Parcelize
-    data object EpisodeChatSignIn : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.LoggedOut
-    }
+    data object EpisodeChatSignIn : OnboardingFlow
 
     @Parcelize
     data class PlusAccountUpgrade(
         override val source: OnboardingUpgradeSource,
         override val preselectedTier: SubscriptionTier,
         override val preselectedBillingCycle: BillingCycle,
-    ) : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.PlusAccountUpgrade
-    }
+    ) : OnboardingFlow
 
     @Parcelize
-    data object PlusAccountUpgradeNeedsLogin : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.PlusAccountUpgradeNeedsLogin
-    }
+    data object PlusAccountUpgradeNeedsLogin : OnboardingFlow
 
     @Parcelize
-    data object ReferralLoginOrSignUp : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.ReferralLoginOrSignup
-    }
+    data object ReferralLoginOrSignUp : OnboardingFlow
 
     @Parcelize
     data class Upsell(
         override val source: OnboardingUpgradeSource,
-    ) : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.PlusUpsell
-    }
+    ) : OnboardingFlow
 
     @Parcelize
     data class UpsellSuggestedFolder(
         val action: SuggestedFoldersAction,
     ) : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.SuggestedFolders
         override val source get() = OnboardingUpgradeSource.SUGGESTED_FOLDERS
     }
 
     @Parcelize
     data class PatronAccountUpgrade(
         override val source: OnboardingUpgradeSource,
-    ) : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.PatronAccountUpgrade
-    }
+    ) : OnboardingFlow
 
     @Parcelize
-    data object Welcome : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.Welcome
-    }
+    data object Welcome : OnboardingFlow
 
     @Parcelize
-    data object AccountEncouragement : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.AccountEncouragement
-    }
+    data object AccountEncouragement : OnboardingFlow
 
     @Parcelize
     data object AccountUpgrade : OnboardingFlow {
-        override val analyticsValue get() = OnboardingFlowType.PlusAccountUpgrade
         override val source get() = OnboardingUpgradeSource.PROFILE
     }
 }

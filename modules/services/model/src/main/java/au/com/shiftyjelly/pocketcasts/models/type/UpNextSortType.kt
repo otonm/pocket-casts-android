@@ -2,15 +2,12 @@ package au.com.shiftyjelly.pocketcasts.models.type
 
 import androidx.annotation.StringRes
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
-import com.automattic.eventhorizon.UpNextSortOrderType
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 enum class UpNextSortType(
-    val analyticsValue: UpNextSortOrderType,
     @StringRes val descriptionId: Int,
 ) : Comparator<BaseEpisode> {
     NewestToOldest(
-        analyticsValue = UpNextSortOrderType.NewestToOldest,
         descriptionId = LR.string.sort_newest_to_oldest,
     ) {
         private val comparatorDelegate = Comparator.comparing(BaseEpisode::publishedDate)
@@ -21,7 +18,6 @@ enum class UpNextSortType(
         }
     },
     OldestToNewest(
-        analyticsValue = UpNextSortOrderType.OldestToNewest,
         descriptionId = LR.string.sort_oldest_to_newest,
     ) {
         private val comparatorDelegate = Comparator.comparing(BaseEpisode::publishedDate)
@@ -32,7 +28,6 @@ enum class UpNextSortType(
         }
     },
     ShortestToLongest(
-        analyticsValue = UpNextSortOrderType.ShortestToLongest,
         descriptionId = LR.string.sort_shortest_to_longest,
     ) {
         // Episodes without a known duration always sort to the bottom.
@@ -45,7 +40,6 @@ enum class UpNextSortType(
         }
     },
     LongestToShortest(
-        analyticsValue = UpNextSortOrderType.LongestToShortest,
         descriptionId = LR.string.sort_longest_to_shortest,
     ) {
         // Episodes without a known duration always sort to the bottom.

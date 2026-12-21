@@ -17,7 +17,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.BookmarkTranscript
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.BookmarkSourceType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -258,7 +257,6 @@ class BookmarkViewModel
                         episode = episode,
                         timeSecs = arguments.timeSecs,
                         title = title,
-                        creationSource = BookmarkSourceType.Player,
                         passage = if (passageEdited) state.passage else suggestion?.passage,
                         passageLocation = if (passageEdited) state.passageLocation else suggestion?.passageLocation,
                         referenceTime = editedReferenceTimeSecs ?: suggestion?.referenceTimeSecs,

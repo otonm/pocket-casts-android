@@ -22,7 +22,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintDecodePolicy
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintPolicy
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
 import dagger.Lazy
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
@@ -255,7 +254,7 @@ class FingerprintTimingManagerPlaybackTest {
         val manager = createManager(GeneratedChaptersFixture())
 
         runBlocking {
-            manager.resolvePlaybackTime(episode, 30.seconds, GeneratedChaptersDownloadTriggerType.ChapterTap)
+            manager.resolvePlaybackTime(episode, 30.seconds)
         }
 
         verifyBlocking(referenceRetriever) {

@@ -30,8 +30,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.SelectedPlaylist
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.preferences.model.ThemeSetting
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.RemoteConfigFetchSettings
-import com.automattic.eventhorizon.UpNextSwipeActionType
-import com.automattic.eventhorizon.UploadedFilesSortType
 import java.time.Instant
 import java.util.Date
 import kotlinx.coroutines.flow.Flow
@@ -177,15 +175,12 @@ interface Settings : RemoteConfigFetchSettings {
 
     enum class UpNextAction(
         val serverId: Int,
-        val analyticsValue: UpNextSwipeActionType,
     ) {
         PLAY_NEXT(
             serverId = 0,
-            analyticsValue = UpNextSwipeActionType.PlayNext,
         ),
         PLAY_LAST(
             serverId = 1,
-            analyticsValue = UpNextSwipeActionType.PlayLast,
         ),
         ;
 
@@ -196,31 +191,24 @@ interface Settings : RemoteConfigFetchSettings {
 
     enum class CloudSortOrder(
         val serverId: Int,
-        val analyticsValue: UploadedFilesSortType,
     ) {
         NEWEST_OLDEST(
             serverId = 0,
-            analyticsValue = UploadedFilesSortType.NewestToOldest,
         ),
         OLDEST_NEWEST(
             serverId = 1,
-            analyticsValue = UploadedFilesSortType.OldestToNewest,
         ),
         A_TO_Z(
             serverId = 2,
-            analyticsValue = UploadedFilesSortType.TitleAToZ,
         ),
         Z_TO_A(
             serverId = 3,
-            analyticsValue = UploadedFilesSortType.TitleZToA,
         ),
         SHORT_LONG(
             serverId = 4,
-            analyticsValue = UploadedFilesSortType.ShortestToLongest,
         ),
         LONG_SHORT(
             serverId = 5,
-            analyticsValue = UploadedFilesSortType.LongestToShortest,
         ),
         ;
 

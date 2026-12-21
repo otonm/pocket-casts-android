@@ -56,7 +56,6 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.roundedSpeed
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.PlaybackServiceType
 import io.reactivex.Observable
 import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.disposables.CompositeDisposable
@@ -1482,13 +1481,13 @@ class MediaSessionManager(
             }
         }
 
-        private fun onAddBookmark(fromMediaAction: Boolean) {
+        private fun onAddBookmark() {
             logEvent("add bookmark")
             scope.launch(Dispatchers.Main) {
                 try {
                     val isAndroidAuto = Util.isAndroidAutoConnectedFlow(context).first()
                     // Serialized so a double tap finds the first bookmark instead of adding a duplicate.
-                    commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto, fromMediaAction) }
+                    commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto) }
                 } catch (e: Exception) {
                     Timber.e(e, "Add bookmark failed")
                 }
@@ -1526,7 +1525,7 @@ class MediaSessionManager(
 
         private fun handleMediaButtonAction(action: HeadphoneAction) {
             when (action) {
-                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark(fromMediaAction = false)
+                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark()
 
                 HeadphoneAction.SKIP_FORWARD -> {
                     val sourceView = mediaButtonSource
@@ -1666,7 +1665,7 @@ class MediaSessionManager(
                     playbackManager.playNextInQueue()
                 }
 
-                APP_ACTION_ADD_BOOKMARK -> onAddBookmark(fromMediaAction = true)
+                APP_ACTION_ADD_BOOKMARK -> onAddBookmark()
             }
         }
 

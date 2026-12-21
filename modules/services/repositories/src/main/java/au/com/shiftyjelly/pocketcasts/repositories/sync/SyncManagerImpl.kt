@@ -44,7 +44,6 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.parseErrorResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.parseTokenErrorResponse
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.OnboardingFlowType
 import com.jakewharton.rxrelay2.BehaviorRelay
 import com.pocketcasts.service.api.BookmarksResponse
 import com.pocketcasts.service.api.EpisodesResponse
@@ -177,7 +176,6 @@ class SyncManagerImpl @Inject constructor(
     override suspend fun loginWithGoogle(
         idToken: String,
         signInSource: SignInSource,
-        flow: OnboardingFlowType,
     ): LoginResult = handleLogin(signInSource, LoginIdentity.Google) {
         syncServiceManager.loginGoogle(idToken)
     }
@@ -276,7 +274,6 @@ class SyncManagerImpl @Inject constructor(
         email: String,
         password: String,
         signInSource: SignInSource.UserInitiated,
-        flow: OnboardingFlowType,
     ): LoginResult {
         val loginResult = try {
             val response = syncServiceManager.register(email = email, password = password)

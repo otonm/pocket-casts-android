@@ -17,7 +17,6 @@ dependencies {
     ksp(libs.moshi.kotlin.codegen)
 
     api(libs.dagger.hilt.android)
-    api(libs.eventhorizon)
     api(libs.moshi)
     api(libs.work.runtime)
 

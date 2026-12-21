@@ -13,7 +13,6 @@ import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.bookmark.BookmarkEnrichRequest
 import au.com.shiftyjelly.pocketcasts.servers.sync.bookmark.BookmarkEnrichResponse
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
-import com.automattic.eventhorizon.BookmarkSourceType
 import java.time.Instant
 import java.util.Date
 import java.util.UUID
@@ -52,7 +51,6 @@ class BookmarkManagerImpl @Inject constructor(
         episode: BaseEpisode,
         timeSecs: Int,
         title: String,
-        creationSource: BookmarkSourceType,
         addedAt: Instant,
         passage: String?,
         passageLocation: Int?,
