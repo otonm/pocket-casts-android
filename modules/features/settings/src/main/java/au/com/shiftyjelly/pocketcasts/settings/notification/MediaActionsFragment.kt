@@ -9,32 +9,22 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsGeneralMediaNotificationControlsShownEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MediaActionsFragment : BaseFragment() {
     @Inject
-    lateinit var eventHorizon: EventHorizon
-
-    @Inject
     lateinit var settings: Settings
 
     private val viewModel: MediaActionsViewModel by viewModels()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = contentWithoutConsumedInsets {
-        CallOnce {
-            eventHorizon.track(SettingsGeneralMediaNotificationControlsShownEvent)
-        }
-
         val bottomInset = settings.bottomInset.collectAsStateWithLifecycle(0)
         val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -45,7 +35,6 @@ class MediaActionsFragment : BaseFragment() {
                 onShowCustomActionsChange = viewModel::setShowCustomActionsChanged,
                 onNextPreviousTrackSkipButtonsChange = viewModel::setNextPreviousTrackSkipButtonsChanged,
                 onActionsOrderChange = viewModel::onActionsOrderChanged,
-                onActionMove = viewModel::onActionMoved,
                 onBackPress = ::onBackPress,
                 bottomInset = bottomInset.value.pxToDp(context).dp,
             )

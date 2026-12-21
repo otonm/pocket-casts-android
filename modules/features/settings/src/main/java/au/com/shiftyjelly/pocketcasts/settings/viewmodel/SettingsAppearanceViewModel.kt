@@ -6,7 +6,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.toLiveData
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationManager
@@ -15,17 +14,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsAppearanceAppIconChangedEvent
-import com.automattic.eventhorizon.SettingsAppearanceFollowSystemThemeToggledEvent
-import com.automattic.eventhorizon.SettingsAppearanceRefreshAllArtworkTappedEvent
-import com.automattic.eventhorizon.SettingsAppearanceShowArtworkOnLockScreenToggledEvent
-import com.automattic.eventhorizon.SettingsAppearanceShownEvent
-import com.automattic.eventhorizon.SettingsAppearanceThemeChangedEvent
-import com.automattic.eventhorizon.SettingsAppearanceUseDarkUpNextToggledEvent
-import com.automattic.eventhorizon.SettingsAppearanceUseDynamicColorsWidgetToggledEvent
-import com.automattic.eventhorizon.SettingsAppearanceUseEpisodeArtworkToggledEvent
-import com.automattic.eventhorizon.UpgradeBannerDismissedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -37,7 +25,6 @@ class SettingsAppearanceViewModel @Inject constructor(
     val userEpisodeManager: UserEpisodeManager,
     val theme: Theme,
     private val appIcon: AppIcon,
-    private val eventHorizon: EventHorizon,
     private val notificationManager: NotificationManager,
 ) : ViewModel() {
 
@@ -49,20 +36,7 @@ class SettingsAppearanceViewModel @Inject constructor(
     var changeThemeType: Pair<Theme.ThemeType?, Theme.ThemeType?> = Pair(null, null)
     var changeAppIconType: Pair<AppIcon.AppIconType?, AppIcon.AppIconType?> = Pair(null, null)
 
-    fun onShown() {
-        eventHorizon.track(SettingsAppearanceShownEvent)
-    }
-
-    fun onRefreshArtwork() {
-        eventHorizon.track(SettingsAppearanceRefreshAllArtworkTappedEvent)
-    }
-
-    fun onThemeChanged(theme: Theme.ThemeType) {
-        eventHorizon.track(
-            SettingsAppearanceThemeChangedEvent(
-                value = theme.analyticsValue,
-            ),
-        )
+    fun onThemeChanged() {
         viewModelScope.launch {
             notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Themes)
         }
@@ -83,48 +57,23 @@ class SettingsAppearanceViewModel @Inject constructor(
 
     fun updateGlobalIcon(appIconType: AppIcon.AppIconType) {
         appIcon.activeAppIcon = appIconType
-        eventHorizon.track(
-            SettingsAppearanceAppIconChangedEvent(
-                value = appIconType.analyticsValue,
-            ),
-        )
     }
 
     fun updateUpNextDarkTheme(value: Boolean) {
         settings.useDarkUpNextTheme.set(value, updateModifiedAt = true)
-        eventHorizon.track(
-            SettingsAppearanceUseDarkUpNextToggledEvent(
-                enabled = value,
-            ),
-        )
     }
 
     fun updateWidgetForDynamicColors(value: Boolean) {
         settings.useDynamicColorsForWidget.set(value, updateModifiedAt = true)
-        eventHorizon.track(
-            SettingsAppearanceUseDynamicColorsWidgetToggledEvent(
-                enabled = value,
-            ),
-        )
     }
 
     fun updateShowArtworkOnLockScreen(value: Boolean) {
         settings.showArtworkOnLockScreen.set(value, updateModifiedAt = true)
-        eventHorizon.track(
-            SettingsAppearanceShowArtworkOnLockScreenToggledEvent(
-                enabled = value,
-            ),
-        )
     }
 
     fun updateUseEpisodeArtwork(value: Boolean) {
         val currentConfiguration = settings.artworkConfiguration.value
         settings.artworkConfiguration.set(currentConfiguration.copy(useEpisodeArtwork = value), updateModifiedAt = true)
-        eventHorizon.track(
-            SettingsAppearanceUseEpisodeArtworkToggledEvent(
-                enabled = value,
-            ),
-        )
     }
 
     fun updateChangeThemeType(value: Pair<Theme.ThemeType?, Theme.ThemeType?>) {
@@ -137,19 +86,6 @@ class SettingsAppearanceViewModel @Inject constructor(
 
     fun useAndroidLightDarkMode(use: Boolean, activity: AppCompatActivity?) {
         theme.setUseSystemTheme(use, activity)
-        eventHorizon.track(
-            SettingsAppearanceFollowSystemThemeToggledEvent(
-                enabled = use,
-            ),
-        )
-    }
-
-    fun onUpgradeBannerDismissed(sourceView: SourceView) {
-        eventHorizon.track(
-            UpgradeBannerDismissedEvent(
-                source = sourceView.analyticsValue,
-            ),
-        )
     }
 }
 

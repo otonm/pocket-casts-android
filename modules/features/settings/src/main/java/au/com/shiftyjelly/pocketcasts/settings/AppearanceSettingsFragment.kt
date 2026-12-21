@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
@@ -154,7 +153,6 @@ class AppearanceSettingsFragment :
         }
 
         viewModel.loadThemesAndIcons()
-        viewModel.onShown()
     }
 
     override fun onNavigationClick() {
@@ -181,7 +179,6 @@ class AppearanceSettingsFragment :
     override fun onUpgradeClick() = openOnboardingFlow()
 
     override fun onCloseUpgradeClick() {
-        viewModel.onUpgradeBannerDismissed(SourceView.APPEARANCE)
         settings.setUpgradeClosedAppearSettings(true)
         isUpgradeClosed = true
     }
@@ -283,7 +280,7 @@ class AppearanceSettingsFragment :
             (activity as? AppCompatActivity)?.let {
                 theme.updateTheme(it, afterThemeType)
                 useSystemTheme = theme.getUseSystemTheme() // Update switch if changing the theme updated the setting
-                viewModel.onThemeChanged(afterThemeType)
+                viewModel.onThemeChanged()
             }
         } else {
             viewModel.updateChangeThemeType(Pair(beforeThemeType, afterThemeType))
@@ -309,7 +306,6 @@ class AppearanceSettingsFragment :
     }
 
     private fun refreshArtwork() {
-        viewModel.onRefreshArtwork()
         val activity = activity ?: return
         AlertDialog.Builder(activity)
             .setTitle(LR.string.settings_refresh_artwork_title)

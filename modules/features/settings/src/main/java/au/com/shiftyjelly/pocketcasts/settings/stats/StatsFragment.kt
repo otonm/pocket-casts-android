@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.components.HorizontalDivider
 import au.com.shiftyjelly.pocketcasts.compose.components.TextC70
@@ -69,10 +68,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.HeatmapInfoOpenedEvent
-import com.automattic.eventhorizon.HeatmapShownEvent
-import com.automattic.eventhorizon.StatsDismissedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Date
 import javax.inject.Inject
@@ -81,9 +76,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @AndroidEntryPoint
 class StatsFragment : BaseFragment() {
-    @Inject
-    lateinit var eventHorizon: EventHorizon
-
     @Inject
     lateinit var settings: Settings
     private val viewModel: StatsViewModel by viewModels()
@@ -103,7 +95,6 @@ class StatsFragment : BaseFragment() {
                 },
                 onRetryClick = { viewModel.loadStats() },
                 launchReviewDialog = { viewModel.launchAppReviewDialog(it) },
-                onShowHeatmap = { eventHorizon.track(HeatmapShownEvent) },
                 onListeningActivityInfoClick = { showListeningActivityInfoDialog() },
                 bottomInset = bottomInset.value.pxToDp(LocalContext.current).dp,
             )
@@ -116,13 +107,7 @@ class StatsFragment : BaseFragment() {
         viewModel.loadStats()
     }
 
-    override fun onBackPressed(): Boolean {
-        eventHorizon.track(StatsDismissedEvent)
-        return super.onBackPressed()
-    }
-
     private fun showListeningActivityInfoDialog() {
-        eventHorizon.track(HeatmapInfoOpenedEvent)
         ConfirmationDialog()
             .setTitle(getString(LR.string.profile_stats_listening_activity_info_title))
             .setSummary(getString(LR.string.profile_stats_listening_activity_info_summary))
@@ -138,7 +123,6 @@ private fun StatsPage(
     onBackPress: () -> Unit,
     onRetryClick: () -> Unit,
     launchReviewDialog: (AppCompatActivity) -> Unit,
-    onShowHeatmap: () -> Unit,
     onListeningActivityInfoClick: () -> Unit,
     bottomInset: Dp,
 ) {
@@ -148,7 +132,7 @@ private fun StatsPage(
             onNavigationClick = onBackPress,
         )
         when (state) {
-            is StatsViewModel.State.Loaded -> StatsPageLoaded(state, bottomInset, launchReviewDialog, onShowHeatmap, onListeningActivityInfoClick)
+            is StatsViewModel.State.Loaded -> StatsPageLoaded(state, bottomInset, launchReviewDialog, onListeningActivityInfoClick)
             is StatsViewModel.State.Error -> StatsPageError(onRetryClick)
             is StatsViewModel.State.Loading -> StatsPageLoading()
         }
@@ -192,7 +176,6 @@ private fun StatsPageLoaded(
     state: StatsViewModel.State.Loaded,
     bottomInset: Dp,
     launchReviewDialog: (AppCompatActivity) -> Unit,
-    onShowHeatmap: () -> Unit,
     onListeningActivityInfoClick: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -221,7 +204,6 @@ private fun StatsPageLoaded(
         }
         if (FeatureFlag.isEnabled(Feature.STATS_HEATMAP)) {
             item {
-                CallOnce { onShowHeatmap() }
                 val heatmapDescription = stringResource(LR.string.profile_stats_listening_activity_content_description)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextC70(stringResource(LR.string.profile_stats_listening_activity))
@@ -391,7 +373,6 @@ private fun StatsPageLoadedPreview(@PreviewParameter(ThemePreviewParameterProvid
             onBackPress = { },
             onRetryClick = { },
             launchReviewDialog = { },
-            onShowHeatmap = { },
             onListeningActivityInfoClick = { },
             bottomInset = 0.dp,
         )
@@ -407,7 +388,6 @@ private fun StatsPageErrorPreview(@PreviewParameter(ThemePreviewParameterProvide
             onBackPress = { },
             onRetryClick = { },
             launchReviewDialog = { },
-            onShowHeatmap = { },
             onListeningActivityInfoClick = { },
             bottomInset = 0.dp,
         )

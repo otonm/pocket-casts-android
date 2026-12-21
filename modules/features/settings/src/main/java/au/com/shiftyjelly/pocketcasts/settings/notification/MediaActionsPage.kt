@@ -40,7 +40,6 @@ fun MediaActionsPage(
     onNextPreviousTrackSkipButtonsChange: (Boolean) -> Unit,
     onActionsOrderChange: (List<MenuAction>) -> Unit,
     modifier: Modifier = Modifier,
-    onActionMove: (fromIndex: Int, toIndex: Int, action: MenuAction) -> Unit = { _, _, _ -> },
 ) {
     Column(modifier = modifier.background(MaterialTheme.theme.colors.primaryUi02)) {
         ThemedTopAppBar(
@@ -61,7 +60,6 @@ fun MediaActionsPage(
             },
             menuActions = state.actions,
             onChangeOrder = onActionsOrderChange,
-            onMoveAction = onActionMove,
             chooseCount = state.chooseCount,
             enabled = state.customActionsVisibility,
             otherActionsTitle = stringResource(LR.string.settings_other_media_actions),

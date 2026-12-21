@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.components.SettingRow
 import au.com.shiftyjelly.pocketcasts.compose.components.SettingRowToggle
@@ -93,10 +92,6 @@ class HeadphoneControlsSettingsFragment : BaseFragment() {
     ) {
         val state by viewModel.state.collectAsState()
 
-        CallOnce {
-            viewModel.onShown()
-        }
-
         Content(
             state = state,
             previousAction = previousAction,
@@ -108,7 +103,6 @@ class HeadphoneControlsSettingsFragment : BaseFragment() {
                 if (newValue) {
                     playbackManager.playBookmarkTone()
                 }
-                viewModel.onConfirmationSoundChanged(newValue)
             },
             confirmationSound = confirmationSound,
             onBackPress = onBackPress,

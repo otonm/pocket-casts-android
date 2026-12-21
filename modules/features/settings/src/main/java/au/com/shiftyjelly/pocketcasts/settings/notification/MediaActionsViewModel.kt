@@ -7,10 +7,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.Settings.MediaNotificationControls
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsGeneralMediaNotificationControlsOrderChangedEvent
-import com.automattic.eventhorizon.SettingsGeneralMediaNotificationControlsShowCustomToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralMediaNotificationNextPreviousTrackSkipButtonsToggledEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +20,6 @@ import timber.log.Timber
 @HiltViewModel
 class MediaActionsViewModel @Inject constructor(
     val settings: Settings,
-    val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     data class State(
@@ -70,39 +65,14 @@ class MediaActionsViewModel @Inject constructor(
 
     fun setShowCustomActionsChanged(visibility: Boolean) {
         settings.customMediaActionsVisibility.set(visibility, updateModifiedAt = true)
-        eventHorizon.track(
-            SettingsGeneralMediaNotificationControlsShowCustomToggledEvent(
-                enabled = visibility,
-            ),
-        )
     }
 
     fun setNextPreviousTrackSkipButtonsChanged(enabled: Boolean) {
         settings.nextPreviousTrackSkipButtons.set(enabled, updateModifiedAt = true)
-        eventHorizon.track(
-            SettingsGeneralMediaNotificationNextPreviousTrackSkipButtonsToggledEvent(
-                enabled = enabled,
-            ),
-        )
     }
 
     fun onActionsOrderChanged(menuActions: List<MenuAction>) {
         val mediaNotificationControls = menuActions.mapNotNull { MediaNotificationControls.itemForId(it.key) }
         settings.mediaControlItems.set(mediaNotificationControls, updateModifiedAt = true)
-    }
-
-    fun onActionMoved(fromIndex: Int, toIndex: Int, action: MenuAction) {
-        if (fromIndex == toIndex) {
-            Timber.d("Not tracking move because position did not change")
-            return
-        }
-
-        eventHorizon.track(
-            SettingsGeneralMediaNotificationControlsOrderChangedEvent(
-                item = MediaNotificationControls.itemForId(action.key)?.serverId.orEmpty(),
-                previousPosition = fromIndex.toLong(),
-                updatedPosition = toIndex.toLong(),
-            ),
-        )
     }
 }

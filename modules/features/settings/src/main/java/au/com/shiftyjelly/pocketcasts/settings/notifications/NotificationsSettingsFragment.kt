@@ -19,7 +19,6 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.preferences.NotificationSound
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -76,10 +75,6 @@ internal class NotificationsSettingsFragment :
 
                 val state: NotificationsSettingsViewModel.State by viewModel.state.collectAsState()
 
-                CallOnce {
-                    viewModel.onShown()
-                }
-
                 NotificationsSettingsScreen(
                     state = state,
                     onPreferenceChange = viewModel::onPreferenceChanged,
@@ -100,7 +95,6 @@ internal class NotificationsSettingsFragment :
                     onSelectRingtoneClick = ::showRingtoneSelector,
                     onSelectPodcastsClick = ::showPodcastSelector,
                     onSystemNotificationsSettingsClick = {
-                        viewModel.reportSystemNotificationsSettingsOpened()
                         notificationHelper.openNotificationSettings(requireActivity())
                     },
                 )
