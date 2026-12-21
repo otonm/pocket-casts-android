@@ -63,8 +63,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.search.ImprovedSearchManager
 import au.com.shiftyjelly.pocketcasts.repositories.search.ImprovedSearchManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManagerImpl
-import au.com.shiftyjelly.pocketcasts.repositories.stats.PersistentPlaybackStatsCollector
-import au.com.shiftyjelly.pocketcasts.repositories.stats.PlaybackStatsCollector
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.MockAwarePurchaseApprover
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManagerImpl
@@ -249,9 +247,6 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun provideDownloadStatusObserver(manager: DownloadManager): DownloadStatusObserver
-
-    @Binds
-    abstract fun providePlaybackStatsCollector(collector: PersistentPlaybackStatsCollector): PlaybackStatsCollector
 
     companion object {
         @Provides
