@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.playlists
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.coroutines.flow.combine
 import au.com.shiftyjelly.pocketcasts.playlists.component.PlaylistTooltip
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -10,17 +9,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playlist.Playlist
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistPreview
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FilterCreateButtonTappedEvent
-import com.automattic.eventhorizon.FilterDeleteDismissedEvent
-import com.automattic.eventhorizon.FilterDeleteTriggeredEvent
-import com.automattic.eventhorizon.FilterDeletedEvent
-import com.automattic.eventhorizon.FilterListReorderedEvent
-import com.automattic.eventhorizon.FilterListShownEvent
-import com.automattic.eventhorizon.FilterTooltipClosedEvent
-import com.automattic.eventhorizon.FilterTooltipShownEvent
-import com.automattic.eventhorizon.InformationalBannerViewCreateAccountTapEvent
-import com.automattic.eventhorizon.InformationalBannerViewDismissedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -39,7 +27,6 @@ class PlaylistsViewModel @Inject constructor(
     private val playlistManager: PlaylistManager,
     private val userManager: UserManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
     private val showFreeAccountBanner = combine(
         settings.isFreeAccountFiltersBannerDismissed.flow,
@@ -91,27 +78,22 @@ class PlaylistsViewModel @Inject constructor(
     fun deletePlaylist(playlist: PlaylistPreview) {
         viewModelScope.launch {
             playlistManager.deletePlaylist(playlist.uuid)
-            trackPlaylistDeleted(playlist)
         }
     }
 
     fun updatePlaylistsOrder(playlistUuids: List<String>) {
         viewModelScope.launch {
             playlistManager.sortPlaylists(playlistUuids)
-            trackPlaylistsReordered()
         }
     }
 
     fun dismissFreeAccountBanner() {
-        trackFreeAccountBannerDismissed()
         settings.isFreeAccountFiltersBannerDismissed.set(true, updateModifiedAt = true)
     }
 
     internal fun dismissTooltip(tooltip: PlaylistTooltip) {
         when (tooltip) {
             PlaylistTooltip.Premade -> {
-                // We track this only due to legacy reasons
-                trackTooltipDismissed()
                 settings.showPremadePlaylistsTooltip.set(false, updateModifiedAt = false)
             }
 
@@ -119,70 +101,6 @@ class PlaylistsViewModel @Inject constructor(
                 settings.showRearrangePlaylistsTooltip.set(false, updateModifiedAt = false)
             }
         }
-    }
-
-    fun trackPlaylistsShown(playlistCount: Int) {
-        eventHorizon.track(
-            FilterListShownEvent(
-                filterCount = playlistCount.toLong(),
-            ),
-        )
-    }
-
-    fun trackPlaylistsReordered() {
-        eventHorizon.track(FilterListReorderedEvent)
-    }
-
-    fun trackPlaylistDeleteTriggered(playlist: PlaylistPreview) {
-        eventHorizon.track(
-            FilterDeleteTriggeredEvent(
-                filterType = playlist.type.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackPlaylistDeleteDismissed(playlist: PlaylistPreview) {
-        eventHorizon.track(
-            FilterDeleteDismissedEvent(
-                filterType = playlist.type.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackPlaylistDeleted(playlist: PlaylistPreview) {
-        eventHorizon.track(
-            FilterDeletedEvent(
-                filterType = playlist.type.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackCreatePlaylistClicked() {
-        eventHorizon.track(FilterCreateButtonTappedEvent)
-    }
-
-    fun trackTooltipShown() {
-        eventHorizon.track(FilterTooltipShownEvent)
-    }
-
-    fun trackTooltipDismissed() {
-        eventHorizon.track(FilterTooltipClosedEvent)
-    }
-
-    fun trackFreeAccountCtaClicked() {
-        eventHorizon.track(
-            InformationalBannerViewCreateAccountTapEvent(
-                source = SourceView.FILTERS.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackFreeAccountBannerDismissed() {
-        eventHorizon.track(
-            InformationalBannerViewDismissedEvent(
-                source = SourceView.FILTERS.analyticsValue,
-            ),
-        )
     }
 
     private fun shouldShowPremadePlaylistsTooltip(

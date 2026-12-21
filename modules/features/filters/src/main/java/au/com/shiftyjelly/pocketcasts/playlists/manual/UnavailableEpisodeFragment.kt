@@ -61,10 +61,6 @@ class UnavailableEpisodeFragment : BaseDialogFragment() {
                 UnavailableEpisodePage(
                     onClickRemove = {
                         viewModel.deleteEpisode(args.episodeUuid)
-                        viewModel.trackDeleteUnavailableEpisode(
-                            episodeUuid = args.episodeUuid,
-                            podcastUuid = args.podcastUuid,
-                        )
                         dismiss()
                     },
                     modifier = Modifier.padding(
@@ -81,7 +77,6 @@ class UnavailableEpisodeFragment : BaseDialogFragment() {
     @Parcelize
     private class Args(
         val episodeUuid: String,
-        val podcastUuid: String,
     ) : Parcelable
 
     companion object {
@@ -89,14 +84,12 @@ class UnavailableEpisodeFragment : BaseDialogFragment() {
 
         fun newInstance(
             episodeUuid: String,
-            podcastUuid: String,
         ) = UnavailableEpisodeFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
                     NEW_INSTANCE_ARGS,
                     Args(
                         episodeUuid = episodeUuid,
-                        podcastUuid = podcastUuid,
                     ),
                 )
             }

@@ -62,11 +62,9 @@ class PlaylistsFragment :
                 refreshArtworkUuids = viewModel::refreshArtworkUuids,
                 refreshEpisodeCount = viewModel::refreshEpisodeCount,
                 onCreatePlaylist = {
-                    viewModel.trackCreatePlaylistClicked()
                     childFragmentManager.showCreatePlaylist()
                 },
                 onDeletePlaylist = { playlist, settleRow ->
-                    viewModel.trackPlaylistDeleteTriggered(playlist)
                     openDeleteConfirmation(playlist, settleRow)
                 },
                 onOpenPlaylist = { playlist ->
@@ -74,16 +72,13 @@ class PlaylistsFragment :
                     (requireActivity() as FragmentHostListener).addFragment(fragment)
                 },
                 onReorderPlaylists = viewModel::updatePlaylistsOrder,
-                onShowPlaylists = { playlists -> viewModel.trackPlaylistsShown(playlists.size) },
                 onFreeAccountBannerCtaClick = {
-                    viewModel.trackFreeAccountCtaClicked()
                     OnboardingLauncher.openOnboardingFlow(
                         activity = requireActivity(),
                         onboardingFlow = OnboardingFlow.LoggedOut,
                     )
                 },
                 onFreeAccountBannerDismiss = viewModel::dismissFreeAccountBanner,
-                onShowPremadePlaylistsTooltip = viewModel::trackTooltipShown,
                 onDismissTooltip = viewModel::dismissTooltip,
             )
         }
@@ -140,7 +135,6 @@ class PlaylistsFragment :
             .setOnConfirm { viewModel.deletePlaylist(playlist) }
             .setOnDismiss { isDismissedWithoutAction ->
                 if (isDismissedWithoutAction) {
-                    viewModel.trackPlaylistDeleteDismissed(playlist)
                     settleRow()
                 }
             }

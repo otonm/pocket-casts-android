@@ -31,7 +31,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -84,10 +83,8 @@ internal fun PlaylistsPage(
     onDeletePlaylist: (PlaylistPreview, settleRow: () -> Unit) -> Unit,
     onOpenPlaylist: (PlaylistPreview) -> Unit,
     onReorderPlaylists: (List<String>) -> Unit,
-    onShowPlaylists: (List<PlaylistPreview>) -> Unit,
     onFreeAccountBannerCtaClick: () -> Unit,
     onFreeAccountBannerDismiss: () -> Unit,
-    onShowPremadePlaylistsTooltip: () -> Unit,
     onDismissTooltip: (PlaylistTooltip) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -128,7 +125,6 @@ internal fun PlaylistsPage(
                 onDeletePlaylist = onDeletePlaylist,
                 onOpenPlaylist = onOpenPlaylist,
                 onReorderPlaylists = onReorderPlaylists,
-                onShowPlaylists = onShowPlaylists,
             )
         }
         if (topTooltip != null) {
@@ -143,10 +139,6 @@ internal fun PlaylistsPage(
                         onClick = { onDismissTooltip(topTooltip) },
                     ),
             )
-
-            LaunchedEffect(onShowPremadePlaylistsTooltip) {
-                onShowPremadePlaylistsTooltip()
-            }
         }
     }
 }
@@ -166,7 +158,6 @@ private fun PlaylistsContent(
     onDeletePlaylist: (PlaylistPreview, settleRow: () -> Unit) -> Unit,
     onOpenPlaylist: (PlaylistPreview) -> Unit,
     onReorderPlaylists: (List<String>) -> Unit,
-    onShowPlaylists: (List<PlaylistPreview>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AnimatedContent(
@@ -208,9 +199,6 @@ private fun PlaylistsContent(
                         onCreatePlaylist = onCreatePlaylist,
                         modifier = Modifier.padding(contentPadding),
                     )
-                }
-                LaunchedEffect(onShowPlaylists) {
-                    onShowPlaylists(playlists)
                 }
             }
 
@@ -413,10 +401,8 @@ private fun PlaylistsPageEmptyStatePreview() {
             onDeletePlaylist = { _, _ -> },
             onOpenPlaylist = {},
             onReorderPlaylists = {},
-            onShowPlaylists = {},
             onFreeAccountBannerCtaClick = {},
             onFreeAccountBannerDismiss = {},
-            onShowPremadePlaylistsTooltip = {},
             onDismissTooltip = {},
         )
     }
@@ -442,10 +428,8 @@ private fun PlaylistsPageEmptyStateNoBannerPreview() {
             onDeletePlaylist = { _, _ -> },
             onOpenPlaylist = {},
             onReorderPlaylists = {},
-            onShowPlaylists = {},
             onFreeAccountBannerCtaClick = {},
             onFreeAccountBannerDismiss = {},
-            onShowPremadePlaylistsTooltip = {},
             onDismissTooltip = {},
         )
     }
@@ -489,10 +473,8 @@ private fun PlaylistPagePreview(
             onDeletePlaylist = { _, _ -> },
             onOpenPlaylist = {},
             onReorderPlaylists = {},
-            onShowPlaylists = {},
             onFreeAccountBannerCtaClick = {},
             onFreeAccountBannerDismiss = {},
-            onShowPremadePlaylistsTooltip = {},
             onDismissTooltip = {},
         )
     }

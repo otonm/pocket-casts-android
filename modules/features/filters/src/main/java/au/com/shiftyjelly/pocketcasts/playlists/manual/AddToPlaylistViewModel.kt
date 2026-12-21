@@ -10,18 +10,6 @@ import au.com.shiftyjelly.pocketcasts.compose.text.SearchFieldState
 import au.com.shiftyjelly.pocketcasts.models.to.EpisodeUuidPair
 import au.com.shiftyjelly.pocketcasts.models.to.PlaylistPreviewForEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
-import au.com.shiftyjelly.pocketcasts.views.swipe.AddToPlaylistFragmentFactory.Source
-import com.automattic.eventhorizon.AddToPlaylistsCreateNewPlaylistTappedEvent
-import com.automattic.eventhorizon.AddToPlaylistsEpisodeAddTappedEvent
-import com.automattic.eventhorizon.AddToPlaylistsEpisodeRemoveTappedEvent
-import com.automattic.eventhorizon.AddToPlaylistsNewPlaylistTappedEvent
-import com.automattic.eventhorizon.AddToPlaylistsShownEvent
-import com.automattic.eventhorizon.EpisodeAddedToListBulkEvent
-import com.automattic.eventhorizon.EpisodeAddedToListEvent
-import com.automattic.eventhorizon.EpisodeRemovedFromListBulkEvent
-import com.automattic.eventhorizon.EpisodeRemovedFromListEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FilterCreatedEvent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -51,8 +39,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @HiltViewModel(assistedFactory = AddToPlaylistViewModel.Factory::class)
 class AddToPlaylistViewModel @AssistedInject constructor(
     private val playlistManager: PlaylistManager,
-    private val eventHorizon: EventHorizon,
-    @Assisted private val source: Source,
     @Assisted("uuids") private val episodeUuids: List<EpisodeUuidPair>,
     @Assisted("title") initialPlaylistTitle: String,
 ) : ViewModel() {
@@ -178,7 +164,6 @@ class AddToPlaylistViewModel @AssistedInject constructor(
             val playlistUuid = playlistManager.createManualPlaylist(sanitizedName)
             val uuids = episodeUuids.map(EpisodeUuidPair::episodeUuid)
             playlistManager.addManualEpisodes(playlistUuid, uuids)
-            eventHorizon.track(FilterCreatedEvent())
 
             val playlist = CreatedPlaylist(uuid = playlistUuid, title = sanitizedName)
             _createdPlaylist.complete(playlist)
@@ -220,96 +205,6 @@ class AddToPlaylistViewModel @AssistedInject constructor(
                 }
             }
         }
-    }
-
-    fun trackScreenShown() {
-        eventHorizon.track(
-            AddToPlaylistsShownEvent(
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackEpisodeAddTapped(
-        playlist: PlaylistPreviewForEpisode,
-        isPlaylistFull: Boolean,
-    ) {
-        eventHorizon.track(
-            AddToPlaylistsEpisodeAddTappedEvent(
-                source = source.analyticsValue,
-                isPlaylistFull = isPlaylistFull,
-            ),
-        )
-        if (!isPlaylistFull) {
-            val event = when (episodeUuids.size) {
-                1 -> {
-                    val uuids = episodeUuids.first()
-                    EpisodeAddedToListEvent(
-                        playlistName = playlist.title,
-                        playlistUuid = playlist.uuid,
-                        episodeUuid = uuids.episodeUuid,
-                        podcastUuid = uuids.podcastUuid,
-                        source = source.episodeAddAnalyticsValue,
-                    )
-                }
-
-                else -> {
-                    EpisodeAddedToListBulkEvent(
-                        playlistName = playlist.title,
-                        playlistUuid = playlist.uuid,
-                        episodeCount = episodeUuids.size.toLong(),
-                        source = source.episodeAddAnalyticsValue,
-                    )
-                }
-            }
-            eventHorizon.track(event)
-        }
-    }
-
-    fun trackEpisodeRemoveTapped(playlist: PlaylistPreviewForEpisode) {
-        eventHorizon.track(
-            AddToPlaylistsEpisodeRemoveTappedEvent(
-                source = source.analyticsValue,
-            ),
-        )
-        val event = when (episodeUuids.size) {
-            1 -> {
-                val uuids = episodeUuids.first()
-                EpisodeRemovedFromListEvent(
-                    playlistName = playlist.title,
-                    playlistUuid = playlist.uuid,
-                    episodeUuid = uuids.episodeUuid,
-                    podcastUuid = uuids.podcastUuid,
-                    source = source.episodeRemoveAnalyticsValue,
-                )
-            }
-
-            else -> {
-                EpisodeRemovedFromListBulkEvent(
-                    playlistName = playlist.title,
-                    playlistUuid = playlist.uuid,
-                    episodeCount = episodeUuids.size.toLong(),
-                    source = source.episodeRemoveAnalyticsValue,
-                )
-            }
-        }
-        eventHorizon.track(event)
-    }
-
-    fun trackNewPlaylistTapped() {
-        eventHorizon.track(
-            AddToPlaylistsNewPlaylistTappedEvent(
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackCreateNewPlaylistTapped() {
-        eventHorizon.track(
-            AddToPlaylistsCreateNewPlaylistTappedEvent(
-                source = source.analyticsValue,
-            ),
-        )
     }
 
     data class UiState(
@@ -400,7 +295,6 @@ class AddToPlaylistViewModel @AssistedInject constructor(
     @AssistedFactory
     interface Factory {
         fun create(
-            source: Source,
             @Assisted("uuids") episodeUuids: List<EpisodeUuidPair>,
             @Assisted("title") initialPlaylistTitle: String,
         ): AddToPlaylistViewModel

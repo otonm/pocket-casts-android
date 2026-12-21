@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.playlists
 
-import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -24,7 +23,6 @@ import androidx.fragment.compose.content
 import androidx.navigation.NavController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.navigation.navigateOnce
 import au.com.shiftyjelly.pocketcasts.models.type.SmartRules.DownloadStatusRule
 import au.com.shiftyjelly.pocketcasts.models.type.SmartRules.MediaTypeRule
@@ -41,8 +39,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @AndroidEntryPoint
 internal class CreatePlaylistFragment : BaseDialogFragment() {
-    private var isPlaylistCreated = false
-
     private val viewModel by viewModels<CreatePlaylistViewModel>(
         extrasProducer = {
             defaultViewModelCreationExtras.withCreationCallback<CreatePlaylistViewModel.Factory> { factory ->
@@ -84,17 +80,12 @@ internal class CreatePlaylistFragment : BaseDialogFragment() {
                 modifier = Modifier.fillMaxSize(),
             ) {
                 composable(NavigationRoutes.NEW_PLAYLIST) {
-                    CallOnce {
-                        viewModel.trackCreatePlaylistShown()
-                    }
                     CreatePlaylistPage(
                         titleState = viewModel.playlistNameState,
                         onCreateManualPlaylist = {
-                            viewModel.trackCreateManualPlaylist()
                             viewModel.createManualPlaylist()
                         },
                         onContinueToSmartPlaylist = {
-                            viewModel.trackCreateSmartPlaylist()
                             navController.navigateOnce(ManageSmartRulesRoutes.SMART_PLAYLIST_PREVIEW) {
                                 popUpTo(NavigationRoutes.NEW_PLAYLIST) {
                                     inclusive = true
@@ -156,7 +147,6 @@ internal class CreatePlaylistFragment : BaseDialogFragment() {
     private fun OpenCreatedPlaylistEffect() {
         LaunchedEffect(Unit) {
             val createdPlaylist = viewModel.createdPlaylist.await()
-            isPlaylistCreated = true
             dismiss()
             val fragment = PlaylistFragment.newInstance(createdPlaylist.uuid, createdPlaylist.type)
             (requireActivity() as FragmentHostListener).addFragment(fragment)
@@ -175,13 +165,6 @@ internal class CreatePlaylistFragment : BaseDialogFragment() {
                     viewModel.podcastSearchState.textState.clearText()
                 }
             }
-        }
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        if (!requireActivity().isChangingConfigurations && !isPlaylistCreated) {
-            viewModel.trackCreatePlaylistCancelled()
         }
     }
 

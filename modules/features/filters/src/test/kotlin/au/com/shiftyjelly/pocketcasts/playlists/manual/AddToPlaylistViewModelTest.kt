@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.playlists.manual
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.to.EpisodeUuidPair
 import au.com.shiftyjelly.pocketcasts.models.to.PlaylistPreviewForEpisode
 import au.com.shiftyjelly.pocketcasts.playlists.create.FakePlaylistManager
@@ -13,8 +12,6 @@ import au.com.shiftyjelly.pocketcasts.playlists.manual.AddToPlaylistViewModel.Pl
 import au.com.shiftyjelly.pocketcasts.playlists.manual.AddToPlaylistViewModel.PlaylistChangeFeedback.StringResource
 import au.com.shiftyjelly.pocketcasts.playlists.manual.AddToPlaylistViewModel.PlaylistChangeSummary
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import au.com.shiftyjelly.pocketcasts.views.swipe.AddToPlaylistFragmentFactory
-import com.automattic.eventhorizon.EventHorizon
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -48,8 +45,6 @@ class AddToPlaylistViewModelTest {
     private fun createViewModel(): AddToPlaylistViewModel {
         return AddToPlaylistViewModel(
             playlistManager = playlistManager,
-            eventHorizon = EventHorizon(TestEventSink()),
-            source = AddToPlaylistFragmentFactory.Source.Shelf,
             episodeUuids = episodes,
             initialPlaylistTitle = "Title",
         )

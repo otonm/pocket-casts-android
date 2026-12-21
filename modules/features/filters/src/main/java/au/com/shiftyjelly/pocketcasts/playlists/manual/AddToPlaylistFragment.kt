@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.fragment.app.viewModels
 import androidx.fragment.compose.content
 import androidx.navigation.compose.rememberNavController
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.components.AnimatedNonNullVisibility
 import au.com.shiftyjelly.pocketcasts.compose.components.ThemedSnackbarHost
 import au.com.shiftyjelly.pocketcasts.models.to.EpisodeUuidPair
@@ -51,7 +50,6 @@ internal class AddToPlaylistFragment : BaseDialogFragment() {
         extrasProducer = {
             defaultViewModelCreationExtras.withCreationCallback<AddToPlaylistViewModel.Factory> { factory ->
                 factory.create(
-                    source = args.source,
                     episodeUuids = args.uuids,
                     initialPlaylistTitle = getString(LR.string.new_playlist),
                 )
@@ -64,10 +62,6 @@ internal class AddToPlaylistFragment : BaseDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = content {
-        CallOnce {
-            viewModel.trackScreenShown()
-        }
-
         val coroutineScope = rememberCoroutineScope()
         val snackbarHostState = remember { SnackbarHostState() }
         val navController = rememberNavController()
@@ -95,26 +89,22 @@ internal class AddToPlaylistFragment : BaseDialogFragment() {
                     getArtworkUuidsFlow = viewModel::getArtworkUuidsFlow,
                     refreshArtworkUuids = viewModel::refreshArtworkUuids,
                     onClickCreatePlaylist = {
-                        viewModel.trackCreateNewPlaylistTapped()
                         viewModel.createPlaylist()
                     },
                     onChangeEpisodeInPlaylist = { playlist ->
                         if (playlist.canAddOrRemoveEpisodes(uiState.episodeLimit, newEpisodeUuids)) {
                             if (playlist.hasAllEpisodes(newEpisodeUuids)) {
-                                viewModel.trackEpisodeRemoveTapped(playlist)
                                 viewModel.removeFromPlaylist(
                                     playlistUuid = playlist.uuid,
                                     playlistTitle = playlist.title,
                                 )
                             } else {
-                                viewModel.trackEpisodeAddTapped(playlist, isPlaylistFull = false)
                                 viewModel.addToPlaylist(
                                     playlistUuid = playlist.uuid,
                                     playlistTitle = playlist.title,
                                 )
                             }
                         } else {
-                            viewModel.trackEpisodeAddTapped(playlist, isPlaylistFull = true)
                             val message = if (playlist.episodeUuids.size >= uiState.episodeLimit) {
                                 getString(LR.string.playlist_is_full_description)
                             } else if (newEpisodeUuids.size > uiState.episodeLimit) {
@@ -131,7 +121,6 @@ internal class AddToPlaylistFragment : BaseDialogFragment() {
                         }
                     },
                     onClickContinueWithNewPlaylist = {
-                        viewModel.trackNewPlaylistTapped()
                         val canCreatePlaylist = newEpisodeUuids.size <= uiState.episodeLimit
                         if (!canCreatePlaylist && snackbarHostState.currentSnackbarData == null) {
                             coroutineScope.launch {

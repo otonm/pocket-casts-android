@@ -121,7 +121,6 @@ class OptionsFragment : BaseDialogFragment() {
                         title = getString(LR.string.chromecast),
                         iconId = IR.drawable.ic_chrome_cast,
                         onClick = {
-                            viewModel.trackChromeCastTapped()
                             viewModel.startChromeCast()
                             dismiss()
                         },
@@ -133,7 +132,6 @@ class OptionsFragment : BaseDialogFragment() {
                             title = getString(LR.string.playlist_select_episodes),
                             iconId = IR.drawable.ic_playlists_select_episode,
                             onClick = {
-                                viewModel.trackSelectEpisodesTapped()
                                 viewModel.startMultiSelecting()
                                 dismiss()
                             },
@@ -146,7 +144,6 @@ class OptionsFragment : BaseDialogFragment() {
                         description = sortTypeLabel,
                         iconId = IR.drawable.ic_playlists_sort,
                         onClick = {
-                            viewModel.trackSortByTapped()
                             onClickChangeSortType()
                         },
                     ),
@@ -157,7 +154,6 @@ class OptionsFragment : BaseDialogFragment() {
                             title = getString(LR.string.playlist_edit_episodes),
                             iconId = IR.drawable.ic_playlist_edit,
                             onClick = {
-                                viewModel.trackRearrangeEpisodesTapped()
                                 dismiss()
                                 val fragment = EditPlaylistFragment.newInstance(playlist.uuid)
                                 (requireActivity() as FragmentHostListener).showModal(fragment)
@@ -171,7 +167,6 @@ class OptionsFragment : BaseDialogFragment() {
                             title = getString(LR.string.playlist_download_all),
                             iconId = IR.drawable.ic_playlists_download_all,
                             onClick = {
-                                viewModel.trackDownloadAllTapped()
                                 downloadAll(episodeCount)
                                 dismiss()
                             },
@@ -185,7 +180,6 @@ class OptionsFragment : BaseDialogFragment() {
                                 title = getString(LR.string.unarchive_all),
                                 iconId = IR.drawable.ic_unarchive,
                                 onClick = {
-                                    viewModel.trackUnarchiveAllTapped()
                                     viewModel.unarchiveAllEpisodes()
                                     dismiss()
                                 },
@@ -195,7 +189,6 @@ class OptionsFragment : BaseDialogFragment() {
                                 title = getString(LR.string.playlist_archive_all),
                                 iconId = IR.drawable.ic_playlist_archive_all,
                                 onClick = {
-                                    viewModel.trackArchiveAllTapped()
                                     viewModel.archiveAllEpisodes()
                                     dismiss()
                                 },
@@ -208,7 +201,6 @@ class OptionsFragment : BaseDialogFragment() {
                         title = getString(LR.string.playlist_options),
                         iconId = IR.drawable.ic_playlists_options,
                         onClick = {
-                            viewModel.trackFilterOptionsTapped()
                             viewModel.showSettings()
                             dismiss()
                         },
