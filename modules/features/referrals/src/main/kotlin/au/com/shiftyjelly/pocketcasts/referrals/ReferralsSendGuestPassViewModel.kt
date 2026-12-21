@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.referrals
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
 import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionOffer
@@ -84,7 +83,7 @@ class ReferralsSendGuestPassViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             val request = SharingRequest
-                .referralLink(referralCode, offerName, offerDuration, SourceView.REFERRALS)
+                .referralLink(referralCode, offerName, offerDuration)
                 .build()
             sharingClient.share(request)
         }

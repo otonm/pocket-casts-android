@@ -207,7 +207,7 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
                             lifecycleScope.launch {
                                 withContext(NonCancellable) {
                                     val request = SharingRequest
-                                        .episodeFile(podcast, episode, args.source)
+                                        .episodeFile(podcast, episode)
                                         .build()
                                     val response = sharingClient.share(request)
                                     if (!response.isSuccessful && response.feedbackMessage != null) {

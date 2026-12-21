@@ -228,7 +228,7 @@ class ShareClipViewModel @AssistedInject constructor(
         sourceView: SourceView,
     ): SharingRequest {
         return SharingRequest
-            .clipLink(podcast, episode, clipRange, sourceView, platform, cardType)
+            .clipLink(podcast, episode, clipRange, platform, cardType)
             .build()
     }
 
@@ -239,7 +239,7 @@ class ShareClipViewModel @AssistedInject constructor(
         sourceView: SourceView,
     ): SharingRequest {
         return SharingRequest
-            .audioClip(podcast, episode, clipRange, sourceView)
+            .audioClip(podcast, episode, clipRange)
             .build()
     }
 
@@ -253,7 +253,7 @@ class ShareClipViewModel @AssistedInject constructor(
         sourceView: SourceView,
     ): SharingRequest {
         return SharingRequest
-            .videoClip(podcast, episode, clipRange, backgroundAsset, sourceView, platform, cardType)
+            .videoClip(podcast, episode, clipRange, backgroundAsset, platform, cardType)
             .build()
     }
 

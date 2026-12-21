@@ -25,8 +25,8 @@ internal class ShareEpisodeTimestampListener @AssistedInject constructor(
 ) : ShareEpisodeTimestampPageListener {
     override suspend fun onShare(podcast: Podcast, episode: PodcastEpisode, timestamp: Duration, platform: SocialPlatform, cardType: VisualCardType): SharingResponse {
         val builder = when (type) {
-            TimestampType.Episode -> SharingRequest.episodePosition(podcast, episode, timestamp, sourceView, platform, cardType)
-            TimestampType.Bookmark -> SharingRequest.bookmark(podcast, episode, timestamp, sourceView, platform, cardType)
+            TimestampType.Episode -> SharingRequest.episodePosition(podcast, episode, timestamp, platform, cardType)
+            TimestampType.Bookmark -> SharingRequest.bookmark(podcast, episode, timestamp, platform, cardType)
         }
 
         val request = if (platform == SocialPlatform.Instagram) {

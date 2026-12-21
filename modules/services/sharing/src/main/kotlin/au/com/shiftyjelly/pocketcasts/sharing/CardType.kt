@@ -1,25 +1,17 @@
 package au.com.shiftyjelly.pocketcasts.sharing
 
-import com.automattic.eventhorizon.ShareActionCardType
-
 sealed interface CardType {
-    val analyticsValue: ShareActionCardType
 
     data object Vertical : VisualCardType {
         override val aspectRatio = 1.5f
-        override val analyticsValue get() = ShareActionCardType.Vertical
     }
     data object Horizontal : VisualCardType {
         override val aspectRatio = 0.52f
-        override val analyticsValue get() = ShareActionCardType.Horizontal
     }
     data object Square : VisualCardType {
         override val aspectRatio = 1f
-        override val analyticsValue get() = ShareActionCardType.Square
     }
-    data object Audio : CardType {
-        override val analyticsValue get() = ShareActionCardType.Audio
-    }
+    data object Audio : CardType
 
     companion object {
         val entries by lazy(LazyThreadSafetyMode.NONE) {

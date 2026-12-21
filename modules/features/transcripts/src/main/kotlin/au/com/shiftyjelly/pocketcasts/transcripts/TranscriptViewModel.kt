@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.transcripts
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.analytics.experiments.Experiment
 import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
 import au.com.shiftyjelly.pocketcasts.analytics.experiments.Variation
@@ -376,18 +375,12 @@ class TranscriptViewModel @AssistedInject constructor(
 
             val episode = episodeManager.findByUuid(transcript.episodeUuid)
 
-            val sourceView = when (source) {
-                Source.Episode -> SourceView.EPISODE_DETAILS
-                Source.Player -> SourceView.PLAYER
-            }
-
             val request = SharingRequest
                 .transcript(
                     podcastUuid = episode?.podcastUuid.orEmpty(),
                     episodeUuid = transcript.episodeUuid,
                     episodeTitle = episode?.title.orEmpty(),
                     transcript = text,
-                    source = sourceView,
                 )
                 .build()
 

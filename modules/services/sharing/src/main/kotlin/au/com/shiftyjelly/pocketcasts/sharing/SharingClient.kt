@@ -10,12 +10,10 @@ import android.content.Intent.EXTRA_TEXT
 import android.content.Intent.EXTRA_TITLE
 import android.content.Intent.FLAG_ACTIVITY_NEW_TASK
 import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-import android.content.IntentSender
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.core.content.getSystemService
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.deeplink.ReferralsDeepLink
 import au.com.shiftyjelly.pocketcasts.localization.helper.StatsHelper
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -37,16 +35,6 @@ import au.com.shiftyjelly.pocketcasts.utils.toSecondsWithSingleMilli
 import coil3.executeBlocking
 import coil3.imageLoader
 import coil3.toBitmap
-import com.automattic.eventhorizon.EndOfYearShareSourceType
-import com.automattic.eventhorizon.EndOfYearStoryShareEvent
-import com.automattic.eventhorizon.EndOfYearStorySharedEvent
-import com.automattic.eventhorizon.PodcastSharedEvent
-import com.automattic.eventhorizon.ReferralPassSharedEvent
-import com.automattic.eventhorizon.ShareActionCardType
-import com.automattic.eventhorizon.ShareActionPlatformType
-import com.automattic.eventhorizon.ShareActionType
-import com.automattic.eventhorizon.Trackable
-import com.automattic.eventhorizon.TranscriptSharedEvent
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Year
@@ -271,21 +259,13 @@ class SharingClient(
                     append(" #pocketcasts #playback")
                     append(data.year.value)
                 }
-                val pendingIntent = ItemSharedReceiver.intent(
-                    context = context,
-                    event = EndOfYearStorySharedEvent(
-                        from = EndOfYearShareSourceType.Button,
-                        story = data.story.analyticsValue,
-                        currentYear = data.year.value.toLong(),
-                    ),
-                )
                 Intent()
                     .setAction(Intent.ACTION_SEND)
                     .setType("image/png")
                     .setExtraStream(data.screenshot)
                     .putExtra(EXTRA_TEXT, text)
                     .addFlags(FLAG_GRANT_READ_URI_PERMISSION)
-                    .toChooserIntent(pendingIntent.intentSender)
+                    .toChooserIntent()
                     .share()
                 SharingResponse(
                     isSuccessful = true,
@@ -346,8 +326,8 @@ class SharingClient(
         shareStarter.start(context, this)
     }
 
-    private fun Intent.toChooserIntent(sender: IntentSender? = null) = Intent
-        .createChooser(this, context.getString(LR.string.podcasts_share_via), sender)
+    private fun Intent.toChooserIntent() = Intent
+        .createChooser(this, context.getString(LR.string.podcasts_share_via))
         .addFlags(FLAG_ACTIVITY_NEW_TASK)
 
     private suspend fun Intent.setPodcastCover(podcast: Podcast) = apply {
@@ -379,7 +359,6 @@ class SharingClient(
 @ConsistentCopyVisibility
 data class SharingRequest internal constructor(
     val data: Data,
-    val trackable: Trackable,
     val platform: SocialPlatform,
     val cardType: CardType?,
     val backgroundImage: File?,
@@ -387,17 +366,10 @@ data class SharingRequest internal constructor(
     companion object {
         fun podcast(
             podcast: PodcastModel,
-            source: SourceView,
             platform: SocialPlatform,
             cardType: CardType,
         ) = Builder(
             data = Data.Podcast(podcast),
-            trackable = PodcastSharedEvent(
-                source = source.analyticsValue,
-                type = ShareActionType.Podcast,
-                action = platform.analyticsValue,
-                cardType = cardType.analyticsValue,
-            ),
             platform = platform,
             cardType = cardType,
         )
@@ -405,17 +377,10 @@ data class SharingRequest internal constructor(
         fun episode(
             podcast: PodcastModel,
             episode: PodcastEpisode,
-            source: SourceView,
             platform: SocialPlatform,
             cardType: CardType,
         ) = Builder(
             data = Data.Episode(podcast, episode),
-            trackable = PodcastSharedEvent(
-                source = source.analyticsValue,
-                type = ShareActionType.Episode,
-                action = platform.analyticsValue,
-                cardType = cardType.analyticsValue,
-            ),
             platform = platform,
             cardType = cardType,
         )
@@ -424,17 +389,10 @@ data class SharingRequest internal constructor(
             podcast: PodcastModel,
             episode: PodcastEpisode,
             position: Duration,
-            source: SourceView,
             platform: SocialPlatform,
             cardType: CardType,
         ) = Builder(
             data = Data.EpisodePosition(podcast, episode, position, TimestampType.Episode),
-            trackable = PodcastSharedEvent(
-                source = source.analyticsValue,
-                type = ShareActionType.CurrentTime,
-                action = platform.analyticsValue,
-                cardType = cardType.analyticsValue,
-            ),
             platform = platform,
             cardType = cardType,
         )
@@ -443,17 +401,10 @@ data class SharingRequest internal constructor(
             podcast: PodcastModel,
             episode: PodcastEpisode,
             position: Duration,
-            source: SourceView,
             platform: SocialPlatform,
             cardType: CardType,
         ) = Builder(
             data = Data.EpisodePosition(podcast, episode, position, TimestampType.Bookmark),
-            trackable = PodcastSharedEvent(
-                source = source.analyticsValue,
-                type = ShareActionType.BookmarkTime,
-                action = platform.analyticsValue,
-                cardType = cardType.analyticsValue,
-            ),
             platform = platform,
             cardType = cardType,
         )
@@ -461,31 +412,18 @@ data class SharingRequest internal constructor(
         fun episodeFile(
             podcast: Podcast,
             episode: PodcastEpisode,
-            source: SourceView,
         ) = Builder(
             data = Data.EpisodeFile(podcast, episode),
-            trackable = PodcastSharedEvent(
-                source = source.analyticsValue,
-                type = ShareActionType.EpisodeFile,
-                action = ShareActionPlatformType.SystemSheet,
-            ),
         )
 
         fun clipLink(
             podcast: Podcast,
             episode: PodcastEpisode,
             range: Clip.Range,
-            source: SourceView,
             platform: SocialPlatform,
             cardType: CardType,
         ) = Builder(
             data = Data.ClipLink(podcast, episode, range),
-            trackable = PodcastSharedEvent(
-                source = source.analyticsValue,
-                type = ShareActionType.ClipLink,
-                action = platform.analyticsValue,
-                cardType = cardType.analyticsValue,
-            ),
             platform = platform,
             cardType = cardType,
         )
@@ -494,15 +432,8 @@ data class SharingRequest internal constructor(
             podcast: Podcast,
             episode: PodcastEpisode,
             range: Clip.Range,
-            source: SourceView,
         ) = Builder(
             data = Data.ClipAudio(podcast, episode, range),
-            trackable = PodcastSharedEvent(
-                source = source.analyticsValue,
-                type = ShareActionType.ClipAudio,
-                action = ShareActionPlatformType.SystemSheet,
-                cardType = ShareActionCardType.Audio,
-            ),
             platform = More,
             cardType = CardType.Audio,
         )
@@ -512,17 +443,10 @@ data class SharingRequest internal constructor(
             episode: PodcastEpisode,
             range: Clip.Range,
             backgroundImage: File,
-            source: SourceView,
             platform: SocialPlatform,
             cardType: VisualCardType,
         ) = Builder(
             data = Data.ClipVideo(podcast, episode, range),
-            trackable = PodcastSharedEvent(
-                source = source.analyticsValue,
-                type = ShareActionType.ClipVideo,
-                action = platform.analyticsValue,
-                cardType = cardType.analyticsValue,
-            ),
             platform = platform,
             cardType = cardType,
         ).setBackgroundImage(backgroundImage)
@@ -531,13 +455,8 @@ data class SharingRequest internal constructor(
             referralCode: String,
             offerName: String,
             offerDuration: String,
-            source: SourceView,
         ) = Builder(
             data = Data.ReferralLink(referralCode, offerName, offerDuration),
-            trackable = ReferralPassSharedEvent(
-                source = source.analyticsValue,
-                code = referralCode,
-            ),
         )
 
         fun endOfYearStory(
@@ -546,10 +465,6 @@ data class SharingRequest internal constructor(
             screenshot: File,
         ) = Builder(
             data = Data.EndOfYearStory(story, year, screenshot),
-            trackable = EndOfYearStoryShareEvent(
-                story = story.analyticsValue,
-                currentYear = year.value.toLong(),
-            ),
         )
 
         fun transcript(
@@ -557,20 +472,13 @@ data class SharingRequest internal constructor(
             episodeUuid: String,
             episodeTitle: String,
             transcript: String,
-            source: SourceView,
         ) = Builder(
             data = Data.Transcript(episodeUuid, episodeTitle, transcript),
-            trackable = TranscriptSharedEvent(
-                source = source.analyticsValue,
-                podcastUuid = podcastUuid,
-                episodeUuid = episodeUuid,
-            ),
         )
     }
 
     class Builder internal constructor(
         private val data: Data,
-        private val trackable: Trackable,
         private val platform: SocialPlatform = More,
         private val cardType: CardType? = null,
     ) {
@@ -582,7 +490,6 @@ data class SharingRequest internal constructor(
 
         fun build() = SharingRequest(
             data = data,
-            trackable = trackable,
             platform = platform,
             cardType = cardType,
             backgroundImage = backgroundImage,
