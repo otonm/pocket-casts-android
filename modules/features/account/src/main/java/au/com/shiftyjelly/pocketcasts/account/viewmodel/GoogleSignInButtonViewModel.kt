@@ -23,12 +23,6 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.extensions.isGooglePlayServicesAvailableSuccess
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.LoginIdentityType
-import com.automattic.eventhorizon.OnboardingFlowType
-import com.automattic.eventhorizon.SetupAccountButtonTappedEvent
-import com.automattic.eventhorizon.SetupAccountButtonType
-import com.automattic.eventhorizon.SsoStartedEvent
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -43,7 +37,6 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class GoogleSignInButtonViewModel @Inject constructor(
-    private val eventHorizon: EventHorizon,
     @ApplicationContext private val context: Context,
     private val podcastManager: PodcastManager,
     private val syncManager: SyncManager,
@@ -67,19 +60,7 @@ class GoogleSignInButtonViewModel @Inject constructor(
         activity: Activity,
         onLegacySignInIntent: (Intent) -> Unit,
     ) {
-        if (flow != null) {
-            eventHorizon.track(
-                SsoStartedEvent(
-                    source = LoginIdentityType.Google,
-                ),
-            )
-            eventHorizon.track(
-                SetupAccountButtonTappedEvent(
-                    flow = flow.analyticsValue,
-                    button = SetupAccountButtonType.ContinueWithGoogle,
-                ),
-            )
-        } else if (!Util.isAutomotive(context)) {
+        if (flow == null && !Util.isAutomotive(context)) {
             throw IllegalArgumentException("OnboardingFlow must be provided for non-automotive devices")
         }
 
@@ -103,7 +84,6 @@ class GoogleSignInButtonViewModel @Inject constructor(
 
                     signInWithGoogleToken(
                         idToken = googleIdTokenCredential.idToken,
-                        flow = flow,
                         onSuccess = onSuccess,
                         onError = onError,
                     )
@@ -141,7 +121,6 @@ class GoogleSignInButtonViewModel @Inject constructor(
      */
     fun onGoogleLegacySignInResult(
         result: ActivityResult,
-        flow: OnboardingFlow?,
         onSuccess: (GoogleSignInState, Subscription?) -> Unit,
         onError: () -> Unit,
     ) {
@@ -151,7 +130,6 @@ class GoogleSignInButtonViewModel @Inject constructor(
                 val idToken = credential.googleIdToken ?: throw Exception("Unable to sign in because no token was returned.")
                 signInWithGoogleToken(
                     idToken = idToken,
-                    flow = flow,
                     onSuccess = onSuccess,
                     onError = onError,
                 )
@@ -168,14 +146,12 @@ class GoogleSignInButtonViewModel @Inject constructor(
 
     private suspend fun signInWithGoogleToken(
         idToken: String,
-        flow: OnboardingFlow?,
         onSuccess: (GoogleSignInState, Subscription?) -> Unit,
         onError: suspend () -> Unit,
     ) {
         val authResult = syncManager.loginWithGoogle(
             idToken = idToken,
             signInSource = SignInSource.UserInitiated.Onboarding,
-            flow = flow?.analyticsValue ?: OnboardingFlowType.Unknown,
         )
 
         when (authResult) {

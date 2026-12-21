@@ -109,11 +109,10 @@ private fun Content(
     val rootDestination = OnboardingFlowRoutes.startDestination(flow)
 
     NavHost(navController, rootDestination) {
-        importFlowGraph(theme, navController, flow, onUpdateSystemBars)
+        importFlowGraph(theme, navController, onUpdateSystemBars)
 
         onboardingRecommendationsFlowGraph(
             theme,
-            flow = flow,
             onBackPress = {
                 navController.popBackStack()
             },

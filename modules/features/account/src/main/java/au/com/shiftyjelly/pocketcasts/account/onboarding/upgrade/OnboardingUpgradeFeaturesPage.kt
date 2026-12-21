@@ -72,7 +72,6 @@ import au.com.shiftyjelly.pocketcasts.account.onboarding.components.UpgradeFeatu
 import au.com.shiftyjelly.pocketcasts.account.onboarding.upgrade.OnboardingUpgradeHelper.UpgradeRowButton
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingUpgradeFeaturesState
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingUpgradeFeaturesViewModel
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationIconButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
 import au.com.shiftyjelly.pocketcasts.compose.bars.custom
@@ -88,7 +87,6 @@ import au.com.shiftyjelly.pocketcasts.compose.images.SubscriptionBadge
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
 import au.com.shiftyjelly.pocketcasts.images.R as IR
@@ -101,29 +99,12 @@ private const val MIN_SCREEN_WIDTH_FOR_HORIZONTAL_DISPLAY = 400
 internal fun OnboardingUpgradeFeaturesPage(
     viewModel: OnboardingUpgradeFeaturesViewModel,
     state: OnboardingUpgradeFeaturesState,
-    flow: OnboardingFlow,
     source: OnboardingUpgradeSource,
     onBackPress: () -> Unit,
     onClickSubscribe: (showUpgradeBottomSheet: Boolean) -> Unit,
     onNotNowPress: () -> Unit,
     onUpdateSystemBars: (SystemBarsStyles) -> Unit,
 ) {
-    @Suppress("NAME_SHADOWING")
-    val onNotNowPress = {
-        viewModel.onNotNow(flow, source)
-        onNotNowPress()
-    }
-
-    @Suppress("NAME_SHADOWING")
-    val onBackPress = {
-        viewModel.onDismiss(flow, source)
-        onBackPress()
-    }
-
-    CallOnce {
-        viewModel.onShown(flow, source)
-    }
-
     val pocketCastsTheme = MaterialTheme.theme
     LaunchedEffect(onUpdateSystemBars) {
         val statusBar = SystemBarStyle.custom(Color.Transparent, pocketCastsTheme.isDark)
@@ -146,11 +127,8 @@ internal fun OnboardingUpgradeFeaturesPage(
                 },
                 state = state,
                 source = source,
-                onChangeSelectedPlan = { viewModel.changeBillingCycle(it.billingCycle, source) },
+                onChangeSelectedPlan = { viewModel.changeBillingCycle(it.billingCycle) },
                 onSubscribePress = { onClickSubscribe(false) },
-                onClickPrivacyPolicy = { viewModel.onPrivacyPolicyPressed(source) },
-                onClickTermsAndConditions = { viewModel.onTermsAndConditionsPressed(source) },
-                onClickSeeAllFeatures = { viewModel.onReportSeeAllFeaturesPressed(source) },
             )
         }
 
@@ -175,8 +153,6 @@ private fun UpgradeLayout(
     onChangeBillingCycle: (BillingCycle) -> Unit,
     onChangeSubscriptionTier: (SubscriptionTier) -> Unit,
     onClickSubscribe: () -> Unit,
-    onClickPrivacyPolicy: () -> Unit,
-    onClickTermsAndConditions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -276,8 +252,6 @@ private fun UpgradeLayout(
                             modifier = Modifier.focusRequester(focusPager),
                             state = state,
                             onChangeSubscriptionTier = onChangeSubscriptionTier,
-                            onPrivacyPolicyClick = onClickPrivacyPolicy,
-                            onTermsAndConditionsClick = onClickTermsAndConditions,
                         )
                     }
 
@@ -333,8 +307,6 @@ fun FeatureCards(
     state: OnboardingUpgradeFeaturesState.Loaded,
     onChangeSubscriptionTier: (SubscriptionTier) -> Unit,
     modifier: Modifier = Modifier,
-    onPrivacyPolicyClick: () -> Unit = {},
-    onTermsAndConditionsClick: () -> Unit = {},
 ) {
     val subscriptionPlans = state.availablePlans.filter { it.key.billingCycle == state.selectedPlan.key.billingCycle }
     HorizontalPagerWrapper(
@@ -348,8 +320,6 @@ fun FeatureCards(
     ) { index, pagerHeight, focusRequester ->
         FeatureCard(
             subscriptionPlan = subscriptionPlans[index],
-            onPrivacyPolicyClick = onPrivacyPolicyClick,
-            onTermsAndConditionsClick = onTermsAndConditionsClick,
             modifier = if (pagerHeight > 0) {
                 Modifier.height(pagerHeight.pxToDp(LocalContext.current).dp)
             } else {
@@ -367,8 +337,6 @@ private val secondaryTextColor = Color(0xFF6F7580)
 private fun FeatureCard(
     subscriptionPlan: OnboardingSubscriptionPlan,
     modifier: Modifier = Modifier,
-    onPrivacyPolicyClick: () -> Unit = {},
-    onTermsAndConditionsClick: () -> Unit = {},
 ) {
     Card(
         shape = RoundedCornerShape(24.dp),
@@ -471,8 +439,6 @@ private fun FeatureCard(
                     color = secondaryTextColor,
                     textAlign = TextAlign.Start,
                     lineHeight = 18.sp,
-                    onPrivacyPolicyClick = onPrivacyPolicyClick,
-                    onTermsAndConditionsClick = onTermsAndConditionsClick,
                 )
             }
         }

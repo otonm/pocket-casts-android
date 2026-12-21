@@ -4,13 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.repositories.categories.CategoriesManager
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.OnboardingInterestsCategorySelectedEvent
-import com.automattic.eventhorizon.OnboardingInterestsContinueTappedEvent
-import com.automattic.eventhorizon.OnboardingInterestsNotNowTappedEvent
-import com.automattic.eventhorizon.OnboardingInterestsShowMoreTappedEvent
-import com.automattic.eventhorizon.OnboardingInterestsShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +15,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @HiltViewModel
 class OnboardingInterestsViewModel @Inject constructor(
     private val categoriesManager: CategoriesManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -37,32 +29,11 @@ class OnboardingInterestsViewModel @Inject constructor(
         fetchCategories()
     }
 
-    fun onShow(flow: OnboardingFlow) {
-        eventHorizon.track(
-            OnboardingInterestsShownEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun skipSelection(flow: OnboardingFlow) {
-        eventHorizon.track(
-            OnboardingInterestsNotNowTappedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
+    fun skipSelection() {
         categoriesManager.setInterestCategories(emptySet())
     }
 
-    fun updateSelectedCategory(category: DiscoverCategory, isSelected: Boolean, flow: OnboardingFlow) {
-        eventHorizon.track(
-            OnboardingInterestsCategorySelectedEvent(
-                flow = flow.analyticsValue,
-                categoryId = category.id.toLong(),
-                name = category.name,
-                isSelected = isSelected,
-            ),
-        )
+    fun updateSelectedCategory(category: DiscoverCategory, isSelected: Boolean) {
         _state.update {
             it.copy(
                 selectedCategories = if (isSelected) {
@@ -74,12 +45,7 @@ class OnboardingInterestsViewModel @Inject constructor(
         }
     }
 
-    fun showMore(flow: OnboardingFlow) {
-        eventHorizon.track(
-            OnboardingInterestsShowMoreTappedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
+    fun showMore() {
         _state.update {
             it.copy(
                 displayedCategories = it.allCategories,
@@ -87,13 +53,7 @@ class OnboardingInterestsViewModel @Inject constructor(
         }
     }
 
-    fun saveInterests(flow: OnboardingFlow) {
-        eventHorizon.track(
-            OnboardingInterestsContinueTappedEvent(
-                flow = flow.analyticsValue,
-                categories = _state.value.selectedCategories.joinToString(separator = ", ") { it.name },
-            ),
-        )
+    fun saveInterests() {
         categoriesManager.setInterestCategories(_state.value.selectedCategories)
     }
 

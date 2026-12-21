@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import au.com.shiftyjelly.pocketcasts.account.onboarding.components.InterestCategoryPill
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
 import au.com.shiftyjelly.pocketcasts.compose.bars.singleAuto
 import au.com.shiftyjelly.pocketcasts.compose.bars.transparent
@@ -45,7 +44,6 @@ import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -53,7 +51,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @Composable
 fun OnboardingInterestsPage(
     theme: Theme.ThemeType,
-    flow: OnboardingFlow,
     onBackPress: () -> Unit,
     onShowRecommendations: () -> Unit,
     onUpdateSystemBars: (SystemBarsStyles) -> Unit,
@@ -70,10 +67,6 @@ fun OnboardingInterestsPage(
         onUpdateSystemBars(SystemBarsStyles(statusBar, navigationBar))
     }
 
-    CallOnce {
-        viewModel.onShow(flow)
-    }
-
     BackHandler {
         onBackPress()
     }
@@ -85,19 +78,18 @@ fun OnboardingInterestsPage(
             viewModel.updateSelectedCategory(
                 category = category,
                 isSelected = isSelected,
-                flow = flow,
             )
         },
         onContinuePress = {
-            viewModel.saveInterests(flow)
+            viewModel.saveInterests()
             onShowRecommendations()
         },
         onNotNowPress = {
-            viewModel.skipSelection(flow)
+            viewModel.skipSelection()
             onShowRecommendations()
         },
         onShowMoreCategories = {
-            viewModel.showMore(flow)
+            viewModel.showMore()
         },
     )
 }

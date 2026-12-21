@@ -12,14 +12,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionMana
 import au.com.shiftyjelly.pocketcasts.repositories.sync.LoginResult
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SignInSource
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.extensions.isGooglePlayServicesAvailableSuccess
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SigninButtonTappedEvent
-import com.automattic.eventhorizon.SigninDismissedEvent
-import com.automattic.eventhorizon.SigninForgotPasswordTappedEvent
-import com.automattic.eventhorizon.SigninShownEvent
 import com.google.android.gms.common.GoogleApiAvailability
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,7 +29,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @HiltViewModel
 class OnboardingLogInViewModel @Inject constructor(
-    private val eventHorizon: EventHorizon,
     private val podcastManager: PodcastManager,
     private val subscriptionManager: SubscriptionManager,
     private val syncManager: SyncManager,
@@ -64,22 +57,6 @@ class OnboardingLogInViewModel @Inject constructor(
 
     fun updatePassword(password: String) {
         _state.update { it.copy(password = password) }
-    }
-
-    fun onSignInButtonTapped(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SigninButtonTappedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onForgotPasswordTapped(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SigninForgotPasswordTappedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
     }
 
     fun logIn(onSuccessfulLogin: (Subscription?) -> Unit) {
@@ -122,14 +99,6 @@ class OnboardingLogInViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    fun onShown() {
-        eventHorizon.track(SigninShownEvent(redirectPath = "none"))
-    }
-
-    fun onBackPressed() {
-        eventHorizon.track(SigninDismissedEvent)
     }
 }
 

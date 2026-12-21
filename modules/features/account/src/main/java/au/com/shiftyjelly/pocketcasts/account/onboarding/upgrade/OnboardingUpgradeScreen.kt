@@ -107,9 +107,6 @@ fun OnboardingUpgradeScreen(
     onClosePress: () -> Unit,
     onSubscribePress: () -> Unit,
     onChangeSelectedPlan: (SubscriptionPlan) -> Unit,
-    onClickPrivacyPolicy: () -> Unit,
-    onClickTermsAndConditions: () -> Unit,
-    onClickSeeAllFeatures: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
@@ -126,9 +123,6 @@ fun OnboardingUpgradeScreen(
                 onClosePress = onClosePress,
                 onSubscribePress = onSubscribePress,
                 onChangeSelectedPlan = onChangeSelectedPlan,
-                onClickPrivacyPolicy = onClickPrivacyPolicy,
-                onClickTermsAndConditions = onClickTermsAndConditions,
-                onClickSeeAllFeatures = onClickSeeAllFeatures,
             )
         } else {
             RegularUpgradeScreen(
@@ -137,9 +131,6 @@ fun OnboardingUpgradeScreen(
                 onClosePress = onClosePress,
                 onSubscribePress = onSubscribePress,
                 onChangeSelectedPlan = onChangeSelectedPlan,
-                onClickPrivacyPolicy = onClickPrivacyPolicy,
-                onClickTermsAndConditions = onClickTermsAndConditions,
-                onClickSeeAllFeatures = onClickSeeAllFeatures,
             )
         }
     }
@@ -152,9 +143,6 @@ private fun CompactHeightUpscaledFontUpgradeScreen(
     onClosePress: () -> Unit,
     onSubscribePress: () -> Unit,
     onChangeSelectedPlan: (SubscriptionPlan) -> Unit,
-    onClickPrivacyPolicy: () -> Unit,
-    onClickTermsAndConditions: () -> Unit,
-    onClickSeeAllFeatures: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -193,7 +181,6 @@ private fun CompactHeightUpscaledFontUpgradeScreen(
                     content.toComponent(
                         index = index,
                         scrollToNext = scrollToNext,
-                        onClickSeeAllFeatures = onClickSeeAllFeatures,
                         modifier = Modifier
                             .height(IntrinsicSize.Min)
                             .padding(top = if (index == 0) 32.dp else 0.dp)
@@ -215,8 +202,6 @@ private fun CompactHeightUpscaledFontUpgradeScreen(
                         onChangeSelectedPlan(it)
                     },
                     onClickSubscribe = onSubscribePress,
-                    onPrivacyPolicyClick = onClickPrivacyPolicy,
-                    onTermsAndConditionsClick = onClickTermsAndConditions,
                     selfFocusRequester = FocusRequester.Default,
                     upFocusRequester = FocusRequester.Default,
                 )
@@ -244,9 +229,6 @@ private fun RegularUpgradeScreen(
     onClosePress: () -> Unit,
     onSubscribePress: () -> Unit,
     onChangeSelectedPlan: (SubscriptionPlan) -> Unit,
-    onClickPrivacyPolicy: () -> Unit,
-    onClickTermsAndConditions: () -> Unit,
-    onClickSeeAllFeatures: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (contentFocusRequester, footerFocusRequester) = remember { FocusRequester.createRefs() }
@@ -271,7 +253,6 @@ private fun RegularUpgradeScreen(
                 plan = state.selectedBasePlan,
                 source = source,
             ),
-            onClickSeeAllFeatures = onClickSeeAllFeatures,
             selfFocusRequester = contentFocusRequester,
             downFocusRequester = footerFocusRequester,
         )
@@ -285,8 +266,6 @@ private fun RegularUpgradeScreen(
                 onChangeSelectedPlan(it)
             },
             onClickSubscribe = onSubscribePress,
-            onPrivacyPolicyClick = onClickPrivacyPolicy,
-            onTermsAndConditionsClick = onClickTermsAndConditions,
             selfFocusRequester = footerFocusRequester,
             upFocusRequester = contentFocusRequester,
         )
@@ -299,8 +278,6 @@ private fun UpgradeFooter(
     onSelectedChange: (SubscriptionPlan) -> Unit,
     selectedOnboardingPlan: OnboardingSubscriptionPlan,
     onClickSubscribe: () -> Unit,
-    onPrivacyPolicyClick: () -> Unit,
-    onTermsAndConditionsClick: () -> Unit,
     upFocusRequester: FocusRequester,
     selfFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
@@ -358,8 +335,6 @@ private fun UpgradeFooter(
                     .padding(bottom = 12.dp),
                 color = MaterialTheme.theme.colors.secondaryText02,
                 textAlign = TextAlign.Center,
-                onPrivacyPolicyClick = onPrivacyPolicyClick,
-                onTermsAndConditionsClick = onTermsAndConditionsClick,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
             )
@@ -371,8 +346,6 @@ private fun UpgradeFooter(
                     .padding(bottom = 12.dp),
                 color = MaterialTheme.theme.colors.secondaryText02,
                 textAlign = TextAlign.Center,
-                onPrivacyPolicyClick = onPrivacyPolicyClick,
-                onTermsAndConditionsClick = onTermsAndConditionsClick,
                 fontSize = 11.sp,
                 lineHeight = 12.sp,
                 fontWeight = FontWeight.W600,
@@ -635,7 +608,6 @@ private fun UpgradeContent(
     pages: List<UpgradePagerContent>,
     selfFocusRequester: FocusRequester,
     downFocusRequester: FocusRequester,
-    onClickSeeAllFeatures: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -686,7 +658,7 @@ private fun UpgradeContent(
                         scrollState.animateScrollTo(((index + 1) % pages.size) * contentHeight)
                     }
                 }
-                content.toComponent(index = index, scrollToNext = scrollToNext, modifier = baseModifier, onClickSeeAllFeatures = onClickSeeAllFeatures)()
+                content.toComponent(index = index, scrollToNext = scrollToNext, modifier = baseModifier)()
             }
         }
         Box(
@@ -721,7 +693,6 @@ private fun UpgradeContent(
 private fun UpgradePagerContent.toComponent(
     index: Int,
     scrollToNext: () -> Unit,
-    onClickSeeAllFeatures: () -> Unit,
     modifier: Modifier = Modifier,
 ): @Composable () -> Unit {
     val topPaddingForGenericContent = if (index != 0) 16.dp else 0.dp
@@ -736,10 +707,7 @@ private fun UpgradePagerContent.toComponent(
                         top = topPaddingForGenericContent,
                     ),
                 features = this,
-                onCtaClick = {
-                    onClickSeeAllFeatures()
-                    scrollToNext()
-                },
+                onCtaClick = scrollToNext,
             )
 
             is UpgradePagerContent.TrialSchedule -> ScheduleContent(
@@ -751,58 +719,37 @@ private fun UpgradePagerContent.toComponent(
                         top = topPaddingForGenericContent,
                     ),
                 trialSchedule = this,
-                onCtaClick = {
-                    onClickSeeAllFeatures()
-                    scrollToNext()
-                },
+                onCtaClick = scrollToNext,
             )
 
             is UpgradePagerContent.Folders -> FoldersUpgradeContent(
                 modifier = modifier,
-                onCtaClick = {
-                    onClickSeeAllFeatures()
-                    scrollToNext()
-                },
+                onCtaClick = scrollToNext,
             )
 
             is UpgradePagerContent.Bookmarks -> BookmarksUpgradeContent(
                 modifier = modifier,
-                onCtaClick = {
-                    onClickSeeAllFeatures()
-                    scrollToNext()
-                },
+                onCtaClick = scrollToNext,
             )
 
             is UpgradePagerContent.Blogs -> BlogsUpgradeContent(
                 modifier = modifier,
-                onCtaClick = {
-                    onClickSeeAllFeatures()
-                    scrollToNext()
-                },
+                onCtaClick = scrollToNext,
             )
 
             is UpgradePagerContent.Shuffle -> ShuffleUpgradeContent(
                 modifier = modifier,
-                onCtaClick = {
-                    onClickSeeAllFeatures()
-                    scrollToNext()
-                },
+                onCtaClick = scrollToNext,
             )
 
             is UpgradePagerContent.PreselectChapters -> PreselectChaptersUpgradeContent(
                 modifier = modifier,
-                onCtaClick = {
-                    onClickSeeAllFeatures()
-                    scrollToNext()
-                },
+                onCtaClick = scrollToNext,
             )
 
             is UpgradePagerContent.EpisodeChat -> EpisodeChatUpgradeContent(
                 modifier = modifier,
-                onCtaClick = {
-                    onClickSeeAllFeatures()
-                    scrollToNext()
-                },
+                onCtaClick = scrollToNext,
             )
         }
     }
@@ -1129,11 +1076,8 @@ private fun PreviewOnboardingUpgradeScreen(
             modifier = Modifier.fillMaxSize(),
             onSubscribePress = {},
             onClosePress = {},
-            onClickPrivacyPolicy = {},
-            onClickTermsAndConditions = {},
             onChangeSelectedPlan = {},
             source = OnboardingUpgradeSource.ACCOUNT_DETAILS,
-            onClickSeeAllFeatures = {},
         )
     }
 }
@@ -1158,11 +1102,8 @@ private fun PreviewOnboardingUpgradeScreenSmall(
             modifier = Modifier.fillMaxSize(),
             onSubscribePress = {},
             onClosePress = {},
-            onClickPrivacyPolicy = {},
-            onClickTermsAndConditions = {},
             onChangeSelectedPlan = {},
             source = OnboardingUpgradeSource.ACCOUNT_DETAILS,
-            onClickSeeAllFeatures = {},
         )
     }
 }

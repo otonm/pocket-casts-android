@@ -2,17 +2,12 @@ package au.com.shiftyjelly.pocketcasts.account.viewmodel
 
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsController
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.LoginResult
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SignInSource
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.utils.Util
-import com.automattic.eventhorizon.AccountUpdatedDismissedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.NewsletterOptInChangedEvent
-import com.automattic.eventhorizon.NewsletterSourceType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -22,8 +17,6 @@ class CreateAccountViewModel
 @Inject constructor(
     private val syncManager: SyncManager,
     private val settings: Settings,
-    private val analyticsController: AnalyticsController,
-    private val eventHorizon: EventHorizon,
     private val podcastManager: PodcastManager,
 ) : AccountViewModel() {
 
@@ -86,12 +79,6 @@ class CreateAccountViewModel
     }
 
     fun updateNewsletter(isChecked: Boolean) {
-        eventHorizon.track(
-            NewsletterOptInChangedEvent(
-                source = NewsletterSourceType.AccountUpdated,
-                enabled = isChecked,
-            ),
-        )
         newsletter.value = isChecked
         newsletter.value?.let {
             settings.marketingOptIn.set(it, updateModifiedAt = true)
@@ -135,7 +122,6 @@ class CreateAccountViewModel
         viewModelScope.launch {
             when (val result = syncManager.createUserWithEmailAndPassword(emailString, passwordString, SignInSource.UserInitiated.SignInViewModel)) {
                 is LoginResult.Success -> {
-                    analyticsController.refreshMetadata()
                     podcastManager.refreshPodcastsAfterSignIn()
                     createAccountState.postValue(CreateAccountState.AccountCreated)
                 }
@@ -147,10 +133,6 @@ class CreateAccountViewModel
                 }
             }
         }
-    }
-
-    fun onCloseDoneForm() {
-        eventHorizon.track(AccountUpdatedDismissedEvent)
     }
 }
 

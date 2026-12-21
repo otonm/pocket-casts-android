@@ -67,7 +67,6 @@ fun OnboardingRecommendationsSearchPage(
     }
 
     BackHandler {
-        viewModel.onBackPressed()
         onBackPress()
     }
 
@@ -80,7 +79,6 @@ fun OnboardingRecommendationsSearchPage(
         ThemedTopAppBar(
             title = stringResource(LR.string.onboarding_find_podcasts),
             onNavigationClick = {
-                viewModel.onBackPressed()
                 onBackPress()
             },
         )

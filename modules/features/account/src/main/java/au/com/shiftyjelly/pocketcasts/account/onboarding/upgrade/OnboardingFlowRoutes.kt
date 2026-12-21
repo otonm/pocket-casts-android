@@ -17,14 +17,11 @@ import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingGetStartedPag
 import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingLoginOrSignUpPage
 import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingLoginPage
 import au.com.shiftyjelly.pocketcasts.account.onboarding.recommendations.OnboardingRecommendationsFlow
-import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingAccountBenefitsViewModel
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingCreateAccountViewModel
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingLogInViewModel
-import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingLoginOrSignUpViewModel
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingUpgradeFeaturesState
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingUpgradeFeaturesViewModel
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
@@ -163,13 +160,9 @@ object OnboardingFlowRoutes {
         }
 
         composable(ROUTE_INTRO_CAROUSEL) {
-            val viewModel: OnboardingLoginOrSignUpViewModel = hiltViewModel()
             OnboardingGetStartedPage(
-                viewModel = viewModel,
                 displayTheme = theme,
-                flow = flow,
                 onGetStartedClick = {
-                    viewModel.onGetStartedClicked(flow)
                     if (flow is OnboardingFlow.Upsell || flow is OnboardingFlow.LoggedOut) {
                         navController.navigate(ROUTE_SIGN_UP)
                     } else {
@@ -177,7 +170,6 @@ object OnboardingFlowRoutes {
                     }
                 },
                 onLoginClick = {
-                    viewModel.onLoginClicked(flow)
                     navController.navigate(ROUTE_LOG_IN)
                 },
                 onUpdateSystemBars = onUpdateSystemBars,
@@ -198,7 +190,6 @@ object OnboardingFlowRoutes {
                 },
                 onSkip = finishOnboardingFlow,
                 onCreateAccount = {
-                    viewModel.onSignUpEmailPressed(flow)
                     navController.navigate(CREATE_FREE_ACCOUNT)
                 },
                 onUpdateSystemBars = onUpdateSystemBars,
@@ -210,7 +201,6 @@ object OnboardingFlowRoutes {
                     }
                 },
                 onClickLogin = {
-                    viewModel.onLogInPressed(flow)
                     navController.navigate(ROUTE_LOG_IN)
                 },
             )
@@ -219,7 +209,6 @@ object OnboardingFlowRoutes {
         composable(CREATE_FREE_ACCOUNT) {
             OnboardingCreateAccountPage(
                 theme = theme,
-                flow = flow,
                 onBackPress = { navController.popBackStack() },
                 onCreateAccount = onAccountCreated,
                 onUpdateSystemBars = onUpdateSystemBars,
@@ -260,30 +249,18 @@ object OnboardingFlowRoutes {
         }
 
         composable(ENCOURAGE_FREE_ACCOUNT) {
-            val viewModel = hiltViewModel<OnboardingAccountBenefitsViewModel>()
-
-            CallOnce {
-                viewModel.onScreenShown()
-            }
-
             AppTheme(theme) {
                 AccountBenefitsPage(
                     mainCtaColor = MaterialTheme.theme.colors.primaryInteractive01,
                     mainCtaLabel = stringResource(LR.string.onboarding_create_account),
                     onGetStartedClick = {
-                        viewModel.onGetStartedClick()
                         navController.navigate(ROUTE_SIGN_UP)
                     },
                     onLogIn = {
-                        viewModel.onLogInClick()
                         navController.navigate(ROUTE_LOG_IN)
                     },
                     onClose = {
-                        viewModel.onDismissClick()
                         exitOnboarding(OnboardingExitInfo.Simple)
-                    },
-                    onShowBenefit = { benefit ->
-                        viewModel.onBenefitShown(benefit.analyticsValue)
                     },
                     modifier = Modifier.fillMaxSize(),
                 )

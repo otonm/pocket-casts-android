@@ -7,15 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
-import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingImportViewModel
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
 import au.com.shiftyjelly.pocketcasts.repositories.opml.OpmlImportTask
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import kotlinx.coroutines.flow.map
 import au.com.shiftyjelly.pocketcasts.images.R as IR
@@ -27,7 +24,6 @@ object OnboardingImportFlow {
     fun NavGraphBuilder.importFlowGraph(
         theme: Theme.ThemeType,
         navController: NavController,
-        flow: OnboardingFlow,
         onUpdateSystemBars: (SystemBarsStyles) -> Unit,
     ) {
         navigation(
@@ -35,24 +31,18 @@ object OnboardingImportFlow {
             startDestination = NavigationRoutes.START,
         ) {
             composable(NavigationRoutes.START) {
-                val viewModel = hiltViewModel<OnboardingImportViewModel>()
                 OnboardingImportStartPage(
                     theme = theme,
-                    onShow = { viewModel.onImportStartPageShown(flow) },
                     onCastboxClick = {
-                        viewModel.onAppSelected(flow, AnalyticsProps.CASTBOX)
                         navController.navigate(NavigationRoutes.CASTBOX)
                     },
                     onOtherAppsClick = {
-                        viewModel.onAppSelected(flow, AnalyticsProps.OTHER_APPS)
                         navController.navigate(NavigationRoutes.OTHER_APPS)
                     },
                     onImportFromUrlClick = {
-                        viewModel.onAppSelected(flow, AnalyticsProps.OPML_FROM_URL)
                         navController.navigate(NavigationRoutes.OPML_FROM_URL)
                     },
                     onBackPress = {
-                        viewModel.onImportDismissed(flow)
                         navController.popBackStack()
                     },
                     onUpdateSystemBars = onUpdateSystemBars,
@@ -60,7 +50,6 @@ object OnboardingImportFlow {
             }
 
             composable(NavigationRoutes.CASTBOX) {
-                val viewModel = hiltViewModel<OnboardingImportViewModel>()
                 OnboardingImportFrom(
                     theme = theme,
                     drawableRes = IR.drawable.castbox,
@@ -73,12 +62,7 @@ object OnboardingImportFlow {
                         stringResource(LR.string.onboarding_import_from_castbox_step_5),
                     ),
                     buttonText = stringResource(LR.string.onboarding_import_from_castbox_open),
-                    buttonClick = openCastboxFun()?.let { function ->
-                        {
-                            viewModel.onOpenApp(flow, AnalyticsProps.CASTBOX)
-                            function()
-                        }
-                    },
+                    buttonClick = openCastboxFun(),
                     onBackPress = { navController.popBackStack() },
                     onUpdateSystemBars = onUpdateSystemBars,
                 )
@@ -140,10 +124,4 @@ private object NavigationRoutes {
     const val CASTBOX = "castbox"
     const val OTHER_APPS = "otherApps"
     const val OPML_FROM_URL = "opmlFromUrl"
-}
-
-private object AnalyticsProps {
-    const val CASTBOX = "castbox"
-    const val OTHER_APPS = "other_apps"
-    const val OPML_FROM_URL = "opml_from_url"
 }

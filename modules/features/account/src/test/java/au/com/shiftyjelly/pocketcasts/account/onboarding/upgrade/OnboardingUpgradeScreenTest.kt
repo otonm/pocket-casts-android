@@ -101,9 +101,6 @@ class OnboardingUpgradeScreenTest {
                         onClosePress = {},
                         onSubscribePress = {},
                         onChangeSelectedPlan = {},
-                        onClickPrivacyPolicy = {},
-                        onClickTermsAndConditions = {},
-                        onClickSeeAllFeatures = {},
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

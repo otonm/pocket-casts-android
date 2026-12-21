@@ -22,18 +22,6 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSourc
 import au.com.shiftyjelly.pocketcasts.utils.extensions.getYearlyPlanWithFeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlusPromotionDetailsTappedEvent
-import com.automattic.eventhorizon.PlusPromotionDismissedEvent
-import com.automattic.eventhorizon.PlusPromotionNotNowButtonTappedEvent
-import com.automattic.eventhorizon.PlusPromotionPrivacyPolicyTappedEvent
-import com.automattic.eventhorizon.PlusPromotionShownEvent
-import com.automattic.eventhorizon.PlusPromotionSubscriptionFrequencyChangedEvent
-import com.automattic.eventhorizon.PlusPromotionSubscriptionTierChangedEvent
-import com.automattic.eventhorizon.PlusPromotionTermsAndConditionsTappedEvent
-import com.automattic.eventhorizon.PlusPromotionUpgradeButtonTappedEvent
-import com.automattic.eventhorizon.SelectPaymentFrequencyDismissedEvent
-import com.automattic.eventhorizon.SelectPaymentFrequencyShownEvent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -47,7 +35,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel(assistedFactory = OnboardingUpgradeFeaturesViewModel.Factory::class)
 class OnboardingUpgradeFeaturesViewModel @AssistedInject constructor(
     private val paymentClient: PaymentClient,
-    private val eventHorizon: EventHorizon,
     private val notificationManager: NotificationManager,
     private val experimentProvider: ExperimentProvider,
     @Assisted private val flow: OnboardingFlow,
@@ -102,28 +89,14 @@ class OnboardingUpgradeFeaturesViewModel @AssistedInject constructor(
         }
     }
 
-    fun changeBillingCycle(billingCycle: BillingCycle, source: OnboardingUpgradeSource = OnboardingUpgradeSource.UNKNOWN) {
-        eventHorizon.track(
-            PlusPromotionSubscriptionFrequencyChangedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-                value = billingCycle.analyticsValue,
-            ),
-        )
+    fun changeBillingCycle(billingCycle: BillingCycle) {
         _state.update { state ->
             (_state.value as? OnboardingUpgradeFeaturesState.Loaded)?.copy(selectedBillingCycle = billingCycle)
                 ?: state
         }
     }
 
-    fun changeSubscriptionTier(tier: SubscriptionTier, source: OnboardingUpgradeSource = OnboardingUpgradeSource.UNKNOWN) {
-        eventHorizon.track(
-            PlusPromotionSubscriptionTierChangedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-                value = tier.analyticsValue,
-            ),
-        )
+    fun changeSubscriptionTier(tier: SubscriptionTier) {
         _state.update { state ->
             (_state.value as? OnboardingUpgradeFeaturesState.Loaded)?.copy(selectedTier = tier)
                 ?: state
@@ -138,13 +111,11 @@ class OnboardingUpgradeFeaturesViewModel @AssistedInject constructor(
         _state.update { value -> (value as? OnboardingUpgradeFeaturesState.Loaded)?.copy(purchaseFailed = false) ?: value }
         (state.value as? OnboardingUpgradeFeaturesState.Loaded)?.let { loadedState ->
             val planKey = loadedState.selectedPlan.key
-            trackPaymentFrequencyButtonTapped(planKey, source)
             viewModelScope.launch {
                 val purchaseResult = paymentClient.purchaseSubscriptionPlan(
                     key = planKey,
-                    purchaseSource = source.analyticsValue.toString(),
+                    purchaseSource = source.name,
                     activity = activity,
-                    purchaseFlow = flow.analyticsValue.toString(),
                 )
 
                 when (purchaseResult) {
@@ -161,97 +132,6 @@ class OnboardingUpgradeFeaturesViewModel @AssistedInject constructor(
                 }
             }
         }
-    }
-
-    private fun trackPaymentFrequencyButtonTapped(plan: SubscriptionPlan.Key, source: OnboardingUpgradeSource) {
-        eventHorizon.track(
-            PlusPromotionUpgradeButtonTappedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-                isInstallment = plan.isInstallment,
-                frequency = plan.billingCycle.analyticsValue,
-            ),
-        )
-    }
-
-    fun onShown(flow: OnboardingFlow, source: OnboardingUpgradeSource) {
-        eventHorizon.track(
-            PlusPromotionShownEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-            ),
-        )
-    }
-
-    fun onDismiss(flow: OnboardingFlow, source: OnboardingUpgradeSource) {
-        eventHorizon.track(
-            PlusPromotionDismissedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-            ),
-        )
-    }
-
-    fun onNotNow(flow: OnboardingFlow, source: OnboardingUpgradeSource) {
-        eventHorizon.track(
-            PlusPromotionNotNowButtonTappedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-            ),
-        )
-    }
-
-    fun onPrivacyPolicyPressed(source: OnboardingUpgradeSource) {
-        eventHorizon.track(
-            PlusPromotionPrivacyPolicyTappedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-            ),
-        )
-    }
-
-    fun onTermsAndConditionsPressed(source: OnboardingUpgradeSource) {
-        eventHorizon.track(
-            PlusPromotionTermsAndConditionsTappedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-            ),
-        )
-    }
-
-    fun onSelectPaymentFrequencyShown(flow: OnboardingFlow, source: OnboardingUpgradeSource) {
-        eventHorizon.track(
-            SelectPaymentFrequencyShownEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-            ),
-        )
-    }
-
-    fun onSelectPaymentFrequencyDismissed(flow: OnboardingFlow, source: OnboardingUpgradeSource) {
-        eventHorizon.track(
-            SelectPaymentFrequencyDismissedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-            ),
-        )
-    }
-
-    fun onReportSeeAllFeaturesPressed(
-        source: OnboardingUpgradeSource,
-    ) {
-        eventHorizon.track(
-            PlusPromotionDetailsTappedEvent(
-                source = source.analyticsValue,
-                flow = flow.adjustedFlow(source).analyticsValue,
-            ),
-        )
-    }
-
-    private fun OnboardingFlow.adjustedFlow(source: OnboardingUpgradeSource) = if (source == OnboardingUpgradeSource.FINISHED_ONBOARDING) {
-        OnboardingFlow.InitialOnboarding
-    } else {
-        this
     }
 
     @AssistedFactory

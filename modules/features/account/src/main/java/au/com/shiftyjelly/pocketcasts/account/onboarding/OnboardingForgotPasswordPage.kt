@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingForgotPasswordViewModel
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.bars.custom
@@ -77,10 +76,6 @@ fun OnboardingForgotPasswordPage(
 
     val pocketCastsTheme = MaterialTheme.theme
 
-    CallOnce {
-        viewModel.onShown()
-    }
-
     LaunchedEffect(onUpdateSystemBars) {
         emailFocusRequester.requestFocus()
         // Use secondaryUI01 so the status bar matches the ThemedTopAppBar
@@ -89,7 +84,6 @@ fun OnboardingForgotPasswordPage(
         onUpdateSystemBars(SystemBarsStyles(statusBar, navigationBar))
     }
     BackHandler {
-        viewModel.onBackPressed()
         onBackPress()
     }
 
@@ -102,7 +96,6 @@ fun OnboardingForgotPasswordPage(
         ThemedTopAppBar(
             title = stringResource(LR.string.profile_reset_password),
             onNavigationClick = {
-                viewModel.onBackPressed()
                 onBackPress()
             },
         )

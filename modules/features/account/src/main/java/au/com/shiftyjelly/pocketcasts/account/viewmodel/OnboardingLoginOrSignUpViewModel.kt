@@ -7,14 +7,7 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.utils.extensions.isGooglePlayServicesAvailableSuccess
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.OnboardingCarouselShownEvent
-import com.automattic.eventhorizon.OnboardingGetStartedEvent
-import com.automattic.eventhorizon.SetupAccountButtonTappedEvent
-import com.automattic.eventhorizon.SetupAccountButtonType
-import com.automattic.eventhorizon.SetupAccountDismissedEvent
 import com.google.android.gms.common.GoogleApiAvailability
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,7 +20,6 @@ data class GoogleSignInState(val isNewAccount: Boolean)
 
 @HiltViewModel
 class OnboardingLoginOrSignUpViewModel @Inject constructor(
-    private val eventHorizon: EventHorizon,
     @ApplicationContext context: Context,
     private val podcastManager: PodcastManager,
 ) : AndroidViewModel(context as Application) {
@@ -50,53 +42,5 @@ class OnboardingLoginOrSignUpViewModel @Inject constructor(
             val randomPodcasts = podcastManager.findRandomPodcasts(limit = 6)
             _uiState.value = UiState.Loaded(randomPodcasts = randomPodcasts)
         }
-    }
-
-    fun onShown(flow: OnboardingFlow) {
-        eventHorizon.track(
-            OnboardingCarouselShownEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onDismiss(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SetupAccountDismissedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onSignUpClicked(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SetupAccountButtonTappedEvent(
-                flow = flow.analyticsValue,
-                button = SetupAccountButtonType.CreateAccount,
-            ),
-        )
-    }
-
-    fun onGetStartedClicked(flow: OnboardingFlow) {
-        eventHorizon.track(
-            OnboardingGetStartedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-        eventHorizon.track(
-            SetupAccountButtonTappedEvent(
-                flow = flow.analyticsValue,
-                button = SetupAccountButtonType.GetStarted,
-            ),
-        )
-    }
-
-    fun onLoginClicked(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SetupAccountButtonTappedEvent(
-                flow = flow.analyticsValue,
-                button = SetupAccountButtonType.SignIn,
-            ),
-        )
     }
 }

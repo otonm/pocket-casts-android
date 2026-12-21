@@ -23,29 +23,15 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.FragmentContainerView
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.setupWithNavController
-import au.com.shiftyjelly.pocketcasts.account.viewmodel.CreateAccountState
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.CreateAccountViewModel
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.SubscriptionType
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
-import com.automattic.eventhorizon.AccountUpdatedDismissedEvent
-import com.automattic.eventhorizon.AccountUpdatedShownEvent
-import com.automattic.eventhorizon.CreateAccountDismissedLegacyEvent
-import com.automattic.eventhorizon.CreateAccountShownLegacyEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ForgotPasswordDismissedEvent
-import com.automattic.eventhorizon.ForgotPasswordShownEvent
-import com.automattic.eventhorizon.SetupAccountDismissedLegacyEvent
-import com.automattic.eventhorizon.SetupAccountShownLegacyEvent
-import com.automattic.eventhorizon.SigninDismissedEvent
-import com.automattic.eventhorizon.SigninShownEvent
 import com.google.android.material.appbar.AppBarLayout
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -56,8 +42,6 @@ import au.com.shiftyjelly.pocketcasts.ui.R as UR
 class AccountActivity : AppCompatActivity() {
 
     @Inject lateinit var theme: Theme
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     private val viewModel: CreateAccountViewModel by viewModels()
 
@@ -140,7 +124,6 @@ class AccountActivity : AppCompatActivity() {
             }
 
             navController.addOnDestinationChangedListener { _, destination, _ ->
-                destination.trackShown()
                 if (!Util.isCarUiMode(this)) {
                     when (destination.id) {
                         R.id.createDoneFragment, R.id.accountFragment, R.id.promoCodeFragment -> {
@@ -198,50 +181,10 @@ class AccountActivity : AppCompatActivity() {
 
     private fun handleBackNavigation(navController: NavController) {
         val currentFragment = navController.currentDestination
-        currentFragment?.trackDismissed()
 
         UiUtil.hideKeyboard(root)
         if (currentFragment?.id == R.id.createDoneFragment || !navController.popBackStack()) {
             finish()
-        }
-    }
-
-    private fun NavDestination.trackShown() {
-        val analyticsEvent = when (id) {
-            R.id.accountFragment -> SetupAccountShownLegacyEvent
-
-            R.id.signInFragment -> SigninShownEvent(redirectPath = "none")
-
-            R.id.createEmailFragment -> CreateAccountShownLegacyEvent
-
-            R.id.resetPasswordFragment -> ForgotPasswordShownEvent
-
-            R.id.createDoneFragment -> AccountUpdatedShownEvent(
-                source = when (viewModel.createAccountState.value) {
-                    CreateAccountState.AccountCreated -> AccountUpdatedSource.CREATE_ACCOUNT.analyticsValue
-                    CreateAccountState.SubscriptionCreated -> AccountUpdatedSource.CONFIRM_PAYMENT.analyticsValue
-                    else -> AnalyticsTracker.INVALID_OR_NULL_VALUE
-                },
-            )
-
-            else -> null
-        }
-        if (analyticsEvent != null) {
-            eventHorizon.track(analyticsEvent)
-        }
-    }
-
-    private fun NavDestination.trackDismissed() {
-        val analyticsEvent = when (id) {
-            R.id.accountFragment -> SetupAccountDismissedLegacyEvent
-            R.id.signInFragment -> SigninDismissedEvent
-            R.id.createEmailFragment -> CreateAccountDismissedLegacyEvent
-            R.id.resetPasswordFragment -> ForgotPasswordDismissedEvent
-            R.id.createDoneFragment -> AccountUpdatedDismissedEvent
-            else -> null
-        }
-        if (analyticsEvent != null) {
-            eventHorizon.track(analyticsEvent)
         }
     }
 
@@ -276,12 +219,5 @@ class AccountActivity : AppCompatActivity() {
         fun isPromoCodeInstance(intent: Intent): Boolean {
             return intent.getBooleanExtra(IS_PROMO_CODE, false)
         }
-    }
-
-    enum class AccountUpdatedSource(val analyticsValue: String) {
-        CREATE_ACCOUNT("create_account"),
-        CONFIRM_PAYMENT("confirm_payment"),
-        CHANGE_EMAIL("change_email"),
-        CHANGE_PASSWORD("change_password"),
     }
 }

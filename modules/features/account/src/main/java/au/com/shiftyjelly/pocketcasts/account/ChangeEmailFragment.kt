@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.account.AccountActivity.AccountUpdatedSource
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.ChangeEmailViewModel
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.DoneViewModel
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
@@ -62,8 +61,6 @@ class ChangeEmailFragment : BaseFragment() {
                     val second = viewModel.email.value ?: ""
 
                     doneViewModel.setChangedEmailState(detail = second)
-
-                    doneViewModel.trackShown(AccountUpdatedSource.CHANGE_EMAIL)
 
                     val activity = requireActivity()
 

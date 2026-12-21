@@ -16,19 +16,9 @@ import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverRow
 import au.com.shiftyjelly.pocketcasts.servers.model.ListType
 import au.com.shiftyjelly.pocketcasts.servers.model.NetworkLoadableList
 import au.com.shiftyjelly.pocketcasts.servers.model.transformWithRegion
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PodcastSubscribedEvent
-import com.automattic.eventhorizon.PodcastUnsubscribedEvent
-import com.automattic.eventhorizon.RecommendationsContinueTappedEvent
-import com.automattic.eventhorizon.RecommendationsDismissedEvent
-import com.automattic.eventhorizon.RecommendationsImportTappedEvent
-import com.automattic.eventhorizon.RecommendationsSearchTappedEvent
-import com.automattic.eventhorizon.RecommendationsShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.min
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -41,7 +31,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 class OnboardingRecommendationsStartPageViewModel @Inject constructor(
     val podcastManager: PodcastManager,
     val playbackManager: PlaybackManager,
-    private val eventHorizon: EventHorizon,
     private val repository: ListRepository,
     private val settings: Settings,
     app: Application,
@@ -167,67 +156,12 @@ class OnboardingRecommendationsStartPageViewModel @Inject constructor(
         }
     }
 
-    fun onShown(flow: OnboardingFlow) {
-        eventHorizon.track(
-            RecommendationsShownEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onBackPressed(flow: OnboardingFlow) {
-        viewModelScope.launch(Dispatchers.IO) {
-            eventHorizon.track(
-                RecommendationsDismissedEvent(
-                    flow = flow.analyticsValue,
-                    subscriptions = podcastManager.countSubscribed().toLong(),
-                ),
-            )
-        }
-    }
-
-    fun onSearch(flow: OnboardingFlow) {
-        eventHorizon.track(
-            RecommendationsSearchTappedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onImportClick(flow: OnboardingFlow) {
-        eventHorizon.track(
-            RecommendationsImportTappedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onComplete(flow: OnboardingFlow) {
-        viewModelScope.launch(Dispatchers.IO) {
-            eventHorizon.track(
-                RecommendationsContinueTappedEvent(
-                    flow = flow.analyticsValue,
-                    subscriptions = podcastManager.countSubscribed().toLong(),
-                ),
-            )
-        }
-    }
-
     fun updateSubscribed(podcast: Podcast) {
-        val event = if (podcast.isSubscribed) {
+        if (podcast.isSubscribed) {
             podcastManager.unsubscribeAsync(podcastUuid = podcast.uuid, SourceView.ONBOARDING_RECOMMENDATIONS)
-            PodcastUnsubscribedEvent(
-                uuid = podcast.uuid,
-                source = SourceView.ONBOARDING_RECOMMENDATIONS.analyticsValue,
-            )
         } else {
             podcastManager.subscribeToPodcast(podcastUuid = podcast.uuid, sync = true)
-            PodcastSubscribedEvent(
-                uuid = podcast.uuid,
-                source = SourceView.ONBOARDING_RECOMMENDATIONS.analyticsValue,
-            )
         }
-        eventHorizon.track(event)
 
         // Immediately update subscribed state in the UI
         _state.update {

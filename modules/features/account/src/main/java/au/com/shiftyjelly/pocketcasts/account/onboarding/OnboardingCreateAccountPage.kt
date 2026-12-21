@@ -39,7 +39,6 @@ import au.com.shiftyjelly.pocketcasts.account.onboarding.components.ContinueWith
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.GoogleSignInState
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingCreateAccountViewModel
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationIconButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
@@ -77,10 +76,6 @@ internal fun OnboardingCreateAccountPage(
 
     val pocketCastsTheme = MaterialTheme.theme
 
-    CallOnce {
-        viewModel.onSetupAccountShown(flow = flow)
-    }
-
     LaunchedEffect(onUpdateSystemBars) {
         // Use secondaryUI01 so the status bar matches the ThemedTopAppBar
         val statusBar = SystemBarStyle.custom(pocketCastsTheme.colors.secondaryUi01, theme.toolbarLightIcons)
@@ -89,7 +84,6 @@ internal fun OnboardingCreateAccountPage(
     }
 
     BackHandler {
-        viewModel.onSetupAccountDismissed(flow = flow)
         onBackPress()
     }
 
@@ -103,7 +97,6 @@ internal fun OnboardingCreateAccountPage(
             .verticalScroll(rememberScrollState()),
     ) {
         val onClose = {
-            viewModel.onSetupAccountDismissed(flow = flow)
             onSkip()
         }
         if (flow.shouldOfferLogin) {
@@ -188,7 +181,6 @@ private val OnboardingFlow.shouldOfferLogin: Boolean
 @Composable
 internal fun OnboardingCreateAccountPage(
     theme: Theme.ThemeType,
-    flow: OnboardingFlow,
     onBackPress: () -> Unit,
     onCreateAccount: () -> Unit,
     onUpdateSystemBars: (SystemBarsStyles) -> Unit,
@@ -199,10 +191,6 @@ internal fun OnboardingCreateAccountPage(
 
     val pocketCastsTheme = MaterialTheme.theme
 
-    CallOnce {
-        viewModel.onCreateAccountShown(flow = flow)
-    }
-
     LaunchedEffect(onUpdateSystemBars) {
         // Use secondaryUI01 so the status bar matches the ThemedTopAppBar
         val statusBar = SystemBarStyle.custom(pocketCastsTheme.colors.secondaryUi01, theme.toolbarLightIcons)
@@ -211,7 +199,6 @@ internal fun OnboardingCreateAccountPage(
     }
 
     BackHandler {
-        viewModel.onCreateAccountDismissed(flow = flow)
         onBackPress()
     }
 
@@ -232,7 +219,6 @@ internal fun OnboardingCreateAccountPage(
         ThemedTopAppBar(
             title = stringResource(LR.string.create_account),
             onNavigationClick = {
-                viewModel.onCreateAccountDismissed(flow = flow)
                 onBackPress()
             },
         )
@@ -249,7 +235,7 @@ internal fun OnboardingCreateAccountPage(
                 showPasswordError = state.showPasswordError,
                 showPasswordErrorMessage = false,
                 enabled = state.enableSubmissionFields,
-                onConfirm = { viewModel.createAccount(flow, onAccountCreated) },
+                onConfirm = { viewModel.createAccount(onAccountCreated) },
                 onUpdateEmail = viewModel::updateEmail,
                 onUpdatePassword = viewModel::updatePassword,
                 isCreatingAccount = true,
@@ -283,7 +269,7 @@ internal fun OnboardingCreateAccountPage(
             RowButton(
                 text = stringResource(LR.string.create_account),
                 enabled = state.enableSubmissionFields,
-                onClick = { viewModel.createAccount(flow, onAccountCreated) },
+                onClick = { viewModel.createAccount(onAccountCreated) },
             )
         }
     }
@@ -297,7 +283,6 @@ private fun OnboardingCreateAccountPagePreview(
     AppThemeWithBackground(themeType) {
         OnboardingCreateAccountPage(
             theme = themeType,
-            flow = OnboardingFlow.LoggedOut,
             onBackPress = {},
             onCreateAccount = {},
             onUpdateSystemBars = {},

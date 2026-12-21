@@ -39,7 +39,6 @@ import au.com.shiftyjelly.pocketcasts.account.onboarding.components.ContinueWith
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.GoogleSignInState
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingLogInViewModel
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.bars.custom
@@ -73,10 +72,6 @@ internal fun OnboardingLoginPage(
     val pocketCastsTheme = MaterialTheme.theme
     val state by viewModel.state.collectAsState()
 
-    CallOnce {
-        viewModel.onShown()
-    }
-
     LaunchedEffect(onUpdateSystemBars) {
         // Use secondaryUI01 so the status bar matches the ThemedTopAppBar
         val statusBar = SystemBarStyle.custom(pocketCastsTheme.colors.secondaryUi01, theme.toolbarLightIcons)
@@ -84,7 +79,6 @@ internal fun OnboardingLoginPage(
         onUpdateSystemBars(SystemBarsStyles(statusBar, navigationBar))
     }
     BackHandler {
-        viewModel.onBackPressed()
         onBackPress()
     }
 
@@ -105,7 +99,6 @@ internal fun OnboardingLoginPage(
         ThemedTopAppBar(
             title = stringResource(LR.string.onboarding_log_in),
             onNavigationClick = {
-                viewModel.onBackPressed()
                 onBackPress()
             },
         )
@@ -142,7 +135,6 @@ internal fun OnboardingLoginPage(
                 fontWeight = FontWeight.W500,
                 modifier = Modifier
                     .clickable {
-                        viewModel.onForgotPasswordTapped(flow)
                         onForgotPasswordClick()
                     },
             )
@@ -153,7 +145,6 @@ internal fun OnboardingLoginPage(
                 text = stringResource(LR.string.onboarding_login_continue_with_email),
                 enabled = state.enableSubmissionFields,
                 onClick = {
-                    viewModel.onSignInButtonTapped(flow)
                     viewModel.logIn(onLoginComplete)
                 },
                 includePadding = false,
@@ -207,10 +198,6 @@ internal fun OnboardingLoginPage(
     val pocketCastsTheme = MaterialTheme.theme
     val state by viewModel.state.collectAsState()
 
-    CallOnce {
-        viewModel.onShown()
-    }
-
     LaunchedEffect(onUpdateSystemBars) {
         // Use secondaryUI01 so the status bar matches the ThemedTopAppBar
         val statusBar = SystemBarStyle.custom(pocketCastsTheme.colors.secondaryUi01, theme.toolbarLightIcons)
@@ -218,7 +205,6 @@ internal fun OnboardingLoginPage(
         onUpdateSystemBars(SystemBarsStyles(statusBar, navigationBar))
     }
     BackHandler {
-        viewModel.onBackPressed()
         onBackPress()
     }
 
@@ -239,7 +225,6 @@ internal fun OnboardingLoginPage(
         ThemedTopAppBar(
             title = stringResource(LR.string.onboarding_welcome_back),
             onNavigationClick = {
-                viewModel.onBackPressed()
                 onBackPress()
             },
         )

@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,7 +60,6 @@ internal fun AccountBenefitsPage(
     onGetStartedClick: () -> Unit,
     onLogIn: () -> Unit,
     onClose: () -> Unit,
-    onShowBenefit: (AccountBenefit) -> Unit,
     modifier: Modifier = Modifier,
     mainCtaLabel: String = stringResource(LR.string.onboarding_get_started),
     mainCtaColor: Color = MaterialTheme.theme.colors.primaryText01,
@@ -78,7 +75,6 @@ internal fun AccountBenefitsPage(
         )
 
         BenefitsAdaptiveContent(
-            noShownBenefit = onShowBenefit,
             modifier = Modifier.weight(1f),
         )
 
@@ -191,7 +187,6 @@ private fun ActionButtons(
 
 @Composable
 private fun BenefitsAdaptiveContent(
-    noShownBenefit: (AccountBenefit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SubcomposeLayout(
@@ -226,7 +221,6 @@ private fun BenefitsAdaptiveContent(
                         modifier = Modifier.padding(24.dp),
                     )
                     BenefitPager(
-                        onShowBenefit = noShownBenefit,
                         contentPadding = PaddingValues(horizontal = 24.dp),
                         contentSpacing = 16.dp,
                         modifier = Modifier.padding(vertical = 20.dp),
@@ -266,7 +260,6 @@ private fun BenefitsAdaptiveContent(
 private fun BenefitPager(
     contentPadding: PaddingValues,
     contentSpacing: Dp,
-    onShowBenefit: (AccountBenefit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -275,12 +268,6 @@ private fun BenefitPager(
     ) {
         val benefits = AccountBenefit.entries
         val pagerState = PagerState { benefits.size }
-
-        LaunchedEffect(pagerState, onShowBenefit) {
-            snapshotFlow { pagerState.currentPage }.collect { page ->
-                onShowBenefit(benefits[page])
-            }
-        }
 
         HorizontalPager(
             state = pagerState,
@@ -410,7 +397,6 @@ private fun AccountBenefitsPagePreview(
             onGetStartedClick = {},
             onLogIn = {},
             onClose = {},
-            onShowBenefit = {},
         )
     }
 }
