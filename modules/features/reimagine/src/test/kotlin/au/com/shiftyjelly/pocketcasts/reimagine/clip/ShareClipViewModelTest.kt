@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.reimagine.clip
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -16,6 +15,7 @@ import au.com.shiftyjelly.pocketcasts.sharing.CardType
 import au.com.shiftyjelly.pocketcasts.sharing.Clip
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.util.Date
 import junit.framework.TestCase.assertTrue
 import kotlin.time.Duration.Companion.milliseconds

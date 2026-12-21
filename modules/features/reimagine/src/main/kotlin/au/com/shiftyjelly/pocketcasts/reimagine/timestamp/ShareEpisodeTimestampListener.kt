@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.reimagine.timestamp
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.reimagine.ui.BackgroundAssetController
@@ -10,6 +9,7 @@ import au.com.shiftyjelly.pocketcasts.sharing.SharingResponse
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
 import au.com.shiftyjelly.pocketcasts.sharing.TimestampType
 import au.com.shiftyjelly.pocketcasts.sharing.VisualCardType
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject

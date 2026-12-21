@@ -1,11 +1,11 @@
 package au.com.shiftyjelly.pocketcasts.repositories.bookmark
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeDefault
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeForPodcast
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeForProfile
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.automattic.eventhorizon.BookmarkSourceType
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow

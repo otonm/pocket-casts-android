@@ -1,9 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
 import android.app.Application
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.localization.R
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import kotlin.time.AbstractLongTimeSource
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds

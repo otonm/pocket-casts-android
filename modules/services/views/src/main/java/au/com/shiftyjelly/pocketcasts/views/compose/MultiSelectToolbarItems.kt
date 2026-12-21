@@ -4,7 +4,7 @@ import android.content.res.Resources
 import android.view.MenuItem
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectAction
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectEpisodeAction
 import org.xmlpull.v1.XmlPullParser

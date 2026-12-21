@@ -1,6 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.component
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test

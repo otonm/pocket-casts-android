@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.repositories.bookmark
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
@@ -13,6 +12,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptWindowEx
 import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.bookmark.BookmarkEnrichRequest
 import au.com.shiftyjelly.pocketcasts.servers.sync.bookmark.BookmarkEnrichResponse
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.automattic.eventhorizon.BookmarkSourceType
 import java.time.Instant
 import java.util.Date

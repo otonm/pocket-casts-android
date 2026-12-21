@@ -1,8 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.views.multiselect
 
 import androidx.annotation.StringRes
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.util.Collections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

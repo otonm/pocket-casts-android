@@ -1,8 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.views.multiselect
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.util.Date
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest

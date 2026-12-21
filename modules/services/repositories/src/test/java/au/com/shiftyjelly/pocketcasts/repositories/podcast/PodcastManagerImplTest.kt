@@ -3,11 +3,11 @@ package au.com.shiftyjelly.pocketcasts.repositories.podcast
 import android.content.Context
 import android.content.pm.PackageManager
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PodcastDao
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.jakewharton.rxrelay2.PublishRelay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest

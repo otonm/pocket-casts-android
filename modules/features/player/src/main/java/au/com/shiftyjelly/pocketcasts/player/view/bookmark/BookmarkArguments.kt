@@ -1,8 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.player.view.bookmark
 
 import android.os.Parcelable
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import kotlinx.parcelize.Parcelize
 
 /**

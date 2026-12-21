@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.engage
 
 import android.content.Context
 import androidx.core.net.toUri
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.deeplink.ShareListDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowEpisodeDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowPodcastDeepLink
@@ -14,6 +13,7 @@ import au.com.shiftyjelly.pocketcasts.models.entity.ExternalEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.ExternalPodcast
 import au.com.shiftyjelly.pocketcasts.models.entity.ExternalPodcastList
 import au.com.shiftyjelly.pocketcasts.models.entity.ExternalPodcastView
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.google.android.engage.audio.datamodel.ListenNextType
 import com.google.android.engage.audio.datamodel.PodcastEpisodeEntity
 import com.google.android.engage.audio.datamodel.PodcastSeriesEntity
