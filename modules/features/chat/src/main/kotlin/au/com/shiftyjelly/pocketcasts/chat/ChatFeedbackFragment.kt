@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.chat
 
-import android.content.DialogInterface
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.LayoutInflater
@@ -18,7 +17,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.chat.ui.ChatFeedbackForm
 import au.com.shiftyjelly.pocketcasts.chat.ui.rememberChatTheme
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
@@ -31,7 +29,6 @@ import au.com.shiftyjelly.pocketcasts.ui.extensions.startActivityViewUrl
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.EpisodeChatFeedbackTriggerType
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -47,29 +44,24 @@ class ChatFeedbackFragment : BaseDialogFragment() {
 
         fun show(
             fragmentManager: FragmentManager,
-            episodeUuid: String,
-            podcastUuid: String,
-            sourceView: SourceView,
             podcastColors: PodcastColors,
             trigger: Trigger,
-            messageIndex: Long?,
-            answerUuid: String?,
         ) {
             if (fragmentManager.isStateSaved || fragmentManager.findFragmentByTag(TAG) != null) return
             ChatFeedbackFragment().apply {
                 arguments = Bundle().apply {
                     putParcelable(
                         ARGS_KEY,
-                        Args(episodeUuid, podcastUuid, sourceView, podcastColors, trigger, messageIndex, answerUuid),
+                        Args(podcastColors, trigger),
                     )
                 }
             }.show(fragmentManager, TAG)
         }
     }
 
-    enum class Trigger(val analyticsValue: EpisodeChatFeedbackTriggerType) {
-        SessionSurvey(EpisodeChatFeedbackTriggerType.SessionSurvey),
-        ResponseRating(EpisodeChatFeedbackTriggerType.ResponseRating),
+    enum class Trigger {
+        SessionSurvey,
+        ResponseRating,
     }
 
     private val args get() = requireArguments().requireParcelable<Args>(ARGS_KEY)
@@ -78,14 +70,6 @@ class ChatFeedbackFragment : BaseDialogFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        viewModel.onShown(
-            episodeUuid = args.episodeUuid,
-            podcastUuid = args.podcastUuid,
-            sourceView = args.sourceView,
-            trigger = args.trigger.analyticsValue,
-            messageIndex = args.messageIndex,
-            answerUuid = args.answerUuid,
-        )
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.submitted.collect { onSubmitted() }
@@ -137,21 +121,9 @@ class ChatFeedbackFragment : BaseDialogFragment() {
         dismiss()
     }
 
-    override fun onDismiss(dialog: DialogInterface) {
-        if (activity?.isChangingConfigurations != true) {
-            viewModel.onDismissed()
-        }
-        super.onDismiss(dialog)
-    }
-
     @Parcelize
     private class Args(
-        val episodeUuid: String,
-        val podcastUuid: String,
-        val sourceView: SourceView,
         val podcastColors: PodcastColors,
         val trigger: Trigger,
-        val messageIndex: Long?,
-        val answerUuid: String?,
     ) : Parcelable
 }

@@ -1,16 +1,15 @@
 package au.com.shiftyjelly.pocketcasts.chat
 
 import au.com.shiftyjelly.pocketcasts.models.to.EpisodeChatHistoryItem
-import com.automattic.eventhorizon.EpisodeChatHistorySectionType
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-enum class ChatHistoryGroup(val analyticsValue: EpisodeChatHistorySectionType) {
-    Today(EpisodeChatHistorySectionType.Today),
-    Yesterday(EpisodeChatHistorySectionType.Yesterday),
-    PreviousSevenDays(EpisodeChatHistorySectionType.Previous7Days),
-    Older(EpisodeChatHistorySectionType.Older),
+enum class ChatHistoryGroup {
+    Today,
+    Yesterday,
+    PreviousSevenDays,
+    Older,
 }
 
 data class ChatHistorySection(
@@ -29,14 +28,4 @@ internal fun List<EpisodeChatHistoryItem>.toHistorySections(now: Instant, zone: 
             else -> ChatHistoryGroup.Older
         }
     }.toSortedMap().map { (group, items) -> ChatHistorySection(group, items) }
-}
-
-internal fun List<ChatHistorySection>.rowOf(episodeUuid: String): Pair<ChatHistoryGroup, Long>? {
-    var rowsBefore = 0L
-    for (section in this) {
-        val index = section.items.indexOfFirst { it.episodeUuid == episodeUuid }
-        if (index >= 0) return section.group to rowsBefore + index + 1
-        rowsBefore += section.items.size
-    }
-    return null
 }

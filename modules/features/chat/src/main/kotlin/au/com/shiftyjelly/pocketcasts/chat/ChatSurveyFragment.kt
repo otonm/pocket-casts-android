@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.chat
 
-import android.content.DialogInterface
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.LayoutInflater
@@ -11,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toArgb
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.viewModels
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.chat.ui.ChatSurvey
 import au.com.shiftyjelly.pocketcasts.chat.ui.rememberChatTheme
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
@@ -35,15 +33,12 @@ class ChatSurveyFragment : BaseDialogFragment() {
 
         fun show(
             fragmentManager: FragmentManager,
-            episodeUuid: String,
-            podcastUuid: String,
-            sourceView: SourceView,
             podcastColors: PodcastColors,
         ) {
             if (fragmentManager.isStateSaved || fragmentManager.findFragmentByTag(TAG) != null) return
             ChatSurveyFragment().apply {
                 arguments = Bundle().apply {
-                    putParcelable(ARGS_KEY, Args(episodeUuid, podcastUuid, sourceView, podcastColors))
+                    putParcelable(ARGS_KEY, Args(podcastColors))
                 }
             }.show(fragmentManager, TAG)
         }
@@ -52,11 +47,6 @@ class ChatSurveyFragment : BaseDialogFragment() {
     private val args get() = requireArguments().requireParcelable<Args>(ARGS_KEY)
 
     private val viewModel by viewModels<ChatSurveyViewModel>()
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        viewModel.onShown(args.episodeUuid, args.podcastUuid, args.sourceView)
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -86,30 +76,15 @@ class ChatSurveyFragment : BaseDialogFragment() {
         } else {
             ChatFeedbackFragment.show(
                 fragmentManager = parentFragmentManager,
-                episodeUuid = args.episodeUuid,
-                podcastUuid = args.podcastUuid,
-                sourceView = args.sourceView,
                 podcastColors = args.podcastColors,
                 trigger = ChatFeedbackFragment.Trigger.SessionSurvey,
-                messageIndex = null,
-                answerUuid = null,
             )
         }
         dismiss()
     }
 
-    override fun onDismiss(dialog: DialogInterface) {
-        if (activity?.isChangingConfigurations != true) {
-            viewModel.onDismissed()
-        }
-        super.onDismiss(dialog)
-    }
-
     @Parcelize
     private class Args(
-        val episodeUuid: String,
-        val podcastUuid: String,
-        val sourceView: SourceView,
         val podcastColors: PodcastColors,
     ) : Parcelable
 }

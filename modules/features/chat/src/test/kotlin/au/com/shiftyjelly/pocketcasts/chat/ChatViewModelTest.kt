@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.chat
 import android.net.NetworkCapabilities
 import app.cash.turbine.test
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -36,39 +35,11 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MutableClock
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EpisodeChatBetaSheetDismissedEvent
-import com.automattic.eventhorizon.EpisodeChatBetaSheetShownEvent
-import com.automattic.eventhorizon.EpisodeChatBetaSheetSignInTappedEvent
-import com.automattic.eventhorizon.EpisodeChatClearUndoneEvent
-import com.automattic.eventhorizon.EpisodeChatClearedEvent
-import com.automattic.eventhorizon.EpisodeChatDeleteUndoneEvent
-import com.automattic.eventhorizon.EpisodeChatDeletedEvent
-import com.automattic.eventhorizon.EpisodeChatDismissedEvent
-import com.automattic.eventhorizon.EpisodeChatEntryPointType
-import com.automattic.eventhorizon.EpisodeChatErrorType
-import com.automattic.eventhorizon.EpisodeChatHistoryRowTappedEvent
-import com.automattic.eventhorizon.EpisodeChatHistorySectionType
-import com.automattic.eventhorizon.EpisodeChatHistoryShownEvent
-import com.automattic.eventhorizon.EpisodeChatInputType
-import com.automattic.eventhorizon.EpisodeChatMessageFailedEvent
-import com.automattic.eventhorizon.EpisodeChatMessageSentEvent
-import com.automattic.eventhorizon.EpisodeChatQuotePlayTappedEvent
-import com.automattic.eventhorizon.EpisodeChatQuotePlayUndoneEvent
-import com.automattic.eventhorizon.EpisodeChatQuoteSourceType
-import com.automattic.eventhorizon.EpisodeChatResponseRatedEvent
-import com.automattic.eventhorizon.EpisodeChatResponseRatingClearedEvent
-import com.automattic.eventhorizon.EpisodeChatResponseReceivedEvent
-import com.automattic.eventhorizon.EpisodeChatResponseStoppedEvent
-import com.automattic.eventhorizon.EpisodeChatSentimentType
-import com.automattic.eventhorizon.EpisodeChatShownEvent
-import com.automattic.eventhorizon.EventHorizon
 import java.io.IOException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -159,15 +130,12 @@ class ChatViewModelTest {
     private val syncManager = mock<SyncManager> {
         on { isLoggedIn() } doAnswer { isLoggedIn }
     }
-    private val timeSource = TestTimeSource()
     private val clock = MutableClock(Instant.parse("2026-10-14T12:00:00Z"))
 
-    private lateinit var eventSink: TestEventSink
     private lateinit var viewModel: ChatViewModel
 
     @Before
     fun setUp() {
-        eventSink = TestEventSink()
         viewModel = createViewModel()
     }
 
@@ -188,11 +156,9 @@ class ChatViewModelTest {
         playbackManager = playbackManager,
         episodeManager = episodeManager,
         quoteSeeker = quoteSeeker,
-        eventHorizon = EventHorizon(eventSink),
         settings = settings,
         applicationScope = kotlinx.coroutines.CoroutineScope(coroutineRule.testDispatcher),
         ioDispatcher = coroutineRule.testDispatcher,
-        timeSource = timeSource,
         clock = clock,
         syncManager = syncManager,
     )
@@ -206,7 +172,6 @@ class ChatViewModelTest {
             podcastTitle = "Podcast title",
             episodeDurationMs = 123_000,
             sourceView = SourceView.PLAYER,
-            entryPoint = ChatEntryPoint.PlayerShelf,
             isBeta = false,
         )
 
@@ -223,82 +188,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `set episode info tracks chat shown`() = runTest {
-        setEpisodeInfo()
-
-        assertEquals(
-            EpisodeChatShownEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                hasHistory = false,
-                entryPoint = ChatEntryPoint.PlayerShelf.analyticsValue,
-                isBeta = false,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `opening the chat through the free beta tracks it as beta`() = runTest {
-        setEpisodeInfo(isBeta = true)
-        advanceUntilIdle()
-
-        val shown = generateSequence { if (eventSink.isEmpty()) null else eventSink.pollEvent() }
-            .filterIsInstance<EpisodeChatShownEvent>()
-            .single()
-        assertEquals(true, shown.isBeta)
-    }
-
-    @Test
-    fun `reopening a chat with messages tracks it as continued`() = runTest {
-        chatManager.messages.value = listOf(ChatMessage.User("Earlier"), ChatMessage.Assistant("Answer"))
-
-        setEpisodeInfo(entryPoint = ChatEntryPoint.MoreActions)
-
-        assertEquals(
-            EpisodeChatShownEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                hasHistory = true,
-                entryPoint = ChatEntryPoint.MoreActions.analyticsValue,
-                isBeta = false,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `closing the chat before its messages load still tracks it as shown`() = runTest {
-        chatManager.observedMessages = MutableSharedFlow()
-        setEpisodeInfo()
-
-        viewModel.trackDismissed()
-
-        assertEquals(
-            EpisodeChatShownEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                hasHistory = null,
-                entryPoint = ChatEntryPoint.PlayerShelf.analyticsValue,
-                isBeta = false,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.pollEvent() is EpisodeChatDismissedEvent)
-    }
-
-    @Test
-    fun `chat shown is tracked once per opened chat`() = runTest {
-        setEpisodeInfo()
-        chatManager.messages.value = listOf(ChatMessage.User("Question"))
-
-        assertEquals(1, List(eventSink.size) { eventSink.pollEvent() }.count { it is EpisodeChatShownEvent })
-    }
-
-    @Test
     fun `set episode info shows stored messages`() = runTest {
         val message = ChatMessage.User(text = "Existing", uuid = "user-uuid")
         chatManager.messages.value = listOf(message)
@@ -310,7 +199,6 @@ class ChatViewModelTest {
             podcastTitle = "Podcast title",
             episodeDurationMs = 123_000,
             sourceView = SourceView.PLAYER,
-            entryPoint = ChatEntryPoint.PlayerShelf,
             isBeta = false,
         )
 
@@ -363,19 +251,6 @@ class ChatViewModelTest {
 
         assertEquals(SendMessage(EPISODE_UUID, "Summarize this episode"), chatManager.sentMessages.single())
         assertEquals("Draft", viewModel.uiState.value.inputText)
-        eventSink.skipEvent()
-        assertEquals(
-            EpisodeChatMessageSentEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                messageLength = "Summarize this episode".length.toLong(),
-                inputType = EpisodeChatInputType.SummaryPrompt,
-                messageIndex = 1,
-                isRetry = false,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
@@ -546,8 +421,6 @@ class ChatViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SendMessage(EPISODE_UUID, "Who is the guest?"), chatManager.sentMessages.single())
-        eventSink.skipEvent()
-        assertEquals(EpisodeChatInputType.FollowUp, (eventSink.pollEvent() as EpisodeChatMessageSentEvent).inputType)
     }
 
     @Test
@@ -595,19 +468,6 @@ class ChatViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SendMessage(EPISODE_UUID, "Who is the guest?"), chatManager.sentMessages.single())
-        eventSink.skipEvent()
-        assertEquals(
-            EpisodeChatMessageSentEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                messageLength = "Who is the guest?".length.toLong(),
-                inputType = EpisodeChatInputType.SuggestedPrompt,
-                messageIndex = 1,
-                isRetry = false,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
@@ -642,15 +502,13 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `stopping an answer keeps the question as stopped and tracks how long it waited`() = runTest {
+    fun `stopping an answer keeps the question as stopped`() = runTest {
         setEpisodeInfo()
         connectToInternet()
         chatManager.sendMessageGate = CompletableDeferred()
         viewModel.onInputTextChange("Question")
         viewModel.onSend()
         runCurrent()
-        timeSource += 1_500.milliseconds
-        while (!eventSink.isEmpty()) eventSink.skipEvent()
 
         viewModel.onStopAnswer()
         advanceUntilIdle()
@@ -661,16 +519,6 @@ class ChatViewModelTest {
         val question = state.messages.single() as ChatMessage.User
         assertEquals("Question", question.text)
         assertTrue(question.isStopped)
-        assertEquals(
-            EpisodeChatResponseStoppedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                durationMs = 1_500,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.isEmpty())
         assertTrue(chatManager.sentMessages.isEmpty())
     }
 
@@ -714,7 +562,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `stopping just after the answer was saved does not track a stop`() = runTest {
+    fun `stopping after the answer was saved does nothing`() = runTest {
         setEpisodeInfo()
         connectToInternet()
         chatManager.sendMessageGate = CompletableDeferred()
@@ -722,12 +570,10 @@ class ChatViewModelTest {
         viewModel.onSend()
         runCurrent()
         chatManager.messages.value += ChatMessage.Assistant(text = "Answer", uuid = "answer-uuid")
-        while (!eventSink.isEmpty()) eventSink.skipEvent()
 
         viewModel.onStopAnswer()
         advanceUntilIdle()
 
-        assertTrue(eventSink.isEmpty())
         assertFalse((chatManager.messages.value.first() as ChatMessage.User).isStopped)
     }
 
@@ -758,12 +604,10 @@ class ChatViewModelTest {
     fun `stop does nothing while no answer is loading`() = runTest {
         setEpisodeInfo()
         advanceUntilIdle()
-        while (!eventSink.isEmpty()) eventSink.skipEvent()
 
         viewModel.onStopAnswer()
         advanceUntilIdle()
 
-        assertTrue(eventSink.isEmpty())
         assertTrue(viewModel.uiState.value.messages.isEmpty())
     }
 
@@ -811,68 +655,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `send tracks message sent before the answer arrives`() = runTest {
-        setEpisodeInfo()
-        eventSink.skipEvent()
-        chatManager.sendMessageGate = CompletableDeferred()
-        viewModel.onInputTextChange("Question")
-
-        viewModel.onSend()
-        advanceUntilIdle()
-
-        assertEquals(
-            EpisodeChatMessageSentEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                messageLength = "Question".length.toLong(),
-                inputType = EpisodeChatInputType.Typed,
-                messageIndex = 1,
-                isRetry = false,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `send tracks how long the response took`() = runTest {
-        setEpisodeInfo()
-        chatManager.sendMessageGate = CompletableDeferred()
-        viewModel.onInputTextChange("Question")
-        viewModel.onSend()
-        advanceUntilIdle()
-
-        timeSource += 2_500.milliseconds
-        chatManager.sendMessageGate?.complete(Unit)
-        advanceUntilIdle()
-
-        eventSink.skipEvent(2)
-        assertEquals(
-            EpisodeChatResponseReceivedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                durationMs = 2_500,
-                messageIndex = 1,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `failed send does not track a response`() = runTest {
-        setEpisodeInfo()
-        eventSink.skipEvent()
-        chatManager.sendMessageException = IOException()
-
-        sendQuestion("Question")
-
-        assertTrue(eventSink.pollEvent() is EpisodeChatMessageSentEvent)
-        assertTrue(eventSink.pollEvent() is EpisodeChatMessageFailedEvent)
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
     fun `network failure sets network error`() = runTest {
         setEpisodeInfo()
         chatManager.sendMessageException = IOException()
@@ -886,30 +668,6 @@ class ChatViewModelTest {
         assertTrue(failedMessage is ChatMessage.User)
         assertEquals("Question", (failedMessage as ChatMessage.User).text)
         assertFalse(viewModel.uiState.value.isAwaitingReply)
-    }
-
-    @Test
-    fun `network failure tracks message failed`() = runTest {
-        setEpisodeInfo()
-        eventSink.skipEvent()
-        chatManager.sendMessageException = IOException()
-        viewModel.onInputTextChange("Question")
-
-        viewModel.onSend()
-        advanceUntilIdle()
-
-        eventSink.skipEvent()
-        assertEquals(
-            EpisodeChatMessageFailedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                error = EpisodeChatErrorType.Network,
-                inputType = EpisodeChatInputType.Typed,
-                messageIndex = 1,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
@@ -970,34 +728,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `retry tracks message sent as a retry`() = runTest {
-        setEpisodeInfo()
-        connectToInternet()
-        chatManager.sendMessageException = IOException()
-        viewModel.onInputTextChange("Question")
-        viewModel.onSend()
-        advanceUntilIdle()
-        chatManager.sendMessageException = null
-        eventSink.skipEvent(eventSink.size)
-
-        viewModel.retry()
-        advanceUntilIdle()
-
-        assertEquals(
-            EpisodeChatMessageSentEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                messageLength = "Question".length.toLong(),
-                inputType = EpisodeChatInputType.Typed,
-                messageIndex = 1,
-                isRetry = true,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
     fun `retry keeps the summarize input type`() = runTest {
         setEpisodeInfo()
         connectToInternet()
@@ -1005,15 +735,11 @@ class ChatViewModelTest {
         viewModel.onSuggestionClick("Summarize this episode", ChatInputType.SummaryPrompt)
         advanceUntilIdle()
         chatManager.sendMessageException = null
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.retry()
         advanceUntilIdle()
 
-        assertEquals(
-            EpisodeChatInputType.SummaryPrompt,
-            (eventSink.pollEvent() as EpisodeChatMessageSentEvent).inputType,
-        )
+        assertEquals(ChatInputType.SummaryPrompt, chatManager.sentInputTypes.single())
     }
 
     @Test
@@ -1029,19 +755,15 @@ class ChatViewModelTest {
         setEpisodeInfo()
         connectToInternet()
         advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.retry()
         advanceUntilIdle()
 
-        assertEquals(
-            EpisodeChatInputType.SummaryPrompt,
-            (eventSink.pollEvent() as EpisodeChatMessageSentEvent).inputType,
-        )
+        assertEquals(ChatInputType.SummaryPrompt, chatManager.sentInputTypes.single())
     }
 
     @Test
-    fun `retrying a reopened typed question after a summarize send tracks it as typed`() = runTest {
+    fun `retrying a reopened typed question after a summarize send is typed`() = runTest {
         setEpisodeInfo()
         connectToInternet()
         chatManager.sendMessageException = IOException()
@@ -1051,15 +773,11 @@ class ChatViewModelTest {
         chatManager.otherMessages.value = listOf(ChatMessage.User(text = "Typed", failure = ChatSendFailure.Network, uuid = "typed-uuid"))
         viewModel.openHistoryChat(historyItem(OTHER_EPISODE_UUID))
         advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.retry()
         advanceUntilIdle()
 
-        assertEquals(
-            EpisodeChatInputType.Typed,
-            (eventSink.pollEvent() as EpisodeChatMessageSentEvent).inputType,
-        )
+        assertEquals(ChatInputType.Typed, chatManager.sentInputTypes.last())
     }
 
     @Test
@@ -1108,7 +826,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `stored ratings are restored without tracking`() = runTest {
+    fun `stored ratings are restored`() = runTest {
         chatManager.messages.value = listOf(
             ChatMessage.User(text = "Q1", uuid = "q1"),
             ChatMessage.Assistant(text = "A1", rating = ChatAnswerRating.Positive, uuid = "a1"),
@@ -1119,7 +837,6 @@ class ChatViewModelTest {
         advanceUntilIdle()
 
         assertEquals(mapOf("a1" to ChatAnswerRating.Positive), viewModel.uiState.value.answerRatings)
-        assertTrue(List(eventSink.size) { eventSink.pollEvent() }.none { it is EpisodeChatResponseRatedEvent })
     }
 
     @Test
@@ -1186,169 +903,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `rating an answer tracks the rating with the number of the question it answers`() = runTest {
-        chatManager.messages.value = listOf(
-            ChatMessage.User("Q1", uuid = "q1"),
-            ChatMessage.Assistant("A1", uuid = "a1"),
-            ChatMessage.User("Q2", uuid = "q2"),
-            ChatMessage.Assistant("A2", uuid = "a2"),
-        )
-        setEpisodeInfo()
-        advanceUntilIdle()
-        eventSink.skipEvent()
-
-        viewModel.rateAnswer("a2", ChatAnswerRating.Negative)
-
-        assertEquals(
-            EpisodeChatResponseRatedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                rating = EpisodeChatSentimentType.Negative,
-                messageIndex = 2,
-                question = "Q2",
-                answer = "A2",
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `rating an answer with a quote tracks the quote with the answer`() = runTest {
-        chatManager.messages.value = listOf(
-            ChatMessage.User("Q1", uuid = "q1"),
-            ChatMessage.Assistant("A1", uuid = "a1"),
-            ChatMessage.Quote(text = "Quote", start = "1:00", end = "1:10", uuid = "a1-quote"),
-            ChatMessage.User("Q2", uuid = "q2"),
-            ChatMessage.Assistant("A2", uuid = "a2"),
-        )
-        setEpisodeInfo()
-        advanceUntilIdle()
-        eventSink.skipEvent()
-
-        viewModel.rateAnswer("a1", ChatAnswerRating.Negative)
-
-        val event = eventSink.pollEvent() as EpisodeChatResponseRatedEvent
-        assertEquals("Q1", event.question)
-        assertEquals("A1\n\nQuote", event.answer)
-    }
-
-    @Test
-    fun `rating an answer truncates the tracked question and answer`() = runTest {
-        chatManager.messages.value = listOf(
-            ChatMessage.User("q".repeat(1_500), uuid = "q1"),
-            ChatMessage.Assistant("a".repeat(1_500), uuid = "a1"),
-        )
-        setEpisodeInfo()
-        advanceUntilIdle()
-        eventSink.skipEvent()
-
-        viewModel.rateAnswer("a1", ChatAnswerRating.Positive)
-
-        val event = eventSink.pollEvent() as EpisodeChatResponseRatedEvent
-        assertEquals("q".repeat(1_000), event.question)
-        assertEquals("a".repeat(1_000), event.answer)
-    }
-
-    @Test
-    fun `rating an answer without a question before it tracks only the answer`() = runTest {
-        chatManager.messages.value = listOf(ChatMessage.Assistant("A1", uuid = "a1"))
-        setEpisodeInfo()
-        advanceUntilIdle()
-        eventSink.skipEvent()
-
-        viewModel.rateAnswer("a1", ChatAnswerRating.Positive)
-
-        val event = eventSink.pollEvent() as EpisodeChatResponseRatedEvent
-        assertNull(event.question)
-        assertEquals("A1", event.answer)
-    }
-
-    @Test
-    fun `rating an answer does not split an emoji when truncating`() = runTest {
-        chatManager.messages.value = listOf(
-            ChatMessage.User("Q1", uuid = "q1"),
-            ChatMessage.Assistant("a".repeat(999) + "\uD83C\uDF99", uuid = "a1"),
-        )
-        setEpisodeInfo()
-        advanceUntilIdle()
-        eventSink.skipEvent()
-
-        viewModel.rateAnswer("a1", ChatAnswerRating.Positive)
-
-        assertEquals("a".repeat(999), (eventSink.pollEvent() as EpisodeChatResponseRatedEvent).answer)
-    }
-
-    @Test
-    fun `rating an answer does not split a flag or a joined emoji when truncating`() = runTest {
-        chatManager.messages.value = listOf(
-            ChatMessage.User("a".repeat(998) + "\uD83C\uDDE6\uD83C\uDDFA", uuid = "q1"),
-            ChatMessage.Assistant("a".repeat(996) + "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67", uuid = "a1"),
-        )
-        setEpisodeInfo()
-        eventSink.skipEvent()
-
-        viewModel.rateAnswer("a1", ChatAnswerRating.Positive)
-
-        val event = eventSink.pollEvent() as EpisodeChatResponseRatedEvent
-        assertEquals("a".repeat(998), event.question)
-        assertEquals("a".repeat(996), event.answer)
-    }
-
-    @Test
-    fun `clearing a rating tracks the removed rating`() = runTest {
-        chatManager.messages.value = listOf(
-            ChatMessage.User("Q1", uuid = "q1"),
-            ChatMessage.Assistant("A1", uuid = "a1"),
-        )
-        setEpisodeInfo()
-        eventSink.skipEvent()
-        viewModel.rateAnswer("a1", ChatAnswerRating.Positive)
-        eventSink.skipEvent()
-
-        viewModel.rateAnswer("a1", ChatAnswerRating.Positive)
-
-        assertEquals(
-            EpisodeChatResponseRatingClearedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                previousRating = EpisodeChatSentimentType.Positive,
-                messageIndex = 1,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `switching a rating tracks the replaced rating`() = runTest {
-        chatManager.messages.value = listOf(
-            ChatMessage.User("Q1", uuid = "q1"),
-            ChatMessage.Assistant("A1", uuid = "a1"),
-        )
-        setEpisodeInfo()
-        eventSink.skipEvent()
-        viewModel.rateAnswer("a1", ChatAnswerRating.Positive)
-        eventSink.skipEvent()
-
-        viewModel.rateAnswer("a1", ChatAnswerRating.Negative)
-
-        assertEquals(
-            EpisodeChatResponseRatedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                rating = EpisodeChatSentimentType.Negative,
-                messageIndex = 1,
-                previousRating = EpisodeChatSentimentType.Positive,
-                question = "Q1",
-                answer = "A1",
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
     fun `clear chat removes the ratings`() = runTest {
         chatManager.messages.value = listOf(ChatMessage.User(text = "Q1", uuid = "q1"))
         setEpisodeInfo()
@@ -1389,40 +943,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `message index counts the questions in the conversation`() = runTest {
-        setEpisodeInfo()
-
-        sendQuestion("First")
-        sendQuestion("Second")
-
-        assertEquals(listOf(1L, 2L), eventSink.messageIndexes())
-    }
-
-    @Test
-    fun `message index continues from the stored conversation`() = runTest {
-        chatManager.messages.value = listOf(ChatMessage.User("Earlier"), ChatMessage.Assistant("Answer"))
-        setEpisodeInfo()
-        advanceUntilIdle()
-
-        sendQuestion("Next")
-
-        assertEquals(listOf(2L), eventSink.messageIndexes())
-    }
-
-    @Test
-    fun `message index restarts after clearing the chat`() = runTest {
-        setEpisodeInfo()
-        sendQuestion("First")
-
-        viewModel.clearChat()
-        advanceUntilIdle()
-        sendQuestion("Again")
-
-        assertEquals(listOf(1L, 1L), eventSink.messageIndexes())
-    }
-
-    @Test
-    fun `a new question after a failed one does not count the failed one`() = runTest {
+    fun `a new question after a failed one does not include the failed one in history`() = runTest {
         setEpisodeInfo()
         sendQuestion("First")
         chatManager.sendMessageException = IOException()
@@ -1431,23 +952,7 @@ class ChatViewModelTest {
 
         sendQuestion("Second")
 
-        assertEquals(listOf(1L, 2L, 2L), eventSink.messageIndexes())
         assertEquals(listOf("First", "Response"), chatManager.sentHistories.last())
-    }
-
-    @Test
-    fun `retry keeps the message index`() = runTest {
-        setEpisodeInfo()
-        connectToInternet()
-        sendQuestion("First")
-        chatManager.sendMessageException = IOException()
-        sendQuestion("Second")
-        chatManager.sendMessageException = null
-
-        viewModel.retry()
-        advanceUntilIdle()
-
-        assertEquals(listOf(1L, 2L, 2L), eventSink.messageIndexes())
     }
 
     @Test
@@ -1623,26 +1128,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `clear chat tracks chat cleared`() = runTest {
-        chatManager.messages.value = listOf(ChatMessage.User(text = "Q1", uuid = "q1"))
-        setEpisodeInfo()
-        advanceUntilIdle()
-        eventSink.skipEvent()
-
-        viewModel.clearChat()
-        advanceUntilIdle()
-
-        assertEquals(
-            EpisodeChatClearedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
     fun `clear chat offers undo`() = runTest {
         chatManager.messages.value = listOf(ChatMessage.User(text = "Q1", uuid = "q1"))
         setEpisodeInfo()
@@ -1656,7 +1141,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `undoing clear chat restores the messages and ratings and tracks it`() = runTest {
+    fun `undoing clear chat restores the messages and ratings`() = runTest {
         chatManager.messages.value = listOf(
             ChatMessage.User(text = "Q1", uuid = "q1"),
             ChatMessage.Assistant(text = "A1", rating = ChatAnswerRating.Positive, uuid = "a1"),
@@ -1666,7 +1151,6 @@ class ChatViewModelTest {
         viewModel.clearChat()
         advanceUntilIdle()
         assertEquals(emptyMap<String, ChatAnswerRating>(), viewModel.uiState.value.answerRatings)
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.undoClearChat()
         advanceUntilIdle()
@@ -1674,21 +1158,12 @@ class ChatViewModelTest {
         assertEquals(listOf("q1", "a1"), viewModel.uiState.value.messages.map { it.uuid })
         assertEquals(setOf("q1", "a1"), viewModel.uiState.value.restoredMessageUuids)
         assertEquals(mapOf("a1" to ChatAnswerRating.Positive), viewModel.uiState.value.answerRatings)
-        assertEquals(
-            EpisodeChatClearUndoneEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
     fun `clearing an empty chat does nothing`() = runTest {
         setEpisodeInfo()
         advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.toasts.test {
             viewModel.clearChat()
@@ -1697,7 +1172,6 @@ class ChatViewModelTest {
             expectNoEvents()
         }
         assertTrue(chatManager.clearedEpisodeUuids.isEmpty())
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -1752,7 +1226,6 @@ class ChatViewModelTest {
         sendQuestion("Question")
         viewModel.clearChat()
         advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.undoClearChat()
         advanceUntilIdle()
@@ -1800,58 +1273,22 @@ class ChatViewModelTest {
     fun `play quote outside episode does not touch playback`() = runTest {
         val quote = createQuote(startMs = 49_020_000, endMs = 49_500_000)
         playableState(quote)
-        eventSink.skipEvent()
 
         viewModel.playQuote(quote.uuid)
         advanceUntilIdle()
 
         verifyNoSeek()
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
-    fun `playing a quote tracks the inline timestamp as the source`() = runTest {
-        val quote = createQuote(startMs = 1_000, endMs = 3_000)
-        whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
-        playbackState.value = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = EPISODE_UUID)
-        playableState(quote)
-        eventSink.skipEvent()
-
-        viewModel.playQuote(quote.uuid)
-        advanceUntilIdle()
-
-        assertEquals(
-            EpisodeChatQuotePlayTappedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                quoteSource = EpisodeChatQuoteSourceType.InlineTimestamp,
-                isOtherEpisode = false,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `playing an answer timestamp seeks to it and tracks it as an answer timestamp`() = runTest {
+    fun `playing an answer timestamp seeks to it`() = runTest {
         whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
         playbackState.value = PlaybackState(state = PlaybackState.State.PAUSED, episodeUuid = EPISODE_UUID, positionMs = 10_000)
         answerState()
-        eventSink.skipEvent()
 
         viewModel.playAnswerTimestamp(ANSWER_UUID, 65_000)
         advanceUntilIdle()
 
-        assertEquals(
-            EpisodeChatQuotePlayTappedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                quoteSource = EpisodeChatQuoteSourceType.AnswerTimestamp,
-                isOtherEpisode = false,
-            ),
-            eventSink.pollEvent(),
-        )
         verify(quoteSeeker).playbackTime(any(), org.mockito.kotlin.eq(ChatQuoteSeeker.QuoteTime(timeMs = 65_000, referenceTimeMs = 65_000)))
         verify(playbackManager).seekToTimeMsSuspend(org.mockito.kotlin.eq(65_000), anyOrNull())
         verify(playbackManager).playQueueSuspend(any(), any())
@@ -1892,13 +1329,11 @@ class ChatViewModelTest {
     fun `a timestamp from an unknown answer is ignored`() = runTest {
         whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
         answerState()
-        eventSink.skipEvent()
 
         viewModel.playAnswerTimestamp("other-answer-uuid", 65_000)
         advanceUntilIdle()
 
         verifyNoSeek()
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -2176,22 +1611,12 @@ class ChatViewModelTest {
         playableState(quote)
         viewModel.playQuote(quote.uuid)
         advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.undoQuotePlay()
         advanceUntilIdle()
 
         verify(playbackManager).seekToTimeMsSuspend(org.mockito.kotlin.eq(10_000), anyOrNull())
         verify(playbackManager).pause(any(), any())
-        assertEquals(
-            EpisodeChatQuotePlayUndoneEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                isOtherEpisode = false,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
@@ -2338,14 +1763,12 @@ class ChatViewModelTest {
         playbackState.value = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = "other-uuid", positionMs = 1_500)
         viewModel.playQuote(second.uuid)
         advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
         assertEquals(ChatToast.QuotePlayFailed, viewModel.toasts.first())
 
         viewModel.undoQuotePlay()
         advanceUntilIdle()
 
         verify(playbackManager, never()).seekToTimeMsSuspend(org.mockito.kotlin.eq(10_000), anyOrNull())
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -2391,33 +1814,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `playing a quote while another episode plays tracks the switch`() = runTest {
-        val quote = createQuote(startMs = 1_000, endMs = 3_000)
-        whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
-        playbackState.value = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = "other-uuid")
-        whenever(playbackManager.playNowSuspend(org.mockito.kotlin.eq(episode.value), any(), any(), any())).then {
-            playbackState.value = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = EPISODE_UUID)
-            Unit
-        }
-        playableState(quote)
-        eventSink.skipEvent()
-
-        viewModel.playQuote(quote.uuid)
-        advanceUntilIdle()
-
-        assertEquals(
-            EpisodeChatQuotePlayTappedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                quoteSource = EpisodeChatQuoteSourceType.InlineTimestamp,
-                isOtherEpisode = true,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
     fun `a quote whose episode never loads shows that it could not play`() = runTest {
         val quote = createQuote(startMs = 1_000, endMs = 3_000)
         whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
@@ -2431,30 +1827,6 @@ class ChatViewModelTest {
             assertEquals(ChatToast.QuoteJumping(startMs = 1_000), awaitItem())
             assertEquals(ChatToast.QuotePlayFailed, awaitItem())
         }
-    }
-
-    @Test
-    fun `a quote tap is tracked before its episode loads even when it never does`() = runTest {
-        val quote = createQuote(startMs = 1_000, endMs = 3_000)
-        whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
-        playbackState.value = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = "other-uuid")
-        playableState(quote)
-        eventSink.skipEvent(eventSink.size)
-
-        viewModel.playQuote(quote.uuid)
-
-        assertEquals(
-            EpisodeChatQuotePlayTappedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                quoteSource = EpisodeChatQuoteSourceType.InlineTimestamp,
-                isOtherEpisode = true,
-            ),
-            eventSink.pollEvent(),
-        )
-        advanceUntilIdle()
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -2535,12 +1907,10 @@ class ChatViewModelTest {
         viewModel.playQuote(quote.uuid)
         advanceUntilIdle()
 
-        eventSink.skipEvent(eventSink.size)
         viewModel.undoQuotePlay()
         advanceUntilIdle()
 
         verify(upNextQueue).changeList(queued)
-        assertEquals(true, (eventSink.pollEvent() as EpisodeChatQuotePlayUndoneEvent).isOtherEpisode)
     }
 
     @Test
@@ -2651,12 +2021,10 @@ class ChatViewModelTest {
         advanceUntilIdle()
         viewModel.playQuote(otherQuote.uuid)
         advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.undoQuotePlay()
         advanceUntilIdle()
 
-        assertEquals(true, (eventSink.pollEvent() as EpisodeChatQuotePlayUndoneEvent).isOtherEpisode)
         verify(playbackManager).playNowSuspend(org.mockito.kotlin.same(playing), any(), any(), any())
         verify(upNextQueue).changeList(queued)
         verify(episodeManager).updatePlayingStatusBlocking(org.mockito.kotlin.same(other), org.mockito.kotlin.eq(EpisodePlayingStatus.COMPLETED))
@@ -2753,7 +2121,6 @@ class ChatViewModelTest {
         whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
         playbackState.value = PlaybackState(state = PlaybackState.State.PAUSED, episodeUuid = EPISODE_UUID)
         playableState(quote)
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.playQuote(quote.uuid)
         runCurrent()
@@ -2762,8 +2129,6 @@ class ChatViewModelTest {
         resolved.complete(1_000)
         advanceUntilIdle()
 
-        assertTrue(eventSink.pollEvent() is EpisodeChatQuotePlayTappedEvent)
-        assertTrue(eventSink.isEmpty())
         verify(quoteSeeker, times(1)).playbackTime(any(), any())
         verify(playbackManager, times(1)).seekToTimeMsSuspend(any(), anyOrNull())
     }
@@ -3165,10 +2530,6 @@ class ChatViewModelTest {
         advanceUntilIdle()
     }
 
-    private fun TestEventSink.messageIndexes(): List<Long?> {
-        return List(size) { pollEvent() }.filterIsInstance<EpisodeChatMessageSentEvent>().map { it.messageIndex }
-    }
-
     private suspend fun verifyNoSeek() {
         verify(playbackManager, never()).playNowSuspend(any<BaseEpisode>(), any(), any(), any())
         verify(playbackManager, never()).seekToTimeMsSuspend(any(), anyOrNull())
@@ -3202,7 +2563,6 @@ class ChatViewModelTest {
     private fun setEpisodeInfo(
         episodeDurationMs: Int = 123_000,
         sourceView: SourceView = SourceView.PLAYER,
-        entryPoint: ChatEntryPoint = ChatEntryPoint.PlayerShelf,
         isBeta: Boolean = false,
         requiresSignIn: Boolean = false,
     ) {
@@ -3213,38 +2573,26 @@ class ChatViewModelTest {
             podcastTitle = "Podcast title",
             episodeDurationMs = episodeDurationMs,
             sourceView = sourceView,
-            entryPoint = entryPoint,
             isBeta = isBeta,
             requiresSignIn = requiresSignIn,
         )
     }
 
     @Test
-    fun `beta user sees the beta sheet and it is tracked`() = runTest {
+    fun `beta user sees the beta sheet`() = runTest {
         setEpisodeInfo(isBeta = true)
-        eventSink.skipEvent()
 
         assertTrue(viewModel.uiState.value.isBetaSheetVisible)
-        assertEquals(
-            EpisodeChatBetaSheetShownEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
-    fun `setting episode info again after recreation keeps the chat and does not track again`() = runTest {
+    fun `setting episode info again after recreation keeps the chat`() = runTest {
         setEpisodeInfo(isBeta = true)
-        eventSink.skipEvent(2)
 
         setEpisodeInfo(isBeta = true)
 
         assertTrue(viewModel.uiState.value.isBetaSheetVisible)
         assertEquals(1, chatManager.createdChats.size)
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -3257,35 +2605,18 @@ class ChatViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.isBetaSheetVisible)
         assertTrue(state.isSignInRequired)
-        assertEquals(
-            EpisodeChatBetaSheetShownEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
-    fun `tapping sign in on the beta sheet starts sign in and tracks it`() = runTest {
+    fun `tapping sign in on the beta sheet starts sign in`() = runTest {
         isLoggedIn = false
         setEpisodeInfo(isBeta = true, requiresSignIn = true)
-        eventSink.skipEvent()
 
         viewModel.navigation.test {
             viewModel.onSignInClick()
 
             assertEquals(ChatNavigation.SignIn, awaitItem())
         }
-        assertEquals(
-            EpisodeChatBetaSheetSignInTappedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-            ),
-            eventSink.pollEvent(),
-        )
         assertTrue(viewModel.uiState.value.isBetaSheetVisible)
     }
 
@@ -3293,7 +2624,6 @@ class ChatViewModelTest {
     fun `coming back signed in hides the beta sheet and marks it seen`() = runTest {
         isLoggedIn = false
         setEpisodeInfo(isBeta = true, requiresSignIn = true)
-        eventSink.skipEvent()
 
         isLoggedIn = true
         viewModel.refreshSignIn()
@@ -3302,8 +2632,6 @@ class ChatViewModelTest {
         assertFalse(state.isBetaSheetVisible)
         assertFalse(state.isSignInRequired)
         verify(betaSheetSeenSetting).set(true, updateModifiedAt = false)
-        assertTrue(eventSink.pollEvent() is EpisodeChatShownEvent)
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -3330,33 +2658,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a signed out user is not counted as opening the chat until signing in`() = runTest {
-        chatManager.messages.value = listOf(ChatMessage.User(text = "Old question", uuid = "old-uuid"))
-        isLoggedIn = false
-        setEpisodeInfo(isBeta = true, requiresSignIn = true)
-        viewModel.trackDismissed()
-
-        assertTrue(eventSink.pollEvent() is EpisodeChatBetaSheetShownEvent)
-        assertTrue(eventSink.isEmpty())
-
-        isLoggedIn = true
-        viewModel.refreshSignIn()
-        advanceUntilIdle()
-
-        assertEquals(
-            EpisodeChatShownEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                hasHistory = true,
-                entryPoint = EpisodeChatEntryPointType.SignIn,
-                isBeta = true,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
     fun `a signed out user does not see the saved conversation behind the sign in sheet`() = runTest {
         chatManager.messages.value = listOf(ChatMessage.User(text = "Old question", uuid = "old-uuid"))
         isLoggedIn = false
@@ -3376,7 +2677,6 @@ class ChatViewModelTest {
     fun `tapping sign in twice starts sign in once`() = runTest {
         isLoggedIn = false
         setEpisodeInfo(isBeta = true, requiresSignIn = true)
-        eventSink.skipEvent()
 
         viewModel.navigation.test {
             viewModel.onSignInClick()
@@ -3385,7 +2685,6 @@ class ChatViewModelTest {
             assertEquals(ChatNavigation.SignIn, awaitItem())
             expectNoEvents()
         }
-        assertEquals(1, eventSink.size)
     }
 
     @Test
@@ -3408,24 +2707,11 @@ class ChatViewModelTest {
         assertFalse(state.isBetaSheetVisible)
         assertTrue(state.isBeta)
         verify(betaSheetSeenSetting).set(true, updateModifiedAt = false)
-        assertEquals(
-            EpisodeChatShownEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                hasHistory = false,
-                entryPoint = EpisodeChatEntryPointType.SignIn,
-                isBeta = true,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.isEmpty())
 
         viewModel.refreshSignIn()
         advanceUntilIdle()
 
         assertEquals(1, chatManager.createdChats.size)
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -3444,8 +2730,6 @@ class ChatViewModelTest {
 
         assertFalse(viewModel.uiState.value.isBeta)
         assertFalse(viewModel.uiState.value.isBetaSheetVisible)
-        assertEquals(false, (eventSink.pollEvent() as EpisodeChatShownEvent).isBeta)
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -3511,72 +2795,27 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `dismissing the beta sheet saves it as seen and tracks it`() = runTest {
+    fun `dismissing the beta sheet saves it as seen`() = runTest {
         setEpisodeInfo(isBeta = true)
-        eventSink.skipEvent(2)
 
         viewModel.dismissBetaSheet()
         viewModel.dismissBetaSheet()
 
         assertFalse(viewModel.uiState.value.isBetaSheetVisible)
         verify(betaSheetSeenSetting, times(1)).set(true, updateModifiedAt = false)
-        assertEquals(
-            EpisodeChatBetaSheetDismissedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
-    fun `showing the history groups the chats and tracks how many there are`() = runTest {
+    fun `showing the history groups the chats`() = runTest {
         chatManager.history.value = listOf(historyItem(EPISODE_UUID), historyItem(OTHER_EPISODE_UUID, daysAgo = 3))
         setEpisodeInfo()
         advanceUntilIdle()
-        eventSink.skipEvent()
 
         viewModel.showHistory()
 
         val state = viewModel.uiState.value
         assertTrue(state.isHistoryVisible)
         assertEquals(listOf(ChatHistoryGroup.Today, ChatHistoryGroup.PreviousSevenDays), state.history.map { it.group })
-        assertEquals(EpisodeChatHistoryShownEvent(source = SourceView.PLAYER.analyticsValue, chatCount = 2), eventSink.pollEvent())
-    }
-
-    @Test
-    fun `showing the history before it loads tracks how many chats there are once it loads`() = runTest {
-        val history = MutableSharedFlow<List<EpisodeChatHistoryItem>>()
-        chatManager.observedHistory = history
-        setEpisodeInfo()
-        advanceUntilIdle()
-        eventSink.skipEvent()
-
-        viewModel.showHistory()
-        assertTrue(eventSink.isEmpty())
-        history.emit(listOf(historyItem(EPISODE_UUID), historyItem(OTHER_EPISODE_UUID, daysAgo = 3)))
-        advanceUntilIdle()
-
-        assertEquals(EpisodeChatHistoryShownEvent(source = SourceView.PLAYER.analyticsValue, chatCount = 2), eventSink.pollEvent())
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `closing the history before it loads does not track it as shown`() = runTest {
-        val history = MutableSharedFlow<List<EpisodeChatHistoryItem>>()
-        chatManager.observedHistory = history
-        setEpisodeInfo()
-        advanceUntilIdle()
-        eventSink.skipEvent()
-
-        viewModel.showHistory()
-        viewModel.closeHistory()
-        history.emit(listOf(historyItem(EPISODE_UUID)))
-        advanceUntilIdle()
-
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -3610,7 +2849,6 @@ class ChatViewModelTest {
         setEpisodeInfo()
         advanceUntilIdle()
         viewModel.showHistory()
-        eventSink.skipEvent(2)
 
         viewModel.openHistoryChat(historyItem(OTHER_EPISODE_UUID))
         advanceUntilIdle()
@@ -3622,73 +2860,16 @@ class ChatViewModelTest {
         assertEquals(listOf(otherMessage), state.messages)
         assertEquals("Episode title", state.otherPlayingEpisode?.episodeTitle)
         assertEquals(CreateChat(OTHER_EPISODE_UUID, OTHER_PODCAST_UUID), chatManager.createdChats.last())
-        assertEquals(
-            EpisodeChatHistoryRowTappedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = OTHER_EPISODE_UUID,
-                podcastUuid = OTHER_PODCAST_UUID,
-                isNowPlaying = false,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertEquals(
-            EpisodeChatShownEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = OTHER_EPISODE_UUID,
-                podcastUuid = OTHER_PODCAST_UUID,
-                hasHistory = true,
-                entryPoint = ChatEntryPoint.History.analyticsValue,
-                isBeta = false,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
-    fun `opening a chat from the history tracks its section and position`() = runTest {
-        chatManager.history.value = listOf(
-            historyItem(EPISODE_UUID, podcastUuid = PODCAST_UUID),
-            historyItem("yesterday-episode", daysAgo = 1),
-            historyItem(OTHER_EPISODE_UUID, daysAgo = 3),
-        )
-        setEpisodeInfo()
-        viewModel.showHistory()
-        eventSink.skipEvent(eventSink.size)
-
-        viewModel.openHistoryChat(historyItem(OTHER_EPISODE_UUID, daysAgo = 3))
-
-        assertEquals(
-            EpisodeChatHistoryRowTappedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = OTHER_EPISODE_UUID,
-                podcastUuid = OTHER_PODCAST_UUID,
-                isNowPlaying = false,
-                section = EpisodeChatHistorySectionType.Previous7Days,
-                position = 3,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `opening the playing episode chat from the history tracks it as now playing`() = runTest {
+    fun `opening the playing episode chat from the history opens it`() = runTest {
         playbackState.value = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = EPISODE_UUID)
         setEpisodeInfo()
         advanceUntilIdle()
-        eventSink.skipEvent()
 
         viewModel.openHistoryChat(historyItem(EPISODE_UUID, podcastUuid = PODCAST_UUID))
 
-        assertEquals(
-            EpisodeChatHistoryRowTappedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                isNowPlaying = true,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.isEmpty())
         assertEquals(1, chatManager.createdChats.size)
     }
 
@@ -3700,7 +2881,6 @@ class ChatViewModelTest {
         chatManager.messages.value = listOf(message)
         setEpisodeInfo()
         advanceUntilIdle()
-        eventSink.skipEvent()
 
         viewModel.toasts.test {
             viewModel.deleteHistoryChat(historyItem(OTHER_EPISODE_UUID))
@@ -3715,22 +2895,6 @@ class ChatViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(otherMessage), chatManager.otherMessages.value)
-        assertEquals(
-            EpisodeChatDeletedEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = OTHER_EPISODE_UUID,
-                podcastUuid = OTHER_PODCAST_UUID,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertEquals(
-            EpisodeChatDeleteUndoneEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = OTHER_EPISODE_UUID,
-                podcastUuid = OTHER_PODCAST_UUID,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
@@ -3939,7 +3103,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `undoing a quote after switching chats tracks the quote episode`() = runTest {
+    fun `undoing a quote after switching chats restores the previous episode`() = runTest {
         val quote = createQuote(startMs = 1_000, endMs = 3_000)
         whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
         playbackState.value = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = EPISODE_UUID, positionMs = 10_000)
@@ -3948,62 +3112,11 @@ class ChatViewModelTest {
         advanceUntilIdle()
         viewModel.openHistoryChat(historyItem(OTHER_EPISODE_UUID))
         advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
 
         viewModel.undoQuotePlay()
         advanceUntilIdle()
 
-        assertEquals(
-            EpisodeChatQuotePlayUndoneEvent(
-                source = SourceView.PLAYER.analyticsValue,
-                episodeUuid = EPISODE_UUID,
-                podcastUuid = PODCAST_UUID,
-                isOtherEpisode = false,
-            ),
-            eventSink.pollEvent(),
-        )
         verify(playbackManager, never()).playNowSuspend(any<BaseEpisode>(), any(), any(), any())
-    }
-
-    @Test
-    fun `undoing a quote when nothing was loaded tracks it as the same episode like the tap`() = runTest {
-        val quote = createQuote(startMs = 1_000, endMs = 3_000)
-        whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
-        switchPlaybackOnPlayNow(other = null)
-        playbackState.value = PlaybackState()
-        playableState(quote)
-        eventSink.skipEvent(eventSink.size)
-        viewModel.playQuote(quote.uuid)
-        advanceUntilIdle()
-        assertEquals(false, (eventSink.pollEvent() as EpisodeChatQuotePlayTappedEvent).isOtherEpisode)
-
-        viewModel.undoQuotePlay()
-        advanceUntilIdle()
-
-        assertEquals(false, (eventSink.pollEvent() as EpisodeChatQuotePlayUndoneEvent).isOtherEpisode)
-    }
-
-    @Test
-    fun `undoing chained quotes tracks another episode when any tap started from one`() = runTest {
-        val first = createQuote(startMs = 1_000, endMs = 3_000)
-        val second = createQuote(startMs = 5_000, endMs = 7_000, uuid = "second-quote-uuid")
-        whenever(episodeManager.findEpisodeByUuid(EPISODE_UUID)).thenReturn(episode.value)
-        whenever(episodeManager.findEpisodeByUuid("other-uuid")).thenReturn(PodcastEpisode(uuid = "other-uuid", publishedDate = Date()))
-        switchPlaybackOnPlayNow(other = null)
-        playbackState.value = PlaybackState(state = PlaybackState.State.PLAYING, episodeUuid = "other-uuid", positionMs = 10_000)
-        chatManager.messages.value = listOf(first, second)
-        setEpisodeInfo(123_000)
-        advanceUntilIdle()
-        viewModel.playQuote(first.uuid)
-        advanceUntilIdle()
-        viewModel.playQuote(second.uuid)
-        advanceUntilIdle()
-        eventSink.skipEvent(eventSink.size)
-
-        viewModel.undoQuotePlay()
-        advanceUntilIdle()
-
-        assertEquals(true, (eventSink.pollEvent() as EpisodeChatQuotePlayUndoneEvent).isOtherEpisode)
     }
 
     private fun historyItem(
@@ -4029,6 +3142,7 @@ class ChatViewModelTest {
         var observedMessages: Flow<List<ChatMessage>>? = null
         val createdChats = mutableListOf<CreateChat>()
         val sentMessages = mutableListOf<SendMessage>()
+        val sentInputTypes = mutableListOf<ChatInputType>()
         val sentHistories = mutableListOf<List<String>>()
         val clearedEpisodeUuids = mutableListOf<String>()
         val clearedMessageUuids = mutableListOf<String>()
@@ -4043,9 +3157,7 @@ class ChatViewModelTest {
 
         private fun messagesFor(episodeUuid: String) = if (episodeUuid == OTHER_EPISODE_UUID) otherMessages else messages
 
-        var observedHistory: Flow<List<EpisodeChatHistoryItem>>? = null
-
-        override fun observeHistory(): Flow<List<EpisodeChatHistoryItem>> = observedHistory ?: history
+        override fun observeHistory(): Flow<List<EpisodeChatHistoryItem>> = history
 
         override suspend fun hasChatWithMessages(episodeUuid: String) = false
 
@@ -4098,6 +3210,7 @@ class ChatViewModelTest {
                 throw exception
             }
             sentMessages += SendMessage(episodeUuid, message.text)
+            sentInputTypes += message.inputType
             sentHistories += allMessages.map { it.text() }
             episodeMessages.value += ChatMessage.Assistant(text = "Response", uuid = "response-uuid-${sentMessages.size}")
         }

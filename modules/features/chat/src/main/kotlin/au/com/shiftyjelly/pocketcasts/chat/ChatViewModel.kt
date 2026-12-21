@@ -30,31 +30,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EpisodeChatBetaSheetDismissedEvent
-import com.automattic.eventhorizon.EpisodeChatBetaSheetShownEvent
-import com.automattic.eventhorizon.EpisodeChatBetaSheetSignInTappedEvent
-import com.automattic.eventhorizon.EpisodeChatClearUndoneEvent
-import com.automattic.eventhorizon.EpisodeChatClearedEvent
-import com.automattic.eventhorizon.EpisodeChatDeleteUndoneEvent
-import com.automattic.eventhorizon.EpisodeChatDeletedEvent
-import com.automattic.eventhorizon.EpisodeChatDismissedEvent
-import com.automattic.eventhorizon.EpisodeChatErrorType
-import com.automattic.eventhorizon.EpisodeChatHistoryRowTappedEvent
-import com.automattic.eventhorizon.EpisodeChatHistoryShownEvent
-import com.automattic.eventhorizon.EpisodeChatInputType
-import com.automattic.eventhorizon.EpisodeChatMessageFailedEvent
-import com.automattic.eventhorizon.EpisodeChatMessageSentEvent
-import com.automattic.eventhorizon.EpisodeChatQuotePlayTappedEvent
-import com.automattic.eventhorizon.EpisodeChatQuotePlayUndoneEvent
-import com.automattic.eventhorizon.EpisodeChatQuoteSourceType
-import com.automattic.eventhorizon.EpisodeChatResponseRatedEvent
-import com.automattic.eventhorizon.EpisodeChatResponseRatingClearedEvent
-import com.automattic.eventhorizon.EpisodeChatResponseReceivedEvent
-import com.automattic.eventhorizon.EpisodeChatResponseStoppedEvent
-import com.automattic.eventhorizon.EpisodeChatSentimentType
-import com.automattic.eventhorizon.EpisodeChatShownEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.Trackable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import java.time.Clock
@@ -64,8 +39,6 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -100,11 +73,9 @@ class ChatViewModel @Inject constructor(
     private val playbackManager: PlaybackManager,
     private val episodeManager: EpisodeManager,
     private val quoteSeeker: ChatQuoteSeeker,
-    private val eventHorizon: EventHorizon,
     private val settings: Settings,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    private val timeSource: TimeSource,
     private val clock: Clock,
     private val syncManager: SyncManager,
 ) : ViewModel() {
@@ -131,9 +102,7 @@ class ChatViewModel @Inject constructor(
     private val chatEpisode = MutableStateFlow<ChatEpisode?>(null)
     private val episodeUuid get() = checkNotNull(chatEpisode.value).uuid
     private val podcastUuid get() = checkNotNull(chatEpisode.value).podcastUuid
-    private var playingEpisodeUuid: String? = null
     private var historyItems: List<EpisodeChatHistoryItem>? = null
-    private var isHistoryShownPending = false
 
     @Volatile private var isAdoptingUnansweredQuestion = false
 
@@ -153,8 +122,6 @@ class ChatViewModel @Inject constructor(
     private var isJumpingToastVisible = false
     private var lastQuotePlaybackUndoId = 0
     private var transientUserMessage: ChatMessage.User? = null
-    private var replyRequestedAt: TimeMark? = null
-    private var pendingShownEntryPoint: ChatEntryPoint? = null
     private var hasReceivedAnswer = false
     private var hasSubmittedFeedback = false
     private var starterQuestionsEpisodeUuid: String? = null
@@ -180,7 +147,6 @@ class ChatViewModel @Inject constructor(
         podcastTitle: String,
         episodeDurationMs: Int,
         sourceView: SourceView,
-        entryPoint: ChatEntryPoint,
         isBeta: Boolean,
         requiresSignIn: Boolean = false,
     ) {
@@ -193,7 +159,7 @@ class ChatViewModel @Inject constructor(
                 isSignInRequired = requiresSignIn,
             )
         }
-        openChat(ChatEpisode(episodeUuid, episodeTitle, podcastUuid, podcastTitle, episodeDurationMs), entryPoint)
+        openChat(ChatEpisode(episodeUuid, episodeTitle, podcastUuid, podcastTitle, episodeDurationMs))
         observePlayback()
         observeQuoteWarmUp()
         when {
@@ -212,13 +178,6 @@ class ChatViewModel @Inject constructor(
     fun onSignInClick() {
         if (!_uiState.value.isSignInRequired || isSigningIn) return
         isSigningIn = true
-        eventHorizon.track(
-            EpisodeChatBetaSheetSignInTappedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
         _navigation.trySend(ChatNavigation.SignIn)
     }
 
@@ -237,7 +196,6 @@ class ChatViewModel @Inject constructor(
                 isBetaSheetVisible = false,
             )
         }
-        pendingShownEntryPoint = ChatEntryPoint.SignIn
         observeMessages()
         observeHistory()
         viewModelScope.launch {
@@ -247,7 +205,7 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    private fun openChat(episode: ChatEpisode, entryPoint: ChatEntryPoint) {
+    private fun openChat(episode: ChatEpisode) {
         sendJob?.cancel()
         transientUserMessage = null
         starterQuestionsEpisodeUuid = null
@@ -270,8 +228,6 @@ class ChatViewModel @Inject constructor(
                 starterQuestions = emptyList(),
             )
         }
-        trackShownIfPending(hasHistory = null)
-        pendingShownEntryPoint = entryPoint.takeUnless { _uiState.value.isSignInRequired }
         chatEpisode.value = episode
         createChat(episode)
     }
@@ -294,7 +250,6 @@ class ChatViewModel @Inject constructor(
                     )
                 }
                 if (messagesEpisodeUuid == chatEpisode.value?.uuid) {
-                    trackShownIfPending(hasHistory = messages.isNotEmpty())
                     if (messages.isEmpty()) loadStarterQuestions()
                 }
             }
@@ -345,7 +300,6 @@ class ChatViewModel @Inject constructor(
                     .distinctUntilChanged()
                     .map { uuid -> uuid?.takeIf { it != episodeUuid }?.let { episodeManager.findEpisodeByUuid(it) as? UserEpisode } },
             ) { playbackState, episode, playingUserEpisode ->
-                playingEpisodeUuid = playbackState.loadedEpisodeUuid
                 when (playbackState.loadedEpisodeUuid) {
                     null -> null to ChatPlayback(
                         isPlaying = false,
@@ -475,12 +429,6 @@ class ChatViewModel @Inject constructor(
             chatManager.observeHistory().collect { items ->
                 historyItems = items
                 _uiState.update { it.copy(history = items.toHistorySections(clock.instant(), ZoneId.systemDefault())) }
-                if (isHistoryShownPending) {
-                    isHistoryShownPending = false
-                    if (_uiState.value.isHistoryVisible) {
-                        trackHistoryShown()
-                    }
-                }
             }
         }
     }
@@ -493,20 +441,6 @@ class ChatViewModel @Inject constructor(
                 useEpisodeArtwork = settings.artworkConfiguration.value.useEpisodeArtwork,
             )
         }
-        if (historyItems == null) {
-            isHistoryShownPending = true
-        } else {
-            trackHistoryShown()
-        }
-    }
-
-    private fun trackHistoryShown() {
-        eventHorizon.track(
-            EpisodeChatHistoryShownEvent(
-                source = sourceView.analyticsValue,
-                chatCount = _uiState.value.history.sumOf { it.items.size }.toLong(),
-            ),
-        )
     }
 
     fun closeHistory() {
@@ -514,17 +448,6 @@ class ChatViewModel @Inject constructor(
     }
 
     fun openHistoryChat(item: EpisodeChatHistoryItem) {
-        val row = _uiState.value.history.rowOf(item.episodeUuid)
-        eventHorizon.track(
-            EpisodeChatHistoryRowTappedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = item.episodeUuid,
-                podcastUuid = item.podcastUuid,
-                isNowPlaying = item.episodeUuid == playingEpisodeUuid,
-                section = row?.first?.analyticsValue,
-                position = row?.second,
-            ),
-        )
         if (item.episodeUuid != episodeUuid) {
             openChat(
                 ChatEpisode(
@@ -534,20 +457,12 @@ class ChatViewModel @Inject constructor(
                     podcastTitle = item.podcastTitle,
                     durationMs = item.episodeDurationMs,
                 ),
-                ChatEntryPoint.History,
             )
         }
         closeHistory()
     }
 
     fun deleteHistoryChat(item: EpisodeChatHistoryItem) {
-        eventHorizon.track(
-            EpisodeChatDeletedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = item.episodeUuid,
-                podcastUuid = item.podcastUuid,
-            ),
-        )
         if (item.episodeUuid == episodeUuid) {
             clearCurrentChat()
         } else {
@@ -557,13 +472,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun undoDeleteChat() {
-        restoreTakenChat { chat ->
-            EpisodeChatDeleteUndoneEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = chat.episodeUuid,
-                podcastUuid = chat.podcastUuid,
-            )
-        }
+        restoreTakenChat()
     }
 
     fun onInputTextChange(text: String) {
@@ -573,25 +482,12 @@ class ChatViewModel @Inject constructor(
     fun clearChat() {
         val state = _uiState.value
         if (state.messages.isEmpty() && !state.isAwaitingReply) return
-        eventHorizon.track(
-            EpisodeChatClearedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
         clearCurrentChat()
         showToast(ChatToast.ChatCleared)
     }
 
     fun undoClearChat() {
-        restoreTakenChat { chat ->
-            EpisodeChatClearUndoneEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = chat.episodeUuid,
-                podcastUuid = chat.podcastUuid,
-            )
-        }
+        restoreTakenChat()
     }
 
     private fun clearCurrentChat() {
@@ -627,7 +523,7 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    private fun restoreTakenChat(undoneEvent: (ClearedChatState) -> Trackable) {
+    private fun restoreTakenChat() {
         val pendingClear = clearJob
         applicationScope.launch(ioDispatcher) {
             pendingClear?.join()
@@ -643,20 +539,7 @@ class ChatViewModel @Inject constructor(
                 isAdoptingUnansweredQuestion = true
             }
             chatManager.restoreMessages(cleared.chat)
-            eventHorizon.track(undoneEvent(cleared))
         }
-    }
-
-    fun trackDismissed() {
-        if (_uiState.value.isSignInRequired) return
-        trackShownIfPending(hasHistory = null)
-        eventHorizon.track(
-            EpisodeChatDismissedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
     }
 
     fun onSend() {
@@ -678,9 +561,7 @@ class ChatViewModel @Inject constructor(
         val question = transientUserMessage ?: return
         val pendingSend = sendJob ?: return
         val episodeUuid = episodeUuid
-        val podcastUuid = podcastUuid
         val pendingClear = clearJob
-        val durationMs = replyRequestedAt?.elapsedNow()?.inWholeMilliseconds ?: 0L
         transientUserMessage = null
         pendingSend.cancel()
         val stoppedQuestion = question.copy(isStopped = true)
@@ -694,22 +575,14 @@ class ChatViewModel @Inject constructor(
         applicationScope.launch(ioDispatcher) {
             pendingSend.join()
             pendingClear?.join()
-            if (!chatManager.stopMessage(episodeUuid, question)) return@launch
-            eventHorizon.track(
-                EpisodeChatResponseStoppedEvent(
-                    source = sourceView.analyticsValue,
-                    episodeUuid = episodeUuid,
-                    podcastUuid = podcastUuid,
-                    durationMs = durationMs,
-                ),
-            )
+            chatManager.stopMessage(episodeUuid, question)
         }
     }
 
     fun retry() {
         if (!_uiState.value.isConnected || _uiState.value.isAwaitingReply) return
         val failedUserMessage = transientUserMessage ?: return
-        performSend(message = failedUserMessage, isRetry = true)
+        performSend(message = failedUserMessage)
     }
 
     fun playQuote(quoteUuid: String) {
@@ -722,7 +595,6 @@ class ChatViewModel @Inject constructor(
         val episodeUuid = episodeUuid
         playFromChat(
             startMs = quote.startMs,
-            quoteSource = EpisodeChatQuoteSourceType.InlineTimestamp,
             loading = { it.copy(loadingQuoteUuid = quoteUuid) },
             quoteTime = { quoteSeeker.quoteTime(episodeUuid, quote) },
         )
@@ -736,7 +608,6 @@ class ChatViewModel @Inject constructor(
 
         playFromChat(
             startMs = startMs,
-            quoteSource = EpisodeChatQuoteSourceType.AnswerTimestamp,
             loading = { it.copy(loadingAnswerTimestamp = timestamp) },
             quoteTime = { ChatQuoteSeeker.QuoteTime(timeMs = startMs, referenceTimeMs = startMs) },
         )
@@ -744,22 +615,12 @@ class ChatViewModel @Inject constructor(
 
     private fun playFromChat(
         startMs: Int,
-        quoteSource: EpisodeChatQuoteSourceType,
         loading: (ChatUiState) -> ChatUiState,
         quoteTime: suspend () -> ChatQuoteSeeker.QuoteTime,
     ) {
         val episodeUuid = episodeUuid
         val podcastUuid = podcastUuid
         val isOtherEpisode = _uiState.value.otherPlayingEpisode != null
-        eventHorizon.track(
-            EpisodeChatQuotePlayTappedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-                quoteSource = quoteSource,
-                isOtherEpisode = isOtherEpisode,
-            ),
-        )
         val loadId = startQuoteLoading(loading)
         val tapId = quoteTapId.incrementAndGet()
         val previousUndo = quotePlaybackUndo.get() ?: inFlightJump?.previousUndo
@@ -882,14 +743,6 @@ class ChatViewModel @Inject constructor(
 
     fun undoQuotePlay() {
         val undo = quotePlaybackUndo.getAndSet(null)?.position ?: return
-        eventHorizon.track(
-            EpisodeChatQuotePlayUndoneEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = undo.quoteEpisodeUuid,
-                podcastUuid = undo.quotePodcastUuid,
-                isOtherEpisode = undo.isOtherEpisode,
-            ),
-        )
         val previousJob = quotePlaybackJob
         previousJob?.cancel()
         quotePlaybackJob = applicationScope.launch(ioDispatcher) {
@@ -948,25 +801,11 @@ class ChatViewModel @Inject constructor(
         } != null
     }
 
-    private fun performSend(message: ChatMessage.User, isRetry: Boolean = false) {
-        val inputType = message.inputType.analyticsValue
+    private fun performSend(message: ChatMessage.User) {
         val supersededQuestionUuid = transientUserMessage?.uuid?.takeIf { it != message.uuid }
         val unsentMessageUuids = setOfNotNull(transientUserMessage?.uuid, message.uuid)
         transientUserMessage = message
-        replyRequestedAt = null
         val currentMessages = _uiState.value.messages.filterNot { it.uuid in unsentMessageUuids }
-        val messageIndex = currentMessages.count { it is ChatMessage.User } + 1L
-        eventHorizon.track(
-            EpisodeChatMessageSentEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-                messageLength = message.text.length.toLong(),
-                inputType = inputType,
-                messageIndex = messageIndex,
-                isRetry = isRetry,
-            ),
-        )
 
         _uiState.update {
             it.copy(
@@ -986,27 +825,14 @@ class ChatViewModel @Inject constructor(
                     _undoExpired.trySend(Unit)
                 }
                 supersededQuestionUuid?.let { chatManager.discardMessage(it) }
-                val sentAt = timeSource.markNow().also { replyRequestedAt = it }
                 chatManager.sendMessage(episodeUuid, podcastUuid, message, currentMessages)
-                val responseDuration = sentAt.elapsedNow()
                 transientUserMessage = null
                 hasReceivedAnswer = true
-                eventHorizon.track(
-                    EpisodeChatResponseReceivedEvent(
-                        source = sourceView.analyticsValue,
-                        episodeUuid = episodeUuid,
-                        podcastUuid = podcastUuid,
-                        durationMs = responseDuration.inWholeMilliseconds,
-                        messageIndex = messageIndex,
-                    ),
-                )
             } catch (e: IOException) {
-                trackMessageFailed(EpisodeChatErrorType.Network, inputType, messageIndex)
                 _uiState.update { it.copy(error = ChatError.NetworkError) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                trackMessageFailed(EpisodeChatErrorType.Server, inputType, messageIndex)
                 _uiState.update { it.copy(error = ChatError.ServerError) }
             } finally {
                 _uiState.update { it.copy(isAwaitingReply = false) }
@@ -1027,13 +853,6 @@ class ChatViewModel @Inject constructor(
     private fun showBetaSheet() {
         if (_uiState.value.isBetaSheetVisible) return
         _uiState.update { it.copy(isBetaSheetVisible = true) }
-        eventHorizon.track(
-            EpisodeChatBetaSheetShownEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
     }
 
     fun rateAnswer(answerUuid: String, rating: ChatAnswerRating): ChatAnswerRating? {
@@ -1048,7 +867,6 @@ class ChatViewModel @Inject constructor(
             state.copy(answerRatings = ratings)
         }
         saveAnswerRating(answerUuid, newRating)
-        trackAnswerRated(answerUuid, newRating, previousRating)
         if (newRating == ChatAnswerRating.Positive) {
             showToast(ChatToast.FeedbackThanks)
         }
@@ -1073,42 +891,6 @@ class ChatViewModel @Inject constructor(
         return mapNotNull { message -> message.answerRating?.let { message.uuid to it } }.toMap()
     }
 
-    fun answerMessageIndex(answerUuid: String): Long? {
-        val messages = _uiState.value.messages
-        val answerIndex = messages.indexOfFirst { it.uuid == answerUuid }
-        if (answerIndex < 0) return null
-        return messages.subList(0, answerIndex).count { it is ChatMessage.User }.toLong()
-    }
-
-    private fun trackAnswerRated(answerUuid: String, rating: ChatAnswerRating?, previousRating: ChatAnswerRating?) {
-        val event = when {
-            rating != null -> {
-                val ratedAnswer = _uiState.value.messages.ratedAnswer(answerUuid)
-                EpisodeChatResponseRatedEvent(
-                    source = sourceView.analyticsValue,
-                    episodeUuid = episodeUuid,
-                    podcastUuid = podcastUuid,
-                    rating = rating.analyticsValue,
-                    messageIndex = answerMessageIndex(answerUuid),
-                    previousRating = previousRating?.analyticsValue,
-                    question = ratedAnswer?.question,
-                    answer = ratedAnswer?.answer,
-                )
-            }
-
-            previousRating != null -> EpisodeChatResponseRatingClearedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-                previousRating = previousRating.analyticsValue,
-                messageIndex = answerMessageIndex(answerUuid),
-            )
-
-            else -> return
-        }
-        eventHorizon.track(event)
-    }
-
     fun onFeedbackSubmitted() {
         hasSubmittedFeedback = true
         showToast(ChatToast.FeedbackThanks)
@@ -1127,44 +909,9 @@ class ChatViewModel @Inject constructor(
             settings.episodeChatBetaSheetSeen.set(true, updateModifiedAt = false)
         }
         _uiState.update { it.copy(isBetaSheetVisible = false) }
-        eventHorizon.track(
-            EpisodeChatBetaSheetDismissedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
         if (state.isSignInRequired) {
             _navigation.trySend(ChatNavigation.Close)
         }
-    }
-
-    private fun trackShownIfPending(hasHistory: Boolean?) {
-        val entryPoint = pendingShownEntryPoint ?: return
-        pendingShownEntryPoint = null
-        eventHorizon.track(
-            EpisodeChatShownEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-                hasHistory = hasHistory,
-                entryPoint = entryPoint.analyticsValue,
-                isBeta = _uiState.value.isBeta,
-            ),
-        )
-    }
-
-    private fun trackMessageFailed(error: EpisodeChatErrorType, inputType: EpisodeChatInputType, messageIndex: Long) {
-        eventHorizon.track(
-            EpisodeChatMessageFailedEvent(
-                source = sourceView.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-                error = error,
-                inputType = inputType,
-                messageIndex = messageIndex,
-            ),
-        )
     }
 
     private fun List<ChatMessage>.withQuotePlaybackState(
@@ -1353,20 +1100,6 @@ data class ChatUiState(
             }
         }
 }
-
-private val ChatAnswerRating.analyticsValue
-    get() = when (this) {
-        ChatAnswerRating.Positive -> EpisodeChatSentimentType.Positive
-        ChatAnswerRating.Negative -> EpisodeChatSentimentType.Negative
-    }
-
-private val ChatInputType.analyticsValue
-    get() = when (this) {
-        ChatInputType.Typed -> EpisodeChatInputType.Typed
-        ChatInputType.SummaryPrompt -> EpisodeChatInputType.SummaryPrompt
-        ChatInputType.SuggestedPrompt -> EpisodeChatInputType.SuggestedPrompt
-        ChatInputType.FollowUp -> EpisodeChatInputType.FollowUp
-    }
 
 data class ChatAnswerTimestamp(
     val answerUuid: String,

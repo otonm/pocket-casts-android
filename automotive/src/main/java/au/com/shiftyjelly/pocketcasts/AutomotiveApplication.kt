@@ -7,7 +7,6 @@ import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsController
 import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
@@ -65,8 +64,6 @@ class AutomotiveApplication :
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
     @Inject lateinit var initializeRemoteLogging: InitializeRemoteLogging
-
-    @Inject lateinit var analyticsController: AnalyticsController
 
     @Inject lateinit var experimentProvider: ExperimentProvider
 
@@ -174,7 +171,6 @@ class AutomotiveApplication :
     }
 
     private fun setupAnalytics() {
-        analyticsController.clearAllData()
         experimentProvider.initialize()
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material.ChipDefaults
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import com.google.android.horologist.compose.layout.ScalingLazyColumn
@@ -32,10 +31,6 @@ fun LoginScreen(
     ScreenScaffold(
         scrollState = columnState,
     ) {
-        CallOnce {
-            viewModel.onShown()
-        }
-
         ScalingLazyColumn(
             columnState = columnState,
         ) {
@@ -58,7 +53,6 @@ fun LoginScreen(
                     colors = ChipDefaults.secondaryChipColors(),
                     icon = DrawableResPaintable(IR.drawable.baseline_phone_android_24),
                     onClick = {
-                        viewModel.onPhoneLoginClicked()
                         onLoginWithPhoneClick()
                     },
                 )

@@ -43,11 +43,6 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
-import com.automattic.eventhorizon.EpisodeArchivedEvent
-import com.automattic.eventhorizon.EpisodeMarkedAsPlayedEvent
-import com.automattic.eventhorizon.EpisodeMarkedAsUnplayedEvent
-import com.automattic.eventhorizon.EpisodeUnarchivedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -84,7 +79,6 @@ class EpisodeViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val downloadQueue: DownloadQueue,
     private val downloadProgressCache: DownloadProgressCache,
-    private val eventHorizon: EventHorizon,
     private val episodeManager: EpisodeManager,
     private val playbackManager: PlaybackManager,
     private val podcastManager: PodcastManager,
@@ -401,20 +395,11 @@ class EpisodeViewModel @Inject constructor(
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val event = if (episode.isArchived) {
+            if (episode.isArchived) {
                 episodeManager.unarchiveBlocking(episode)
-                EpisodeUnarchivedEvent(
-                    episodeUuid = episode.uuid,
-                    source = sourceView.analyticsValue,
-                )
             } else {
                 episodeManager.archiveBlocking(episode, playbackManager)
-                EpisodeArchivedEvent(
-                    episodeUuid = episode.uuid,
-                    source = sourceView.analyticsValue,
-                )
             }
-            eventHorizon.track(event)
         }
     }
 
@@ -434,20 +419,11 @@ class EpisodeViewModel @Inject constructor(
     fun onMarkAsPlayedClicked() {
         viewModelScope.launch(Dispatchers.IO) {
             (stateFlow.value as? State.Loaded)?.episode?.let { episode ->
-                val event = if (episode.playingStatus == EpisodePlayingStatus.COMPLETED) {
+                if (episode.playingStatus == EpisodePlayingStatus.COMPLETED) {
                     episodeManager.markAsNotPlayedBlocking(episode)
-                    EpisodeMarkedAsUnplayedEvent(
-                        episodeUuid = episode.uuid,
-                        source = sourceView.analyticsValue,
-                    )
                 } else {
                     episodeManager.markAsPlayedBlocking(episode, playbackManager, podcastManager)
-                    EpisodeMarkedAsPlayedEvent(
-                        episodeUuid = episode.uuid,
-                        source = sourceView.analyticsValue,
-                    )
                 }
-                eventHorizon.track(event)
             }
         }
     }
