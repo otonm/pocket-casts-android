@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.EpisodeItem
 import au.com.shiftyjelly.pocketcasts.models.to.FolderItem
@@ -11,21 +10,6 @@ import au.com.shiftyjelly.pocketcasts.models.to.SearchAutoCompleteItem
 import au.com.shiftyjelly.pocketcasts.models.to.SearchHistoryEntry
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PodcastSubscribedEvent
-import com.automattic.eventhorizon.SearchDismissedEvent
-import com.automattic.eventhorizon.SearchEmptyResultsEvent
-import com.automattic.eventhorizon.SearchFailedEvent
-import com.automattic.eventhorizon.SearchFilterTappedEvent
-import com.automattic.eventhorizon.SearchListShownEvent
-import com.automattic.eventhorizon.SearchPredictiveFailedEvent
-import com.automattic.eventhorizon.SearchPredictiveShownEvent
-import com.automattic.eventhorizon.SearchPredictiveTermTappedEvent
-import com.automattic.eventhorizon.SearchPredictiveViewAllTappedEvent
-import com.automattic.eventhorizon.SearchResultFilterType
-import com.automattic.eventhorizon.SearchResultLegacyType
-import com.automattic.eventhorizon.SearchResultTappedEvent
-import com.automattic.eventhorizon.SearchShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,19 +17,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
-import com.automattic.eventhorizon.SearchResultType as EventHorizonSearchResultType
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val searchHandler: SearchHandler,
     private val searchHistoryManager: SearchHistoryManager,
     private val podcastManager: PodcastManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
     var isFragmentChangingConfigurations: Boolean = false
     var showSearchHistory: Boolean = true
-
-    private var source: SourceView = SourceView.UNKNOWN
 
     private val _state: MutableStateFlow<SearchUiState> = MutableStateFlow(
         SearchUiState.Idle,
@@ -58,30 +38,6 @@ class SearchViewModel @Inject constructor(
                 .collect { operation ->
                     showSearchHistory = false
                     _state.update { uiState ->
-                        when (operation) {
-                            is SearchUiState.SearchOperation.Error -> {
-                                eventHorizon.track(
-                                    SearchPredictiveFailedEvent(
-                                        source = source.analyticsValue,
-                                        term = operation.searchTerm,
-                                    ),
-                                )
-                            }
-
-                            is SearchUiState.SearchOperation.Success -> {
-                                if (operation.results.isEmpty() && operation.searchTerm.isNotEmpty()) {
-                                    eventHorizon.track(
-                                        SearchEmptyResultsEvent(
-                                            source = source.analyticsValue,
-                                            term = operation.searchTerm,
-                                        ),
-                                    )
-                                }
-                            }
-
-                            else -> Unit
-                        }
-
                         // only show loading for the initial query when autocomplete results are empty
                         if (((uiState as? SearchUiState.Suggestions)?.operation as? SearchUiState.SearchOperation.Success)?.results?.isNotEmpty() == true && operation is SearchUiState.SearchOperation.Loading) {
                             uiState
@@ -118,11 +74,6 @@ class SearchViewModel @Inject constructor(
         searchHandler.setOnlySearchRemote(remote)
     }
 
-    fun setSource(source: SourceView) {
-        this.source = source
-        searchHandler.setSource(source)
-    }
-
     private fun saveSearchTerm(term: String) {
         if (term.isBlank()) return
         viewModelScope.launch {
@@ -135,43 +86,10 @@ class SearchViewModel @Inject constructor(
         onSubscribeToPodcast(podcast.uuid)
     }
 
-    fun reportEmptyResultsShown() {
-        eventHorizon.track(
-            SearchEmptyResultsEvent(
-                term = state.value.searchTerm.orEmpty(),
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun reportResultsShown() {
-        eventHorizon.track(
-            SearchListShownEvent(
-                source = source.analyticsValue,
-                displaying = (_state.value as? SearchUiState.Results)?.selectedFilter?.displayingAnalyticsValue,
-            ),
-        )
-    }
-
-    fun reportErrorResultsShown() {
-        eventHorizon.track(
-            SearchFailedEvent(
-                source = source.analyticsValue,
-                term = state.value.searchTerm.orEmpty(),
-            ),
-        )
-    }
-
     fun selectFilter(filter: ResultsFilters) {
         // A tap can land on a filter that the newest results no longer offer.
         if ((_state.value as? SearchUiState.Results)?.filterOptions?.contains(filter) != true) return
 
-        eventHorizon.track(
-            SearchFilterTappedEvent(
-                source = source.analyticsValue,
-                filter = filter.analyticsValue,
-            ),
-        )
         _state.update { state ->
             when (state) {
                 is SearchUiState.Results -> {
@@ -221,13 +139,6 @@ class SearchViewModel @Inject constructor(
                 else -> it
             }
         }
-
-        eventHorizon.track(
-            PodcastSubscribedEvent(
-                uuid = uuid,
-                source = source.analyticsValue,
-            ),
-        )
     }
 
     fun runSearchOnTerm(term: String) {
@@ -238,13 +149,6 @@ class SearchViewModel @Inject constructor(
     }
 
     fun selectSuggestion(suggestion: String) {
-        eventHorizon.track(
-            SearchPredictiveTermTappedEvent(
-                term = suggestion,
-                source = source.analyticsValue,
-            ),
-        )
-
         runSearchOnTerm(suggestion)
     }
 
@@ -252,73 +156,8 @@ class SearchViewModel @Inject constructor(
         isFragmentChangingConfigurations = isChangingConfigurations ?: false
     }
 
-    fun trackSearchResultTapped(
-        source: SourceView,
-        uuid: String,
-        type: SearchResultType,
-    ) {
-        eventHorizon.track(
-            SearchResultTappedEvent(
-                uuid = uuid,
-                resultType = type.analyticsValue,
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackSearchShown(sourceView: SourceView) {
-        eventHorizon.track(
-            SearchShownEvent(
-                source = sourceView.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackSearchDismissed(sourceView: SourceView) {
-        eventHorizon.track(
-            SearchDismissedEvent(
-                source = sourceView.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackSuggestionsShown() {
-        eventHorizon.track(
-            SearchPredictiveShownEvent(
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
     fun onViewAllSuggestionsClick(term: String) {
-        eventHorizon.track(
-            SearchPredictiveViewAllTappedEvent(
-                term = term,
-                source = source.analyticsValue,
-            ),
-        )
-
         runSearchOnTerm(term)
-    }
-
-    enum class SearchResultType(
-        val analyticsValue: EventHorizonSearchResultType,
-    ) {
-        PODCAST_LOCAL_RESULT(
-            analyticsValue = EventHorizonSearchResultType.PodcastLocalResult,
-        ),
-        PODCAST_REMOTE_RESULT(
-            analyticsValue = EventHorizonSearchResultType.PodcastRemoteResult,
-        ),
-        FOLDER(
-            analyticsValue = EventHorizonSearchResultType.Folder,
-        ),
-        EPISODE(
-            analyticsValue = EventHorizonSearchResultType.Episode,
-        ),
-        NETWORK(
-            analyticsValue = EventHorizonSearchResultType.Network,
-        ),
     }
 }
 
@@ -376,27 +215,18 @@ sealed interface SearchResults {
 
 enum class ResultsFilters(
     val resId: Int,
-    val analyticsValue: SearchResultFilterType,
-    val displayingAnalyticsValue: SearchResultLegacyType? = null,
 ) {
     TOP_RESULTS(
         resId = LR.string.search_filters_top_results,
-        analyticsValue = SearchResultFilterType.AllResults,
     ),
     PODCASTS(
         resId = LR.string.search_filters_podcasts,
-        analyticsValue = SearchResultFilterType.Podcasts,
-        displayingAnalyticsValue = SearchResultLegacyType.Podcasts,
     ),
     EPISODES(
         resId = LR.string.search_filters_episodes,
-        analyticsValue = SearchResultFilterType.Episodes,
-        displayingAnalyticsValue = SearchResultLegacyType.Episodes,
     ),
     NETWORKS(
         resId = LR.string.search_filters_networks,
-        analyticsValue = SearchResultFilterType.Networks,
-        displayingAnalyticsValue = SearchResultLegacyType.Networks,
     ),
 }
 

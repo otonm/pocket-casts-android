@@ -29,8 +29,6 @@ import au.com.shiftyjelly.pocketcasts.servers.model.NetworkLoadableList
 import au.com.shiftyjelly.pocketcasts.servers.model.SponsoredPodcast
 import au.com.shiftyjelly.pocketcasts.servers.model.transformWithRegion
 import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.automattic.eventhorizon.DiscoverShownEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.reactivex.BackpressureStrategy
 import io.reactivex.Flowable
@@ -62,7 +60,6 @@ class DiscoverViewModel @Inject constructor(
     val episodeManager: EpisodeManager,
     val playbackManager: PlaybackManager,
     val categoriesManager: CategoriesManager,
-    val eventHorizon: EventHorizon,
     val crashLogging: CrashLogging,
     val syncManager: SyncManager,
 ) : ViewModel() {
@@ -71,7 +68,6 @@ class DiscoverViewModel @Inject constructor(
     var currentRegionCode: String? = settings.discoverCountryCode.value
     private var replacements = emptyMap<String, String>()
     private var adsForCategoryView = emptyList<DiscoverRow>()
-    private var isFragmentChangingConfigurations: Boolean = false
 
     private val _state = MutableStateFlow(
         DiscoverState(
@@ -82,16 +78,6 @@ class DiscoverViewModel @Inject constructor(
         ),
     )
     internal val state = _state.asStateFlow()
-
-    fun onShown() {
-        if (!isFragmentChangingConfigurations) {
-            eventHorizon.track(DiscoverShownEvent)
-        }
-    }
-
-    fun onFragmentPause(isChangingConfigurations: Boolean?) {
-        isFragmentChangingConfigurations = isChangingConfigurations ?: false
-    }
 
     fun loadFeed(resources: Resources) {
         val loggedInObservable = syncManager.isLoggedInObservable
@@ -343,8 +329,6 @@ class DiscoverViewModel @Inject constructor(
         return adsForCategoryView.firstOrNull { it.categoryId == category.id }?.let { row ->
             CategoryAdRow(
                 categoryId = category.id,
-                categoryName = category.name,
-                region = currentRegionCode,
                 discoverRow = row,
             )
         }

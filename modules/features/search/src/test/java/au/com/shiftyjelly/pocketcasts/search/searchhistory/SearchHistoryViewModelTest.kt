@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.search.searchhistory
 
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
@@ -8,7 +7,6 @@ import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import com.automattic.eventhorizon.EventHorizon
 import io.reactivex.Flowable
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,7 +94,6 @@ class SearchHistoryViewModelTest {
             searchHistoryManager = searchHistoryManager,
             userManager = userManager,
             ioDispatcher = UnconfinedTestDispatcher(),
-            eventHorizon = EventHorizon(TestEventSink()),
         )
         viewModel.setOnlySearchRemote(isOnlySearchRemote)
         return viewModel

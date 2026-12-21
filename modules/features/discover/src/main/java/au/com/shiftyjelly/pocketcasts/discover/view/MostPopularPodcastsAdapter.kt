@@ -13,14 +13,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.images.loadInto
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverPodcast
 import au.com.shiftyjelly.pocketcasts.ui.R
 import au.com.shiftyjelly.pocketcasts.ui.extensions.themed
-import com.automattic.eventhorizon.DiscoverListPodcastSubscribedEvent
-import com.automattic.eventhorizon.DiscoverListPodcastTappedEvent
-import com.automattic.eventhorizon.EventHorizon
 
 internal class MostPopularPodcastsAdapter(
     val onPodcastClicked: (DiscoverPodcast, String?) -> Unit,
     val onPodcastSubscribe: (DiscoverPodcast, String?) -> Unit,
-    private val eventHorizon: EventHorizon,
 ) : ListAdapter<DiscoverPodcast, MostPopularPodcastsViewHolder>(PODCASTS_FILTERED_DIFF) {
 
     private var fromListId: String? = null
@@ -67,20 +63,11 @@ internal class MostPopularPodcastsAdapter(
             binding,
             onItemClicked = { position ->
                 val podcast = getItem(position) as DiscoverPodcast
-                trackImpression(podcast)
                 onPodcastClicked(podcast, fromListId)
             },
             onSubscribeButtonClicked = { position ->
                 val podcast = getItem(position) as DiscoverPodcast
                 binding.btnSubscribe.updateSubscribeButtonIcon(subscribed = true, colorSubscribed = R.attr.contrast_01, colorUnsubscribed = R.attr.contrast_01)
-                fromListId?.let { listId ->
-                    eventHorizon.track(
-                        DiscoverListPodcastSubscribedEvent(
-                            listId = listId,
-                            podcastUuid = podcast.uuid,
-                        ),
-                    )
-                }
                 onPodcastSubscribe(podcast, fromListId)
             },
         )
@@ -102,16 +89,5 @@ internal class MostPopularPodcastsAdapter(
 
     fun setFromListId(value: String) {
         this.fromListId = value
-    }
-
-    private fun trackImpression(podcast: DiscoverPodcast) {
-        fromListId?.let { listId ->
-            eventHorizon.track(
-                DiscoverListPodcastTappedEvent(
-                    listId = listId,
-                    podcastUuid = podcast.uuid,
-                ),
-            )
-        }
     }
 }

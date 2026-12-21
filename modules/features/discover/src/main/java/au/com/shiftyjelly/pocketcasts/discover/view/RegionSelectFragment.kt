@@ -18,8 +18,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverRegion
 import au.com.shiftyjelly.pocketcasts.utils.extensions.findParcelableList
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.DiscoverRegionChangedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -54,8 +52,6 @@ class RegionSelectFragment : BaseFragment() {
 
     var listener: Listener? = null
 
-    @Inject lateinit var eventHorizon: EventHorizon
-
     @Inject lateinit var settings: Settings
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = contentWithoutConsumedInsets {
@@ -77,10 +73,5 @@ class RegionSelectFragment : BaseFragment() {
 
     private fun onRegionClick(region: DiscoverRegion) {
         listener?.onRegionSelected(region)
-        eventHorizon.track(
-            DiscoverRegionChangedEvent(
-                region = region.code,
-            ),
-        )
     }
 }

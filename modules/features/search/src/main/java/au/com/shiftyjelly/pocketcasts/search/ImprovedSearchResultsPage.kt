@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.components.HorizontalDivider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.models.entity.Folder
@@ -50,9 +48,6 @@ fun ImprovedSearchResultsPage(
     onFilterSelect: (ResultsFilters) -> Unit,
     playButtonListener: PlayButtonListener,
     onScroll: () -> Unit,
-    onResultsShow: () -> Unit,
-    onEmptyResultsShow: () -> Unit,
-    onErrorShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -60,9 +55,6 @@ fun ImprovedSearchResultsPage(
     ) {
         when (val operation = state.operation) {
             is SearchUiState.SearchOperation.Error -> {
-                CallOnce {
-                    onErrorShow()
-                }
                 SearchFailedView()
             }
 
@@ -80,8 +72,6 @@ fun ImprovedSearchResultsPage(
                     selectedFilterIndex = state.selectedFilterIndex,
                     filterOptions = state.filterOptions,
                     onFilterSelect = onFilterSelect,
-                    onEmptyResultsShow = onEmptyResultsShow,
-                    onResultsShow = onResultsShow,
                 )
             }
 
@@ -117,8 +107,6 @@ private fun ImprovedSearchResultsView(
     filterOptions: List<ResultsFilters>,
     selectedFilterIndex: Int,
     onFilterSelect: (ResultsFilters) -> Unit,
-    onResultsShow: () -> Unit,
-    onEmptyResultsShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val nestedScrollConnection = remember {
@@ -130,14 +118,6 @@ private fun ImprovedSearchResultsView(
         }
     }
     val listState = rememberLazyListState()
-
-    LaunchedEffect(state.searchTerm, state.results.filter, state.results.filteredResults.size, onResultsShow, onEmptyResultsShow) {
-        if (state.results.filteredResults.isNotEmpty()) {
-            onResultsShow()
-        } else if (state.searchTerm.isNotEmpty()) {
-            onEmptyResultsShow()
-        }
-    }
 
     LazyColumn(
         state = listState,

@@ -2,15 +2,10 @@ package au.com.shiftyjelly.pocketcasts.search.searchhistory
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.to.SearchHistoryEntry
 import au.com.shiftyjelly.pocketcasts.repositories.di.IoDispatcher
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SearchHistoryClearedEvent
-import com.automattic.eventhorizon.SearchHistoryItemDeleteButtonTappedEvent
-import com.automattic.eventhorizon.SearchHistoryItemTappedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,12 +19,10 @@ class SearchHistoryViewModel @Inject constructor(
     private val searchHistoryManager: SearchHistoryManager,
     userManager: UserManager,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
     private val signInState = userManager.getSignInState().asFlow()
     private var isSignedInAsPlusOrPatron = false
     private var onlySearchRemote: Boolean = false
-    private var source: SourceView = SourceView.UNKNOWN
 
     private val mutableState = MutableStateFlow(
         State(entries = emptyList()),
@@ -42,10 +35,6 @@ class SearchHistoryViewModel @Inject constructor(
 
     fun setOnlySearchRemote(value: Boolean) {
         onlySearchRemote = value
-    }
-
-    fun setSource(source: SourceView) {
-        this.source = source
     }
 
     fun start() {
@@ -74,13 +63,6 @@ class SearchHistoryViewModel @Inject constructor(
         viewModelScope.launch(ioDispatcher) {
             searchHistoryManager.remove(entry)
             loadSearchHistory()
-            eventHorizon.track(
-                SearchHistoryItemDeleteButtonTappedEvent(
-                    uuid = entry.uuid(),
-                    type = entry.analyticsValue,
-                    source = source.analyticsValue,
-                ),
-            )
         }
     }
 
@@ -88,28 +70,6 @@ class SearchHistoryViewModel @Inject constructor(
         viewModelScope.launch(ioDispatcher) {
             searchHistoryManager.clearAll()
             loadSearchHistory()
-            eventHorizon.track(
-                SearchHistoryClearedEvent(
-                    source = source.analyticsValue,
-                ),
-            )
         }
-    }
-
-    fun trackHistoryItemTapped(entry: SearchHistoryEntry) {
-        eventHorizon.track(
-            SearchHistoryItemTappedEvent(
-                uuid = entry.uuid(),
-                type = entry.analyticsValue,
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    private fun SearchHistoryEntry.uuid() = when (this) {
-        is SearchHistoryEntry.Episode -> uuid
-        is SearchHistoryEntry.Folder -> uuid
-        is SearchHistoryEntry.Podcast -> uuid
-        is SearchHistoryEntry.SearchTerm -> null
     }
 }

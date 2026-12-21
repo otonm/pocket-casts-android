@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.components.HorizontalDivider
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
@@ -56,7 +55,6 @@ fun SearchAutoCompleteResultsPage(
     playButtonListener: PlayButton.OnClickListener,
     bottomInset: Dp,
     onScroll: () -> Unit,
-    onReportSuggestionsRender: () -> Unit,
     onReportViewAllClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -84,10 +82,6 @@ fun SearchAutoCompleteResultsPage(
         if (isError || results.isEmpty()) {
             NoSuggestionsView()
         } else if (!isLoading) {
-            CallOnce {
-                onReportSuggestionsRender()
-            }
-
             LazyColumn(
                 modifier = Modifier.nestedScroll(nestedScrollConnection),
                 contentPadding = PaddingValues(bottom = bottomInset),
@@ -185,7 +179,6 @@ private fun PreviewSearchAutoCompleteResultsPage(
             onPodcastFollow = {},
             onFolderClick = {},
             onScroll = {},
-            onReportSuggestionsRender = {},
             onReportViewAllClick = {},
             playButtonListener = object : PlayButton.OnClickListener {
                 override var source: SourceView = SourceView.SEARCH_RESULTS
@@ -226,7 +219,6 @@ private fun PreviewEmptySearchAutoCompleteResultsPage(
             onPodcastFollow = {},
             onFolderClick = {},
             onScroll = {},
-            onReportSuggestionsRender = {},
             onReportViewAllClick = {},
             playButtonListener = object : PlayButton.OnClickListener {
                 override var source: SourceView = SourceView.SEARCH_RESULTS

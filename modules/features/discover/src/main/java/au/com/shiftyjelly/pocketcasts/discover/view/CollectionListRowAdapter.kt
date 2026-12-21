@@ -17,8 +17,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageReques
 import au.com.shiftyjelly.pocketcasts.repositories.images.loadInto
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverPodcast
 import au.com.shiftyjelly.pocketcasts.ui.extensions.themed
-import com.automattic.eventhorizon.DiscoverListPodcastTappedEvent
-import com.automattic.eventhorizon.EventHorizon
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 private val differ = object : DiffUtil.ItemCallback<List<CollectionItem>>() {
@@ -46,7 +44,6 @@ class CollectionListRowAdapter(
     val onPodcastClicked: ((DiscoverPodcast, String?) -> Unit),
     val onPodcastSubscribe: (DiscoverPodcast, String?) -> Unit,
     val onHeaderClicked: () -> Unit,
-    val eventHorizon: EventHorizon,
 ) : ListAdapter<List<CollectionItem>, RecyclerView.ViewHolder>(differ) {
 
     private var fromListId: String? = null
@@ -139,14 +136,6 @@ class CollectionListRowAdapter(
 
                         if (podcast == null) return@PodcastsViewHolder
 
-                        fromListId?.let { listId ->
-                            eventHorizon.track(
-                                DiscoverListPodcastTappedEvent(
-                                    listId = listId,
-                                    podcastUuid = podcast.uuid,
-                                ),
-                            )
-                        }
                         onPodcastClicked(podcast, fromListId)
                     },
                     onPodcastSubscribe = { pageIndex, podcastIndex ->
@@ -195,8 +184,6 @@ class CollectionListRowAdapter(
     fun setFromListId(value: String) {
         this.fromListId = value
     }
-
-    fun getListId() = this.fromListId
 
     sealed class CollectionItem {
         data class CollectionHeader(val imageUrl: String, val title: String?, val subtitle: String?) : CollectionItem()

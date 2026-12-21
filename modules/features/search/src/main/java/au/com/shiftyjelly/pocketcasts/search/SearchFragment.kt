@@ -43,7 +43,6 @@ import au.com.shiftyjelly.pocketcasts.models.to.ImprovedSearchResultItem
 import au.com.shiftyjelly.pocketcasts.models.to.SearchHistoryEntry
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.search.SearchViewModel.SearchResultType
 import au.com.shiftyjelly.pocketcasts.search.component.SearchToolbar
 import au.com.shiftyjelly.pocketcasts.search.searchhistory.SearchHistoryClearAllConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.search.searchhistory.SearchHistoryPage
@@ -53,8 +52,6 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
 import au.com.shiftyjelly.pocketcasts.views.helper.PlayButtonListener
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SearchClearedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.drop
@@ -72,9 +69,6 @@ private const val SEARCH_HISTORY_CLEAR_ALL_CONFIRMATION_DIALOG_TAG = "search_his
 
 @AndroidEntryPoint
 class SearchFragment : BaseFragment() {
-    @Inject
-    lateinit var eventHorizon: EventHorizon
-
     @Inject
     lateinit var settings: Settings
 
@@ -133,14 +127,12 @@ class SearchFragment : BaseFragment() {
         super.onCreate(savedInstanceState)
         query = savedInstanceState?.getString(STATE_QUERY).orEmpty()
 
-        viewModel.trackSearchShown(source)
         playButtonListener.source = source
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         viewModel.setOnlySearchRemote(onlySearchRemote)
         searchHistoryViewModel.setOnlySearchRemote(onlySearchRemote)
-        searchHistoryViewModel.setSource(source)
         return ComposeView(requireContext()).apply {
             setContentWithViewCompositionStrategy {
                 AppTheme(theme.activeTheme) {
@@ -169,7 +161,6 @@ class SearchFragment : BaseFragment() {
     }
 
     private fun navigateFromSearchHistoryEntry(entry: SearchHistoryEntry) {
-        searchHistoryViewModel.trackHistoryItemTapped(entry)
         when (entry) {
             is SearchHistoryEntry.Episode -> listener?.onSearchEpisodeClick(
                 episodeUuid = entry.uuid,
@@ -194,7 +185,6 @@ class SearchFragment : BaseFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        viewModel.setSource(source)
         isKeyboardRequested = viewModel.state.value.searchTerm.isNullOrBlank()
         isHistoryVisible = true
         if (query.isNotEmpty()) {
@@ -225,11 +215,6 @@ class SearchFragment : BaseFragment() {
     }
 
     private fun onClearClick() {
-        eventHorizon.track(
-            SearchClearedEvent(
-                source = source.analyticsValue,
-            ),
-        )
         onQueryTextChange("")
     }
 
@@ -310,7 +295,7 @@ class SearchFragment : BaseFragment() {
                             searchTerm = suggestions.operation.searchTerm,
                             results = (suggestions.operation as? SearchUiState.SearchOperation.Success)?.results ?: emptyList(),
                             onTermClick = { viewModel.selectSuggestion(it.term) },
-                            onPodcastClick = { onPodcastClick(SearchHistoryEntry.fromAutoCompletePodcast(it), it.isSubscribed) },
+                            onPodcastClick = { onPodcastClick(SearchHistoryEntry.fromAutoCompletePodcast(it)) },
                             onPodcastFollow = { viewModel.onSubscribeToPodcast(it.uuid) },
                             onFolderClick = { onFolderClick(SearchHistoryEntry.fromAutoCompleteFolder(it)) },
                             onEpisodeClick = {},
@@ -319,7 +304,6 @@ class SearchFragment : BaseFragment() {
                             bottomInset = bottomInset.pxToDp(LocalContext.current).dp,
                             isLoading = suggestions.operation is SearchUiState.SearchOperation.Loading,
                             isError = suggestions.operation is SearchUiState.SearchOperation.Error,
-                            onReportSuggestionsRender = viewModel::trackSuggestionsShown,
                             onReportViewAllClick = viewModel::onViewAllSuggestionsClick,
                         )
                     }
@@ -334,7 +318,7 @@ class SearchFragment : BaseFragment() {
                                 state = state,
                                 loading = state.isLoading,
                                 onEpisodeClick = { onEpisodeClick(episode = SearchHistoryEntry.fromImprovedEpisodeResult(it)) },
-                                onPodcastClick = { onPodcastClick(SearchHistoryEntry.fromImprovedPodcastResult(it), it.isFollowed) },
+                                onPodcastClick = { onPodcastClick(SearchHistoryEntry.fromImprovedPodcastResult(it)) },
                                 onFolderClick = ::onFolderClick,
                                 onNetworkClick = ::onNetworkClick,
                                 onFollowPodcast = { viewModel.onSubscribeToPodcast(it.uuid) },
@@ -342,9 +326,6 @@ class SearchFragment : BaseFragment() {
                                 onScroll = ::hideKeyboard,
                                 bottomInset = bottomInset.pxToDp(LocalContext.current).dp,
                                 onFilterSelect = viewModel::selectFilter,
-                                onResultsShow = viewModel::reportResultsShown,
-                                onEmptyResultsShow = viewModel::reportEmptyResultsShown,
-                                onErrorShow = viewModel::reportErrorResultsShown,
                             )
 
                         else -> Spacer(modifier = Modifier.size(0.dp))
@@ -364,11 +345,6 @@ class SearchFragment : BaseFragment() {
     }
 
     private fun onEpisodeClick(episode: SearchHistoryEntry.Episode) {
-        viewModel.trackSearchResultTapped(
-            source = source,
-            uuid = episode.uuid,
-            type = SearchResultType.EPISODE,
-        )
         searchHistoryViewModel.add(episode)
         listener?.onSearchEpisodeClick(
             episodeUuid = episode.uuid,
@@ -378,16 +354,7 @@ class SearchFragment : BaseFragment() {
         hideKeyboard()
     }
 
-    private fun onPodcastClick(podcast: SearchHistoryEntry.Podcast, isSubscribed: Boolean) {
-        viewModel.trackSearchResultTapped(
-            source = source,
-            uuid = podcast.uuid,
-            type = if (onlySearchRemote || !isSubscribed) {
-                SearchResultType.PODCAST_REMOTE_RESULT
-            } else {
-                SearchResultType.PODCAST_LOCAL_RESULT
-            },
-        )
+    private fun onPodcastClick(podcast: SearchHistoryEntry.Podcast) {
         searchHistoryViewModel.add(podcast)
         listener?.onSearchPodcastClick(podcast.uuid, SourceView.SEARCH)
         hideKeyboard()
@@ -398,33 +365,18 @@ class SearchFragment : BaseFragment() {
     }
 
     private fun onFolderClick(folder: SearchHistoryEntry.Folder) {
-        viewModel.trackSearchResultTapped(
-            source = source,
-            uuid = folder.uuid,
-            type = SearchResultType.FOLDER,
-        )
         searchHistoryViewModel.add(folder)
         listener?.onSearchFolderClick(folder.uuid)
         hideKeyboard()
     }
 
     private fun onNetworkClick(network: ImprovedSearchResultItem.NetworkItem) {
-        viewModel.trackSearchResultTapped(
-            source = source,
-            uuid = network.uuid,
-            type = SearchResultType.NETWORK,
-        )
         (requireActivity() as FragmentHostListener).openNetworkPage(
             listId = network.uuid,
             title = network.title,
             sourceView = SourceView.SEARCH_RESULTS,
         )
         hideKeyboard()
-    }
-
-    override fun onBackPressed(): Boolean {
-        viewModel.trackSearchDismissed(source)
-        return super.onBackPressed()
     }
 }
 

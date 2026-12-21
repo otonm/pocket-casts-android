@@ -90,16 +90,6 @@ import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
-import com.automattic.eventhorizon.DiscoverAdCategorySubscribedEvent
-import com.automattic.eventhorizon.DiscoverAdCategoryTappedEvent
-import com.automattic.eventhorizon.DiscoverCollectionListPageChangedEvent
-import com.automattic.eventhorizon.DiscoverFeaturedPageChangedEvent
-import com.automattic.eventhorizon.DiscoverListEpisodePlayEvent
-import com.automattic.eventhorizon.DiscoverListEpisodeTappedEvent
-import com.automattic.eventhorizon.DiscoverListImpressionEvent
-import com.automattic.eventhorizon.DiscoverListPodcastSubscribedEvent
-import com.automattic.eventhorizon.DiscoverListPodcastTappedEvent
-import com.automattic.eventhorizon.EventHorizon
 import io.reactivex.Flowable
 import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.disposables.Disposable
@@ -128,7 +118,7 @@ internal data class MostPopularPodcastsByCategoryRow(val listId: String?, val ca
 }
 
 internal data class RemainingPodcastsByCategoryRow(val listId: String?, val category: String?, val podcasts: List<DiscoverPodcast>)
-internal data class CategoryAdRow(val categoryId: Int, val categoryName: String, val region: String?, val discoverRow: DiscoverRow)
+internal data class CategoryAdRow(val categoryId: Int, val discoverRow: DiscoverRow)
 internal class DiscoverAdapter(
     val context: Context,
     val staticServiceManager: StaticServiceManager,
@@ -138,7 +128,6 @@ internal class DiscoverAdapter(
     private val loadNetworkList: (String, Boolean?) -> Flowable<NetworkList>,
     val loadCarouselSponsoredPodcastList: (List<SponsoredPodcast>) -> Flowable<List<CarouselSponsoredPodcast>>,
     private val categoriesState: (CategoriesStateInput) -> Flowable<CategoriesManager.State>,
-    private val eventHorizon: EventHorizon,
 ) : ListAdapter<Any, RecyclerView.ViewHolder>(DiscoverRowDiffCallback()) {
     interface Listener {
         fun onPodcastClicked(podcast: DiscoverPodcast, listUuid: String?, listDate: String? = null, isFeatured: Boolean = false)
@@ -167,18 +156,11 @@ internal class DiscoverAdapter(
     }
     var onChangeRegion: (() -> Unit)? = null
 
-    private var isFeaturePageTrackingEnabled = true
-
     private val imageRequestFactory = PocketCastsImageRequestFactory(context).smallSize().themed()
     private val placeholderDrawable = context.getThemeDrawable(UR.attr.defaultArtworkSmall)
-    private var latestSelectedCategoryId: Int? = null
 
     init {
         setHasStableIds(true)
-    }
-
-    fun enablePageTracking(enable: Boolean) {
-        isFeaturePageTrackingEnabled = enable
     }
 
     abstract class NetworkLoadableViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -219,7 +201,7 @@ internal class DiscoverAdapter(
     }
 
     inner class LargeListViewHolder(val binding: RowPodcastLargeListBinding) : NetworkLoadableViewHolder(binding.root) {
-        private val adapter = LargeListRowAdapter(context, listener::onPodcastClicked, listener::onPodcastSubscribe, eventHorizon)
+        private val adapter = LargeListRowAdapter(context, listener::onPodcastClicked, listener::onPodcastSubscribe)
 
         init {
             val linearLayoutManager = LinearLayoutManager(itemView.context, RecyclerView.HORIZONTAL, false)
@@ -251,7 +233,7 @@ internal class DiscoverAdapter(
     }
 
     inner class LargeListWithPodcastViewHolder(val binding: RowPodcastLargeListWithPodcastBinding) : NetworkLoadableViewHolder(binding.root) {
-        private val adapter = LargeListRowAdapter(context, listener::onPodcastClicked, listener::onPodcastSubscribe, eventHorizon)
+        private val adapter = LargeListRowAdapter(context, listener::onPodcastClicked, listener::onPodcastSubscribe)
 
         init {
             val linearLayoutManager = LinearLayoutManager(itemView.context, RecyclerView.HORIZONTAL, false)
@@ -289,7 +271,6 @@ internal class DiscoverAdapter(
     }
 
     inner class CarouselListViewHolder(var binding: RowCarouselListBinding) : NetworkLoadableViewHolder(binding.root) {
-        private var listIdImpressionTracked = mutableListOf<String>()
         private var autoScrollHelper: AutoScrollHelper? = null
         private val scrollListener = object : OnScrollListener() {
             private var draggingStarted: Boolean = false
@@ -316,7 +297,7 @@ internal class DiscoverAdapter(
             }
         }
 
-        val adapter = CarouselListRowAdapter(null, theme, listener::onPodcastClicked, listener::onPodcastSubscribe, eventHorizon)
+        val adapter = CarouselListRowAdapter(null, theme, listener::onPodcastClicked, listener::onPodcastSubscribe)
 
         private val scrollingLayoutManager =
             ScrollingLinearLayoutManager(
@@ -345,12 +326,6 @@ internal class DiscoverAdapter(
                         recyclerView?.scrollToPosition(nextPosition)
                     }
                     binding.pageIndicatorView.position = nextPosition
-
-                    trackSponsoredListImpression(nextPosition)
-
-                    if (isFeaturePageTrackingEnabled) {
-                        trackPageChanged(nextPosition)
-                    }
                 }
             }
 
@@ -360,8 +335,6 @@ internal class DiscoverAdapter(
                 /* Page just snapped, skip auto scroll */
                 autoScrollHelper?.skipAutoScroll()
                 binding.pageIndicatorView.position = position
-                trackSponsoredListImpression(position)
-                trackPageChanged(position)
             }
 
             recyclerView?.adapter = adapter
@@ -391,31 +364,6 @@ internal class DiscoverAdapter(
                 if (position == RecyclerView.NO_POSITION) return@post
                 binding.pageIndicatorView.position = position
                 recyclerView.scrollToPosition(position)
-                trackSponsoredListImpression(position)
-            }
-        }
-
-        private fun trackPageChanged(position: Int) {
-            if (position == RecyclerView.NO_POSITION) return
-            eventHorizon.track(
-                DiscoverFeaturedPageChangedEvent(
-                    currentPage = position.toLong(),
-                    totalPages = adapter.itemCount.toLong(),
-                ),
-            )
-        }
-
-        private fun trackSponsoredListImpression(position: Int) {
-            val discoverPodcast = adapter.currentList.getOrNull(position) as? DiscoverPodcast
-            discoverPodcast?.listId?.let { listId ->
-                if (listIdImpressionTracked.contains(listId)) return
-                eventHorizon.track(
-                    DiscoverListImpressionEvent(
-                        listId = listId,
-                        category = latestSelectedCategoryId?.toLong(),
-                    ),
-                )
-                listIdImpressionTracked.add(listId)
             }
         }
     }
@@ -499,28 +447,10 @@ internal class DiscoverAdapter(
                         pagerState = pagerState,
                         podcasts = podcasts,
                         onClickPodcast = { podcast ->
-                            list.listId?.let { listId ->
-                                eventHorizon.track(
-                                    DiscoverListPodcastTappedEvent(
-                                        listId = listId,
-                                        podcastUuid = podcast.uuid,
-                                        listDatetime = list.date,
-                                    ),
-                                )
-                            }
                             listener.onPodcastClicked(podcast, list.listId, list.date)
                         },
                         onClickSubscribe = { podcast ->
                             podcasts = podcasts.markPodcastAsSubscribed(podcast.uuid)
-                            list.listId?.let { listId ->
-                                eventHorizon.track(
-                                    DiscoverListPodcastSubscribedEvent(
-                                        listId = listId,
-                                        podcastUuid = podcast.uuid,
-                                        listDatetime = list.date,
-                                    ),
-                                )
-                            }
                             listener.onPodcastSubscribe(podcast, list.listId, list.date)
                         },
                     )
@@ -585,7 +515,7 @@ internal class DiscoverAdapter(
     }
 
     inner class MostPopularPodcastsViewHolder(val binding: RowMostPopularPodcastsBinding) : NetworkLoadableViewHolder(binding.root) {
-        val adapter = MostPopularPodcastsAdapter(listener::onPodcastClicked, listener::onPodcastSubscribe, eventHorizon)
+        val adapter = MostPopularPodcastsAdapter(listener::onPodcastClicked, listener::onPodcastSubscribe)
 
         init {
             recyclerView?.layoutManager = LinearLayoutManager(itemView.context, RecyclerView.HORIZONTAL, false)
@@ -606,22 +536,7 @@ internal class DiscoverAdapter(
 
     class ErrorViewHolder(val binding: RowErrorBinding) : RecyclerView.ViewHolder(binding.root)
     class ChangeRegionViewHolder(val binding: RowChangeRegionBinding) : RecyclerView.ViewHolder(binding.root)
-    inner class CategoryAdViewHolder(val binding: RowCategoryAdBinding) : NetworkLoadableViewHolder(binding.root) {
-
-        private var listIdImpressionTracked = mutableListOf<String>()
-
-        fun trackSponsoredListImpression(listId: String) {
-            if (listIdImpressionTracked.contains(listId)) return
-
-            eventHorizon.track(
-                DiscoverListImpressionEvent(
-                    listId = listId,
-                    category = latestSelectedCategoryId?.toLong(),
-                ),
-            )
-            listIdImpressionTracked.add(listId)
-        }
-    }
+    inner class CategoryAdViewHolder(val binding: RowCategoryAdBinding) : NetworkLoadableViewHolder(binding.root)
 
     class SinglePodcastViewHolder(val binding: RowSinglePodcastBinding) : NetworkLoadableViewHolder(binding.root)
     class SingleEpisodeViewHolder(val binding: RowSingleEpisodeBinding) : NetworkLoadableViewHolder(binding.root)
@@ -632,20 +547,11 @@ internal class DiscoverAdapter(
         val adapter = CollectionListRowAdapter(
             listener::onPodcastClicked,
             onPodcastSubscribe = { podcast, listId ->
-                listId?.let { listId ->
-                    eventHorizon.track(
-                        DiscoverListPodcastSubscribedEvent(
-                            listId = listId,
-                            podcastUuid = podcast.uuid,
-                        ),
-                    )
-                }
                 listener.onPodcastSubscribe(podcast, listId)
             },
             onHeaderClicked = {
                 collectionList?.let { listener.onCollectionHeaderClicked(it) }
             },
-            eventHorizon,
         )
 
         override val showAllButton: TextView
@@ -664,8 +570,6 @@ internal class DiscoverAdapter(
             val snapHelper = PagerSnapHelper()
             snapHelper.attachToRecyclerView(recyclerView)
             recyclerView?.addOnScrollListener(object : OnScrollListener() {
-                private var lastTrackedPosition: Int? = null
-
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                         val position = linearLayoutManager.getCurrentPosition()
@@ -687,7 +591,6 @@ internal class DiscoverAdapter(
                                 recyclerView.smoothScrollToPosition(0)
                             }
                         }
-                        trackPageChangedEvent(position)
                     } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                         val beforeFinalPosition = linearLayoutManager.findFirstVisibleItemPosition()
                         val finalPosition = beforeFinalPosition + 1
@@ -696,21 +599,6 @@ internal class DiscoverAdapter(
                         if (finalPosition == adapter.itemCount - 1) {
                             recyclerView.setPadding(8.dpToPx(itemView.context), 0, 0, 0)
                         }
-                    }
-                }
-
-                private fun trackPageChangedEvent(position: Int) {
-                    if (lastTrackedPosition != position) {
-                        adapter.getListId()?.let { listId ->
-                            eventHorizon.track(
-                                DiscoverCollectionListPageChangedEvent(
-                                    currentPage = position.toLong(),
-                                    totalPages = adapter.itemCount.toLong(),
-                                    listId = listId,
-                                ),
-                            )
-                        }
-                        lastTrackedPosition = position
                     }
                 }
             })
@@ -880,7 +768,6 @@ internal class DiscoverAdapter(
                             }
                         },
                     )
-                    row.listUuid?.let { trackListImpression(it) }
                 }
 
                 is LargeListWithPodcastViewHolder -> {
@@ -897,7 +784,6 @@ internal class DiscoverAdapter(
                             }
                         },
                     )
-                    row.listUuid?.let { trackListImpression(it) }
                 }
 
                 is CarouselListViewHolder -> {
@@ -943,7 +829,6 @@ internal class DiscoverAdapter(
                             holder.bind(truncatedList, smallListCurrentPage.remove(holder.itemId))
                         },
                     )
-                    row.listUuid?.let { trackListImpression(it) }
                 }
 
                 is NetworksViewHolder -> {
@@ -959,7 +844,6 @@ internal class DiscoverAdapter(
                             holder.hideRow()
                         },
                     )
-                    row.listUuid?.let { trackListImpression(it) }
                 }
 
                 is CategoriesViewHolder -> {
@@ -978,11 +862,6 @@ internal class DiscoverAdapter(
                             adapter.submitList(state.allCategories.sortedBy { it.totalVisits }) {
                                 onRestoreInstanceState(holder)
                             }
-                            latestSelectedCategoryId = if (state is CategoriesManager.State.Selected) {
-                                state.selectedCategory.id
-                            } else {
-                                null
-                            }
                         },
                     )
                 }
@@ -998,11 +877,6 @@ internal class DiscoverAdapter(
                         ),
                         onNext = { state ->
                             holder.submitState(state)
-                            latestSelectedCategoryId = if (state is CategoriesManager.State.Selected) {
-                                state.selectedCategory.id
-                            } else {
-                                null
-                            }
                         },
                     )
                 }
@@ -1023,15 +897,11 @@ internal class DiscoverAdapter(
                             btnSubscribe.setOnClickListener {
                                 btnSubscribe.updateSubscribeButtonIcon(true)
                                 listener.onPodcastSubscribe(podcast = podcast, listUuid = row.listUuid)
-                                row.listUuid?.let { listUuid -> trackDiscoverListPodcastSubscribed(listUuid, podcast.uuid) }
                             }
 
                             imageRequestFactory.createForPodcast(podcast.uuid).loadInto(holder.binding.imgPodcast)
                             holder.itemView.setOnClickListener {
-                                row.listUuid?.let { listUuid ->
-                                    trackDiscoverListPodcastTapped(listUuid, podcast.uuid)
-                                    listener.onPodcastClicked(podcast = podcast, listUuid = row.listUuid)
-                                }
+                                listener.onPodcastClicked(podcast = podcast, listUuid = row.listUuid)
                             }
 
                             val lblSponsored = holder.binding.lblSponsored
@@ -1042,8 +912,6 @@ internal class DiscoverAdapter(
                                 lblSponsored.setTextColor(context.getThemeColor(UR.attr.support_02))
                                 lblSponsored.text = context.getString(LR.string.discover_row_fresh_pick)
                             }
-
-                            row.listUuid?.let { listUuid -> trackListImpression(listUuid) }
 
                             val textSize = if ((podcastTitle ?: "").length < 15) 18f else 15f
                             holder.binding.lblTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
@@ -1078,14 +946,6 @@ internal class DiscoverAdapter(
                             binding.publishedDate.text = episode.published?.toLocalizedFormatPattern(pattern = "d MMM")
                             binding.btnPlay.setIconResource(if (episode.isPlaying) R.drawable.pause_episode else R.drawable.play_episode)
                             binding.btnPlay.setOnClickListener {
-                                row.listUuid?.let { listUuid ->
-                                    eventHorizon.track(
-                                        DiscoverListEpisodePlayEvent(
-                                            listId = listUuid,
-                                            podcastUuid = episode.podcast_uuid,
-                                        ),
-                                    )
-                                }
                                 binding.btnPlay.setIconResource(if (!episode.isPlaying) R.drawable.pause_episode else R.drawable.play_episode)
                                 if (episode.isPlaying) {
                                     listener.onEpisodeStopClicked()
@@ -1108,19 +968,9 @@ internal class DiscoverAdapter(
                                 }
                             }
                             holder.itemView.setOnClickListener {
-                                row.listUuid?.let { listUuid ->
-                                    eventHorizon.track(
-                                        DiscoverListEpisodeTappedEvent(
-                                            listId = listUuid,
-                                            podcastUuid = episode.podcast_uuid,
-                                            episodeUuid = episode.uuid,
-                                        ),
-                                    )
-                                }
                                 listener.onEpisodeClicked(episode = episode, listUuid = row.listUuid)
                             }
                             onRestoreInstanceState(holder)
-                            row.listUuid?.let { listUuid -> trackListImpression(listUuid) }
                         },
                     )
                 }
@@ -1148,8 +998,6 @@ internal class DiscoverAdapter(
                             val collectionPodcasts: List<CollectionPodcast> = podcasts.map { podcast -> CollectionPodcast(podcast) }
 
                             holder.adapter.submitPodcastList(collectionPodcasts, collectionHeader) { onRestoreInstanceState(holder) }
-
-                            row.listUuid?.let { listUuid -> trackListImpression(listUuid) }
                         },
                     )
                 }
@@ -1199,25 +1047,6 @@ internal class DiscoverAdapter(
 
                     imageRequestFactory.createForPodcast(podcast.uuid).loadInto(adHolder.binding.imgPodcast)
                     adHolder.itemView.setOnClickListener {
-                        row.region?.let { region ->
-                            eventHorizon.track(
-                                DiscoverAdCategoryTappedEvent(
-                                    name = row.categoryName,
-                                    region = region,
-                                    id = row.categoryId.toLong(),
-                                    podcastId = podcast.uuid,
-                                ),
-                            )
-                        }
-
-                        row.discoverRow.listUuid?.let { listUuid ->
-                            eventHorizon.track(
-                                DiscoverListPodcastTappedEvent(
-                                    listId = listUuid,
-                                    podcastUuid = podcast.uuid,
-                                ),
-                            )
-                        }
                         listener.onPodcastClicked(podcast, row.discoverRow.listUuid)
                     }
 
@@ -1227,21 +1056,7 @@ internal class DiscoverAdapter(
 
                     btnSubscribe.setOnClickListener {
                         btnSubscribe.updateSubscribeButtonIcon(true)
-
                         listener.onPodcastSubscribe(podcast = podcast, listUuid = row.discoverRow.listUuid)
-
-                        row.region?.let { region ->
-                            eventHorizon.track(
-                                DiscoverAdCategorySubscribedEvent(
-                                    name = row.categoryName,
-                                    region = region,
-                                    id = row.categoryId.toLong(),
-                                    podcastId = podcast.uuid,
-                                ),
-                            )
-                        }
-
-                        row.discoverRow.listUuid?.let { listUuid -> trackDiscoverListPodcastSubscribed(listUuid, podcast.uuid) }
                     }
 
                     val lblSponsored = adHolder.binding.lblSponsored
@@ -1258,7 +1073,6 @@ internal class DiscoverAdapter(
                     onRestoreInstanceState(adHolder)
                 },
             )
-            row.discoverRow.listUuid?.let { adHolder.trackSponsoredListImpression(it) }
         }
     }
 
@@ -1278,32 +1092,6 @@ internal class DiscoverAdapter(
         if (holder is SmallListViewHolder) {
             smallListCurrentPage[holder.itemId] = holder.currentPage
         }
-    }
-
-    private fun trackListImpression(listUuid: String) {
-        eventHorizon.track(
-            DiscoverListImpressionEvent(
-                listId = listUuid,
-            ),
-        )
-    }
-
-    private fun trackDiscoverListPodcastTapped(listUuid: String, podcastUuid: String) {
-        eventHorizon.track(
-            DiscoverListPodcastTappedEvent(
-                listId = listUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
-    }
-
-    private fun trackDiscoverListPodcastSubscribed(listUuid: String, podcastUuid: String) {
-        eventHorizon.track(
-            DiscoverListPodcastSubscribedEvent(
-                listId = listUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
     }
 }
 
