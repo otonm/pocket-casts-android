@@ -7,15 +7,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.webfeeds.WebFeed
 import au.com.shiftyjelly.pocketcasts.servers.webfeeds.WebFeedsService
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.BlogsCreateFailedEvent
-import com.automattic.eventhorizon.BlogsFeedSelectedEvent
-import com.automattic.eventhorizon.BlogsFeedsFoundEvent
-import com.automattic.eventhorizon.BlogsFindFeedsFailedEvent
-import com.automattic.eventhorizon.BlogsFindFeedsFailureReason
-import com.automattic.eventhorizon.BlogsFindFeedsTappedEvent
-import com.automattic.eventhorizon.BlogsRetryTappedEvent
-import com.automattic.eventhorizon.BlogsSubscribedEvent
-import com.automattic.eventhorizon.EventHorizon
 import com.pocketcasts.service.api.ApiPodcastResponse
 import com.pocketcasts.service.api.WebFeedCreateResponse
 import java.io.IOException
@@ -46,13 +37,12 @@ class AddBlogViewModelTest {
     private val webFeedsService = mock<WebFeedsService>()
     private val syncManager = mock<SyncManager>()
     private val podcastManager = mock<PodcastManager>()
-    private val eventHorizon = mock<EventHorizon>()
 
     private lateinit var viewModel: AddBlogViewModel
 
     @Before
     fun setUp() {
-        viewModel = AddBlogViewModel(webFeedsService, syncManager, podcastManager, eventHorizon)
+        viewModel = AddBlogViewModel(webFeedsService, syncManager, podcastManager)
     }
 
     @Test
@@ -96,9 +86,6 @@ class AddBlogViewModelTest {
 
         verify(syncManager).createWebFeedPodcast(feed.href)
         assertEquals(AddBlogViewModel.UiState.Found(webFeed = feed, podcastUuid = podcastUuid, episodeCount = 0), viewModel.uiState.value)
-        verify(eventHorizon).track(BlogsFindFeedsTappedEvent)
-        verify(eventHorizon).track(BlogsFeedsFoundEvent(feedCount = 1))
-        verify(eventHorizon).track(BlogsSubscribedEvent(uuid = podcastUuid))
     }
 
     @Test
@@ -119,7 +106,6 @@ class AddBlogViewModelTest {
             gate.complete(feeds)
             assertEquals(AddBlogViewModel.UiState.Pick(feeds), awaitItem())
         }
-        verify(eventHorizon).track(BlogsFeedsFoundEvent(feedCount = 2))
     }
 
     @Test
@@ -136,7 +122,6 @@ class AddBlogViewModelTest {
             gate.complete(emptyList())
             assertEquals(AddBlogViewModel.UiState.Error(AddBlogViewModel.ErrorReason.NoFeedsFound), awaitItem())
         }
-        verify(eventHorizon).track(BlogsFeedsFoundEvent(feedCount = 0))
     }
 
     @Test
@@ -153,7 +138,6 @@ class AddBlogViewModelTest {
             gate.completeExceptionally(IOException("offline"))
             assertEquals(AddBlogViewModel.UiState.Error(AddBlogViewModel.ErrorReason.NoInternet), awaitItem())
         }
-        verify(eventHorizon).track(BlogsFindFeedsFailedEvent(reason = BlogsFindFeedsFailureReason.NoInternet))
     }
 
     @Test
@@ -170,7 +154,6 @@ class AddBlogViewModelTest {
             gate.completeExceptionally(RuntimeException("boom"))
             assertEquals(AddBlogViewModel.UiState.Error(AddBlogViewModel.ErrorReason.Generic), awaitItem())
         }
-        verify(eventHorizon).track(BlogsFindFeedsFailedEvent(reason = BlogsFindFeedsFailureReason.Generic))
     }
 
     @Test
@@ -272,7 +255,6 @@ class AddBlogViewModelTest {
         viewModel.createFeed(feed)
 
         assertEquals(AddBlogViewModel.UiState.Error(AddBlogViewModel.ErrorReason.Generic), viewModel.uiState.value)
-        verify(eventHorizon).track(BlogsCreateFailedEvent)
     }
 
     @Test
@@ -283,11 +265,10 @@ class AddBlogViewModelTest {
         viewModel.createFeed(feed)
 
         assertEquals(AddBlogViewModel.UiState.Error(AddBlogViewModel.ErrorReason.Generic), viewModel.uiState.value)
-        verify(eventHorizon).track(BlogsCreateFailedEvent)
     }
 
     @Test
-    fun `onFeedSelected tracks feed-selected event then subscribes and lands on Found`() = runTest(coroutineRule.testDispatcher.scheduler) {
+    fun `onFeedSelected subscribes and lands on Found`() = runTest(coroutineRule.testDispatcher.scheduler) {
         val feed = webFeed("Example", "https://example.com/feed")
         val podcastUuid = "uuid-123"
         val podcastResponse = mock<ApiPodcastResponse> {
@@ -308,12 +289,10 @@ class AddBlogViewModelTest {
             AddBlogViewModel.UiState.Found(webFeed = feed, podcastUuid = podcastUuid, episodeCount = 0),
             viewModel.uiState.value,
         )
-        verify(eventHorizon).track(BlogsFeedSelectedEvent)
-        verify(eventHorizon).track(BlogsSubscribedEvent(uuid = podcastUuid))
     }
 
     @Test
-    fun `onRetryTapped tracks retry event then runs find-feeds flow`() = runTest {
+    fun `onRetryTapped runs find-feeds flow`() = runTest {
         val feeds = listOf(
             webFeed("Feed 1", "https://example.com/feed1"),
             webFeed("Feed 2", "https://example.com/feed2"),
@@ -323,8 +302,6 @@ class AddBlogViewModelTest {
         viewModel.onRetryTapped("https://example.com")
 
         assertEquals(AddBlogViewModel.UiState.Pick(feeds), viewModel.uiState.value)
-        verify(eventHorizon).track(BlogsRetryTappedEvent)
-        verify(eventHorizon).track(BlogsFeedsFoundEvent(feedCount = 2))
     }
 
     @Test

@@ -6,10 +6,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewMessage
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewMessageType
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.WhatsNewActionTappedEvent
-import com.automattic.eventhorizon.WhatsNewFeedShownEvent
-import com.automattic.eventhorizon.WhatsNewReadAllTappedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import javax.inject.Inject
@@ -24,7 +20,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class WhatsNewFeedViewModel @Inject constructor(
     private val manager: WhatsNewManager,
-    private val eventHorizon: EventHorizon,
     settings: Settings,
 ) : ViewModel() {
     private val loadState = MutableStateFlow(LoadState.Loading)
@@ -88,11 +83,6 @@ class WhatsNewFeedViewModel @Inject constructor(
 
     fun onMessageClick(id: String) {
         manager.markAsRead(listOf(id))
-        val item = uiState.value.items.firstOrNull { it.id == id } ?: return
-        val action = item.tapEvent?.analyticsValue ?: return
-        eventHorizon.track(
-            WhatsNewActionTappedEvent(messageUuid = id, messageType = item.type.analyticsValue, action = action),
-        )
     }
 
     fun onToggleReadClick(id: String) {
@@ -104,12 +94,7 @@ class WhatsNewFeedViewModel @Inject constructor(
         }
     }
 
-    fun onScreenShown() {
-        eventHorizon.track(WhatsNewFeedShownEvent)
-    }
-
     fun onReadAllClick() {
-        eventHorizon.track(WhatsNewReadAllTappedEvent)
         manager.markAsRead(uiState.value.items.map { it.id })
     }
 

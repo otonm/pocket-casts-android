@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.endofyear.StoriesActivity.StoriesSource
 import au.com.shiftyjelly.pocketcasts.endofyear.playback2026.Playback2026
@@ -57,9 +56,6 @@ class ProfileFragment :
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = contentWithoutConsumedInsets {
-        CallOnce {
-            profileViewModel.onScreenShown()
-        }
         val hasWhatsNewDot = profileViewModel.hasWhatsNewDot.collectAsState().value
         val state = ProfilePageState(
             sections = ProfileSection.visibleEntries(),
@@ -94,14 +90,12 @@ class ProfileFragment :
                 fragmentHostListener.showBottomSheet(ReferralsGuestPassFragment.newInstance(ReferralsPageType.Send))
             },
             onSettingsClick = {
-                profileViewModel.onSettingsClick()
                 fragmentHostListener.addFragment(SettingsFragment())
             },
             onWhatsNewClick = {
                 fragmentHostListener.addFragment(WhatsNewFeedFragment())
             },
             onHeaderClick = {
-                profileViewModel.onHeaderClick()
                 if (profileViewModel.isSignedIn) {
                     fragmentHostListener.addFragment(AccountDetailsFragment.newInstance())
                 } else {
@@ -112,7 +106,6 @@ class ProfileFragment :
                 profileViewModel.onShareClick()
             },
             onCreateFreeAccountBannerClick = {
-                profileViewModel.onCreateFreeAccountClick()
                 OnboardingLauncher.openOnboardingFlow(
                     activity = requireActivity(),
                     onboardingFlow = OnboardingFlow.LoggedOut,
@@ -121,18 +114,11 @@ class ProfileFragment :
             onDismissCreateFreeAccountBannerClick = {
                 profileViewModel.dismissFreeAccountBanner()
             },
-            onEndOfYearCardShow = {
-                profileViewModel.onEndOfYearCardShown()
-            },
             onPlaybackClick = {
                 profileViewModel.onPlaybackClick()
                 (activity as? FragmentHostListener)?.showStoriesOrAccount(StoriesSource.PROFILE.key)
             },
-            onPlayback2026Show = {
-                profileViewModel.onPlayback2026BannerShown()
-            },
             onPlayback2026Click = {
-                profileViewModel.onPlayback2026BannerClick()
                 (activity as? FragmentHostListener)?.showPlayback2026OrAccount(Playback2026.Source.Profile.name)
             },
             onClaimReferralsClick = {
@@ -162,7 +148,7 @@ class ProfileFragment :
                 )
             },
             onCloseUpgradeProfileClick = {
-                profileViewModel.closeUpgradeProfile(SourceView.PROFILE)
+                profileViewModel.closeUpgradeProfile()
             },
             modifier = Modifier.fillMaxSize(),
         )
@@ -181,7 +167,6 @@ class ProfileFragment :
     private val fragmentHostListener get() = requireActivity() as FragmentHostListener
 
     private fun goToSection(section: ProfileSection) {
-        profileViewModel.onSectionClick(section)
         val fragment = when (section) {
             ProfileSection.Stats -> StatsFragment()
             ProfileSection.Downloads -> ProfileEpisodeListFragment.newInstance(ProfileEpisodeListFragment.Mode.Downloaded)

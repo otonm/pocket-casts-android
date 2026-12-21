@@ -22,13 +22,6 @@ class WhatsNewActionEventTest {
     }
 
     @Test
-    fun `every action reports its catalog key`() {
-        WhatsNewActionEvent.entries.forEach { event ->
-            assertEquals(event.key, event.analyticsValue.toString())
-        }
-    }
-
-    @Test
     fun `the link action matches the catalog's link type`() {
         assertEquals(WhatsNewAction.OPEN_LINK, WhatsNewActionEvent.OpenLink.key)
     }

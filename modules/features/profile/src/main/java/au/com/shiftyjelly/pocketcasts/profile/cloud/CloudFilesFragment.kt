@@ -61,16 +61,6 @@ import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeActionViewModel
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowActions
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeSource
 import au.com.shiftyjelly.pocketcasts.views.swipe.handleAction
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UploadedFilesAddFileTappedEvent
-import com.automattic.eventhorizon.UploadedFilesModalOptionType
-import com.automattic.eventhorizon.UploadedFilesMultiSelectEnteredEvent
-import com.automattic.eventhorizon.UploadedFilesMultiSelectExitedEvent
-import com.automattic.eventhorizon.UploadedFilesOptionsButtonTappedEvent
-import com.automattic.eventhorizon.UploadedFilesOptionsModalOptionTappedEvent
-import com.automattic.eventhorizon.UploadedFilesSelectAllAboveTappedEvent
-import com.automattic.eventhorizon.UploadedFilesSelectAllBelowTappedEvent
-import com.automattic.eventhorizon.UploadedFilesSelectAllTappedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import javax.inject.Inject
@@ -88,8 +78,6 @@ class CloudFilesFragment :
     @Inject lateinit var settings: Settings
 
     @Inject lateinit var multiSelectHelper: MultiSelectEpisodesHelper
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     @Inject lateinit var swipeRowActionsFactory: SwipeRowActions.Factory
 
@@ -197,7 +185,7 @@ class CloudFilesFragment :
             navigationIcon = BackArrow,
             activity = activity,
             theme = theme,
-            chromeCastButton = Shown(chromeCastAnalytics),
+            chromeCastButton = Shown,
             menu = R.menu.menu_cloudfiles,
         )
         binding?.toolbar?.setOnMenuItemClickListener(this)
@@ -269,11 +257,11 @@ class CloudFilesFragment :
             },
         )
 
-        viewModel.refreshFiles(userInitiated = false)
+        viewModel.refreshFiles()
 
         binding?.swipeRefreshLayout?.let {
             it.setOnRefreshListener {
-                viewModel.refreshFiles(userInitiated = true)
+                viewModel.refreshFiles()
                 it.isRefreshing = false
             }
         }
@@ -282,7 +270,6 @@ class CloudFilesFragment :
         }
 
         binding?.fab?.setOnClickListener {
-            eventHorizon.track(UploadedFilesAddFileTappedEvent)
             val intent = AddFileActivity.newFileChooser(it.context)
             startActivity(intent)
         }
@@ -296,13 +283,6 @@ class CloudFilesFragment :
             binding?.toolbar?.isVisible = !isMultiSelecting
             binding?.multiSelectToolbar?.setNavigationIcon(IR.drawable.ic_arrow_back)
 
-            val event = if (isMultiSelecting) {
-                UploadedFilesMultiSelectEnteredEvent
-            } else {
-                UploadedFilesMultiSelectExitedEvent
-            }
-            eventHorizon.track(event)
-
             adapter.notifyItemRangeChanged(0, adapter.itemCount, MULTI_SELECT_TOGGLE_PAYLOAD)
         }
         multiSelectHelper.listener = object : MultiSelectHelper.Listener<BaseEpisode> {
@@ -311,11 +291,6 @@ class CloudFilesFragment :
                 if (episodes != null) {
                     multiSelectHelper.selectAllInList(episodes)
                     adapter.notifyDataSetChanged()
-                    eventHorizon.track(
-                        UploadedFilesSelectAllTappedEvent(
-                            selectAll = true,
-                        ),
-                    )
                 }
             }
 
@@ -324,11 +299,6 @@ class CloudFilesFragment :
                 if (episodes != null) {
                     multiSelectHelper.deselectAllInList(episodes)
                     adapter.notifyDataSetChanged()
-                    eventHorizon.track(
-                        UploadedFilesSelectAllTappedEvent(
-                            selectAll = false,
-                        ),
-                    )
                 }
             }
 
@@ -341,7 +311,6 @@ class CloudFilesFragment :
                     }
 
                     adapter.notifyDataSetChanged()
-                    eventHorizon.track(UploadedFilesSelectAllAboveTappedEvent)
                 }
             }
 
@@ -354,7 +323,6 @@ class CloudFilesFragment :
                     }
 
                     adapter.notifyDataSetChanged()
-                    eventHorizon.track(UploadedFilesSelectAllBelowTappedEvent)
                 }
             }
 
@@ -390,7 +358,6 @@ class CloudFilesFragment :
     override fun onMenuItemClick(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.menu_options -> {
-                eventHorizon.track(UploadedFilesOptionsButtonTappedEvent)
                 showOptionsDialog()
                 true
             }
@@ -405,11 +372,6 @@ class CloudFilesFragment :
                 titleId = LR.string.sort_by,
                 imageId = IR.drawable.ic_sort,
                 click = {
-                    eventHorizon.track(
-                        UploadedFilesOptionsModalOptionTappedEvent(
-                            option = UploadedFilesModalOptionType.SortBy,
-                        ),
-                    )
                     showSortOptions()
                 },
             )
@@ -417,11 +379,6 @@ class CloudFilesFragment :
                 titleId = LR.string.profile_cloud_settings,
                 imageId = IR.drawable.ic_profile_settings,
                 click = {
-                    eventHorizon.track(
-                        UploadedFilesOptionsModalOptionTappedEvent(
-                            option = UploadedFilesModalOptionType.FileSettings,
-                        ),
-                    )
                     showCloudSettings()
                 },
             )

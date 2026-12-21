@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.profile.winback
 
-import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
 import android.os.Parcelable
@@ -63,8 +62,6 @@ class WinbackFragment : BaseDialogFragment() {
 
     private val params get() = requireArguments().requireParcelable<WinbackInitParams>(INPUT_ARGS)
 
-    private var currentScreenId: String? = null
-
     override val includeNavigationBarPadding = false
 
     override fun onCreateView(
@@ -108,15 +105,12 @@ class WinbackFragment : BaseDialogFragment() {
                     CancelOfferPage(
                         isInstallment = state.isInstallment,
                         onSeeAvailablePlans = {
-                            viewModel.trackAvailablePlansTapped()
                             navController.navigate(WinbackNavRoutes.AVAILABLE_PLANS)
                         },
                         onSeeHelpAndFeedback = {
-                            viewModel.trackHelpAndFeedbackTapped()
                             navController.navigate(WinbackNavRoutes.HELP_AND_FEEDBACK)
                         },
                         onContinueToCancellation = {
-                            viewModel.trackContinueCancellationTapped()
                             navController.navigate(WinbackNavRoutes.CANCEL_CONFIRMATION)
                         },
                     )
@@ -140,7 +134,6 @@ class WinbackFragment : BaseDialogFragment() {
                         billingCycle = billingCycle,
                         isInstallment = isInstallment,
                         onConfirm = {
-                            viewModel.trackOfferClaimedConfirmationTapped()
                             dismiss()
                         },
                     )
@@ -158,7 +151,6 @@ class WinbackFragment : BaseDialogFragment() {
                         },
                         onReload = { viewModel.loadWinbackData() },
                         onGoBack = {
-                            viewModel.trackPlansBackButtonTapped()
                             navController.popBackStack()
                         },
                     )
@@ -191,11 +183,9 @@ class WinbackFragment : BaseDialogFragment() {
                         expirationDate = state.currentSubscriptionExpirationDate,
                         isInstallment = state.isInstallment,
                         onKeepSubscription = {
-                            viewModel.trackKeepSubscriptionTapped()
                             dismiss()
                         },
                         onCancelSubscription = {
-                            viewModel.trackCancelSubscriptionTapped()
                             val offer = state.winbackOfferState?.offer
                             if (offer == null) {
                                 handleSubscriptionCancellation(state.subscriptionPlansState)
@@ -214,7 +204,6 @@ class WinbackFragment : BaseDialogFragment() {
                                 viewModel.claimOffer(requireActivity())
                             },
                             onCancelSubscription = {
-                                viewModel.trackContinueWithCancellationTapped()
                                 handleSubscriptionCancellation(state.subscriptionPlansState)
                             },
                         )
@@ -262,17 +251,6 @@ class WinbackFragment : BaseDialogFragment() {
                 }
             }
 
-            LaunchedEffect(navController) {
-                navController.currentBackStackEntryFlow.collect { entry ->
-                    val screenId = entry.destination.route
-                        ?.substringBefore('/') // Track only the top part of the route
-                        .also { currentScreenId = it }
-                    if (screenId != null) {
-                        viewModel.trackScreenShown(screenId)
-                    }
-                }
-            }
-
             SnackbarHost(
                 hostState = snackbarHostState,
                 snackbar = { data ->
@@ -286,14 +264,6 @@ class WinbackFragment : BaseDialogFragment() {
                     .align(Alignment.BottomCenter)
                     .padding(16.dp),
             )
-        }
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        val screenId = currentScreenId
-        if (screenId != null) {
-            viewModel.trackScreenDismissed(screenId)
         }
     }
 

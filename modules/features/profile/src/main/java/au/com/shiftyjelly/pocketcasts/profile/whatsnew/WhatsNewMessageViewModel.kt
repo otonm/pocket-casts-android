@@ -9,10 +9,6 @@ import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewContent
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewImage
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewMessage
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewResearch
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.WhatsNewActionTappedEvent
-import com.automattic.eventhorizon.WhatsNewMessageShownEvent
-import com.automattic.eventhorizon.WhatsNewPollResponseSubmittedEvent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -32,7 +28,6 @@ import timber.log.Timber
 class WhatsNewMessageViewModel @AssistedInject constructor(
     @Assisted private val messageId: String,
     private val manager: WhatsNewManager,
-    private val eventHorizon: EventHorizon,
     settings: Settings,
 ) : ViewModel() {
     private val isMissing = MutableStateFlow(false)
@@ -72,9 +67,6 @@ class WhatsNewMessageViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private fun onMessageFound(message: WhatsNewMessage) {
-        if (shownMessage == null) {
-            eventHorizon.track(WhatsNewMessageShownEvent(messageUuid = message.id, messageType = message.type.analyticsValue))
-        }
         shownMessage = message
     }
 
@@ -85,17 +77,6 @@ class WhatsNewMessageViewModel @AssistedInject constructor(
                 isMissing.value = true
             }
         }
-    }
-
-    internal fun onActionClick(event: WhatsNewActionEvent) {
-        val message = shownMessage ?: return
-        eventHorizon.track(
-            WhatsNewActionTappedEvent(
-                messageUuid = message.id,
-                messageType = message.type.analyticsValue,
-                action = event.analyticsValue,
-            ),
-        )
     }
 
     fun onOptionClick(optionId: String) {
@@ -110,16 +91,6 @@ class WhatsNewMessageViewModel @AssistedInject constructor(
         val option = poll.options.firstOrNull { it.id == selectedOptionId.value } ?: return
         if (manager.readState.value.hasRespondedTo(poll.pollId)) return
         manager.markAsResponded(poll.pollId)
-        eventHorizon.track(
-            WhatsNewPollResponseSubmittedEvent(
-                messageUuid = message.id,
-                messageType = message.type.analyticsValue,
-                pollUuid = poll.pollId,
-                pollKey = poll.pollKey,
-                optionUuid = option.id,
-                pollOptionKey = option.pollOptionKey,
-            ),
-        )
     }
 
     internal sealed interface UiState {

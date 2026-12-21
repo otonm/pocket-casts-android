@@ -48,17 +48,12 @@ class WhatsNewMessageFragment : BaseFragment() {
                     poll = uiState.poll,
                     bottomInset = bottomInset,
                     onBackPress = ::close,
-                    onActionClick = ::perform,
+                    onActionClick = { performWhatsNewAction(it.event, it.url) },
                     onOptionClick = viewModel::onOptionClick,
                     onSubmitClick = viewModel::onSubmitClick,
                 )
             }
         }
-    }
-
-    private fun perform(action: WhatsNewMessageViewModel.Action) {
-        viewModel.onActionClick(action.event)
-        performWhatsNewAction(action.event, action.url)
     }
 
     private fun close() {

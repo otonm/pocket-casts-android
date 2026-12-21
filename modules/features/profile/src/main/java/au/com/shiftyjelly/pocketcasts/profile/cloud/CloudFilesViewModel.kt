@@ -4,22 +4,15 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.toLiveData
-import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.file.CloudFilesManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PullToRefreshSourceType
-import com.automattic.eventhorizon.PulledToRefreshEvent
-import com.automattic.eventhorizon.UploadedFilesSortByChangedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 class CloudFilesViewModel @Inject constructor(
@@ -27,7 +20,6 @@ class CloudFilesViewModel @Inject constructor(
     private val playbackManager: PlaybackManager,
     private val settings: Settings,
     userManager: UserManager,
-    private val eventHorizon: EventHorizon,
     private val cloudFilesManager: CloudFilesManager,
 ) : ViewModel() {
 
@@ -42,29 +34,11 @@ class CloudFilesViewModel @Inject constructor(
         .map(::UiState)
         .asLiveData()
 
-    fun refreshFiles(userInitiated: Boolean) {
-        viewModelScope.launch {
-            if (userInitiated) {
-                eventHorizon.track(
-                    PulledToRefreshEvent(
-                        source = when (cloudFilesManager.sortedCloudFiles.firstOrNull()?.isEmpty()) {
-                            true -> PullToRefreshSourceType.NoFiles
-                            false -> PullToRefreshSourceType.Files
-                            else -> PullToRefreshSourceType.Unknown
-                        },
-                    ),
-                )
-            }
-        }
+    fun refreshFiles() {
         userEpisodeManager.syncFilesInBackground(playbackManager)
     }
 
     fun changeSort(sortOrder: Settings.CloudSortOrder) {
-        eventHorizon.track(
-            UploadedFilesSortByChangedEvent(
-                sortBy = sortOrder.analyticsValue,
-            ),
-        )
         settings.cloudSortOrder.set(sortOrder, updateModifiedAt = true)
     }
 

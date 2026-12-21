@@ -16,11 +16,6 @@ import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewPoll
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewResearch
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewTargeting
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.WhatsNewActionTappedEvent
-import com.automattic.eventhorizon.WhatsNewActionType
-import com.automattic.eventhorizon.WhatsNewMessageShownEvent
-import com.automattic.eventhorizon.WhatsNewPollResponseSubmittedEvent
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,9 +33,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import com.automattic.eventhorizon.WhatsNewMessageType as AnalyticsMessageType
 
 class WhatsNewMessageViewModelTest {
     @get:Rule
@@ -55,13 +48,11 @@ class WhatsNewMessageViewModelTest {
         on { readState } doReturn readState
     }
 
-    private val eventHorizon = mock<EventHorizon>()
-
     private val settings = mock<Settings> {
         on { bottomInset } doReturn MutableStateFlow(0)
     }
 
-    private fun createViewModel(messageId: String) = WhatsNewMessageViewModel(messageId, manager, eventHorizon, settings)
+    private fun createViewModel(messageId: String) = WhatsNewMessageViewModel(messageId, manager, settings)
 
     @Test
     fun `shows the feed message with the requested id`() = runTest {
@@ -213,11 +204,10 @@ class WhatsNewMessageViewModelTest {
             assertTrue(poll.canSubmit)
         }
         verify(manager, never()).markAsResponded(any())
-        verify(eventHorizon, never()).track(any<WhatsNewPollResponseSubmittedEvent>())
     }
 
     @Test
-    fun `submitting records the answer and reports it once`() = runTest {
+    fun `submitting records the answer once`() = runTest {
         whenever(manager.markAsResponded(any())).then { readState.value = readState.value.copy(respondedPollIds = setOf("poll")) }
         feedMessages.value = listOf(research())
         val viewModel = createViewModel("research")
@@ -233,16 +223,6 @@ class WhatsNewMessageViewModelTest {
             assertFalse(poll.canSubmit)
         }
         verify(manager, times(1)).markAsResponded("poll")
-        verify(eventHorizon, times(1)).track(
-            WhatsNewPollResponseSubmittedEvent(
-                messageUuid = "research",
-                messageType = AnalyticsMessageType.Research,
-                pollUuid = "poll",
-                pollKey = "poll_key",
-                optionUuid = "b",
-                pollOptionKey = "option_b",
-            ),
-        )
     }
 
     @Test
@@ -280,7 +260,6 @@ class WhatsNewMessageViewModelTest {
             viewModel.onSubmitClick()
         }
         verify(manager, never()).markAsResponded(any())
-        verify(eventHorizon, never()).track(any<WhatsNewPollResponseSubmittedEvent>())
     }
 
     @Test
@@ -293,7 +272,6 @@ class WhatsNewMessageViewModelTest {
             viewModel.onSubmitClick()
         }
         verify(manager, never()).markAsResponded(any())
-        verify(eventHorizon, never()).track(any<WhatsNewPollResponseSubmittedEvent>())
     }
 
     @Test
@@ -336,87 +314,6 @@ class WhatsNewMessageViewModelTest {
     )
 
     private val WhatsNewMessage.researchContent get() = (content as WhatsNewContent.Research).research
-
-    @Test
-    fun `showing a message reports it once however often the feed emits`() = runTest {
-        val message = message("shown")
-        feedMessages.value = listOf(message)
-
-        createViewModel("shown").uiState.test {
-            expectMostRecentItem()
-            feedMessages.value = listOf(message, message("other"))
-            feedMessages.value = listOf(message)
-            cancelAndIgnoreRemainingEvents()
-        }
-        verify(eventHorizon, times(1)).track(
-            WhatsNewMessageShownEvent(messageUuid = "shown", messageType = AnalyticsMessageType.Tip),
-        )
-    }
-
-    @Test
-    fun `a message the feed does not list is not reported as shown`() = runTest {
-        feedMessages.value = listOf(message("other"))
-
-        createViewModel("hidden").uiState.test {
-            expectMostRecentItem()
-        }
-        verifyNoInteractions(eventHorizon)
-    }
-
-    @Test
-    fun `tapping an action reports it with its message`() = runTest {
-        feedMessages.value = listOf(message("action", page(WhatsNewAction(type = "open_upsell", label = "Upgrade", url = null))))
-        val viewModel = createViewModel("action")
-
-        viewModel.uiState.test {
-            val action = (expectMostRecentItem() as UiState.Loaded).pages.single().action!!
-            viewModel.onActionClick(action.event)
-        }
-        verify(eventHorizon).track(
-            WhatsNewActionTappedEvent(
-                messageUuid = "action",
-                messageType = AnalyticsMessageType.Tip,
-                action = WhatsNewActionType.OpenUpsell,
-            ),
-        )
-    }
-
-    @Test
-    fun `tapping a networks action reports it`() = runTest {
-        feedMessages.value = listOf(message("networks", page(WhatsNewAction(type = "open_networks", label = "Browse networks", url = null))))
-        val viewModel = createViewModel("networks")
-
-        viewModel.uiState.test {
-            val action = (expectMostRecentItem() as UiState.Loaded).pages.single().action!!
-            viewModel.onActionClick(action.event)
-        }
-        verify(eventHorizon).track(
-            WhatsNewActionTappedEvent(
-                messageUuid = "networks",
-                messageType = AnalyticsMessageType.Tip,
-                action = WhatsNewActionType.OpenNetworks,
-            ),
-        )
-    }
-
-    @Test
-    fun `tapping a files action reports it`() = runTest {
-        feedMessages.value = listOf(message("files", page(WhatsNewAction(type = "open_files", label = "Open files", url = null))))
-        val viewModel = createViewModel("files")
-
-        viewModel.uiState.test {
-            val action = (expectMostRecentItem() as UiState.Loaded).pages.single().action
-            assertEquals(WhatsNewMessageViewModel.Action("Open files", WhatsNewActionEvent.OpenFiles), action)
-            viewModel.onActionClick(action!!.event)
-        }
-        verify(eventHorizon).track(
-            WhatsNewActionTappedEvent(
-                messageUuid = "files",
-                messageType = AnalyticsMessageType.Tip,
-                action = WhatsNewActionType.OpenFiles,
-            ),
-        )
-    }
 
     private fun page(action: WhatsNewAction?) = WhatsNewPage(image = null, heading = "Heading", description = "Description", action = action)
 

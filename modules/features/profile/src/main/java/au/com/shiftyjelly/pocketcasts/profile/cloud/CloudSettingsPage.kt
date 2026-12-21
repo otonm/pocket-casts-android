@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.PreviewRegularDevice
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
@@ -80,7 +79,7 @@ fun CloudSettingsPage(
         onCloudAutoUploadChange = viewModel::setCloudAutoUpload,
         onCloudAutoDownloadChange = viewModel::setCloudAutoDownload,
         onCloudOnlyOnWifiChange = viewModel::setCloudOnlyWifi,
-        onUpgradeBannerDismiss = { viewModel.onUpgradeBannerDismissed(SourceView.FILES_SETTINGS) },
+        onUpgradeBannerDismiss = { viewModel.onUpgradeBannerDismissed() },
         modifier = modifier,
     )
 }

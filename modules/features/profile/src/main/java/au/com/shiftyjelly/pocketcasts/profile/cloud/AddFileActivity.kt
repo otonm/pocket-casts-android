@@ -37,7 +37,6 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
 import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivity
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.deeplink.CloudFilesDeepLink
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -61,11 +60,6 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.target.Target
 import coil3.toBitmap
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UpgradeBannerDismissedEvent
-import com.automattic.eventhorizon.UploadedFilesInvalidFileErrorEvent
-import com.automattic.eventhorizon.UploadedFilesUploadFailedEvent
-import com.automattic.eventhorizon.UserFileEditSaveEvent
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.FileOutputStream
@@ -145,8 +139,6 @@ class AddFileActivity :
     @Inject lateinit var playbackManager: PlaybackManager
 
     @Inject lateinit var settings: Settings
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     private val viewModel: AddFileViewModel by viewModels()
 
@@ -240,7 +232,6 @@ class AddFileActivity :
                     ),
                     onNavigationClick = { onBackPressedDispatcher.onBackPressed() },
                     onSaveClick = {
-                        eventHorizon.track(UserFileEditSaveEvent)
                         saveFile()
                     },
                     onNameChange = { name = it },
@@ -250,11 +241,6 @@ class AddFileActivity :
                     onLockedColourClick = ::openOnboardingFlow,
                     onUpgradeClick = ::openOnboardingFlow,
                     onUpgradeCloseClick = {
-                        eventHorizon.track(
-                            UpgradeBannerDismissedEvent(
-                                source = SourceView.FILES.analyticsValue,
-                            ),
-                        )
                         settings.setUpgradeClosedAddFile(true)
                         isUpgradeVisible = false
                     },
@@ -496,12 +482,6 @@ class AddFileActivity :
         }
 
         if (isUriInvalid(uri)) {
-            eventHorizon.track(
-                UploadedFilesInvalidFileErrorEvent(
-                    uri = uri.toString(),
-                ),
-            )
-
             Timber.e("Could not upload invalid file")
 
             val message = getString(LR.string.profile_cloud_add_invalid_file)
@@ -545,12 +525,6 @@ class AddFileActivity :
                         }
                     }
                 } catch (e: Exception) {
-                    eventHorizon.track(
-                        UploadedFilesUploadFailedEvent(
-                            uri = uri.toString(),
-                        ),
-                    )
-
                     Timber.e(e, "Could not load file")
 
                     launch(Dispatchers.Main) {

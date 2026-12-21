@@ -8,13 +8,9 @@ import android.widget.FrameLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.doOnLayout
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.rateUs
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PocketCastsChampionDialogRateButtonTappedEvent
-import com.automattic.eventhorizon.PocketCastsChampionDialogShownEvent
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -26,21 +22,15 @@ class PocketCastsChampionBottomSheetDialog : BottomSheetDialogFragment() {
 
     @Inject lateinit var theme: Theme
 
-    @Inject lateinit var eventHorizon: EventHorizon
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = contentWithoutConsumedInsets {
         AppTheme(theme.activeTheme) {
-            CallOnce {
-                eventHorizon.track(PocketCastsChampionDialogShownEvent)
-            }
             val context = LocalContext.current
             ChampionDialog(
                 onRateClick = {
-                    eventHorizon.track(PocketCastsChampionDialogRateButtonTappedEvent)
                     rateUs(context)
                 },
             )

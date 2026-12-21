@@ -5,8 +5,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.BlogsListPodcastTappedEvent
-import com.automattic.eventhorizon.EventHorizon
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -15,7 +13,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
 
 class BlogsViewModelTest {
     @get:Rule
@@ -30,13 +27,12 @@ class BlogsViewModelTest {
     private val settings = mock<Settings> {
         on { bottomInset } doReturn bottomInsetFlow
     }
-    private val eventHorizon = mock<EventHorizon>()
 
     private lateinit var viewModel: BlogsViewModel
 
     @Before
     fun setUp() {
-        viewModel = BlogsViewModel(podcastManager, settings, eventHorizon)
+        viewModel = BlogsViewModel(podcastManager, settings)
     }
 
     @Test
@@ -91,13 +87,6 @@ class BlogsViewModelTest {
             bottomInsetFlow.value = 200
             assertEquals(200, awaitItem())
         }
-    }
-
-    @Test
-    fun `onPodcastTapped tracks BlogsListPodcastTappedEvent with the podcast uuid`() {
-        viewModel.onPodcastTapped("uuid-42")
-
-        verify(eventHorizon).track(BlogsListPodcastTappedEvent(uuid = "uuid-42"))
     }
 
     private fun podcast(uuid: String) = Podcast(uuid = uuid, title = "Title $uuid")
