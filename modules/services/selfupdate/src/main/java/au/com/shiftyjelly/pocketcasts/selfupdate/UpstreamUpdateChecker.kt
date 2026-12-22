@@ -9,9 +9,10 @@ import kotlinx.coroutines.CancellationException
  * cancellation is rethrown.
  *
  * "Differs", not "newer": upstream ships rc tags as pre-releases
- * (8.27-rc-4), which VersionComparator's leading-integer rule treats as equal
- * to 8.27-rc-3, and the fork mirrors the upstream version it reached in
- * version.properties — so any difference means upstream has moved on.
+ * (8.27-rc-4), and the fork mirrors the upstream version it reached in
+ * version.properties — so any difference means upstream has moved on. The
+ * isNewer guard only suppresses the notification when the fork is strictly
+ * ahead (e.g. after upstream retracts a release the fork already reached).
  */
 class UpstreamUpdateChecker(
     private val api: GitHubReleasesApi,

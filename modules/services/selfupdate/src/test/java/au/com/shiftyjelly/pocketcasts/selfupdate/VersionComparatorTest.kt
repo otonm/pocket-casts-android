@@ -47,12 +47,18 @@ class VersionComparatorTest {
     }
 
     @Test
-    fun `rc-suffixed installed version compares by leading integer`() {
+    fun `rc-suffixed versions order by rc number within the same integer`() {
         // version.properties at merge time: versionName=8.27-rc-3
+        assertTrue(VersionComparator.isNewer("8.27-rc-4", "8.27-rc-3"))
+        assertFalse(VersionComparator.isNewer("8.27-rc-3", "8.27-rc-4"))
+        assertFalse(VersionComparator.isNewer("8.27-rc-3", "8.27-rc-3"))
+    }
+
+    @Test
+    fun `versions without rc suffix outrank rc of the same series`() {
         assertTrue(VersionComparator.isNewer("8.27.1", "8.27-rc-3"))
+        assertTrue(VersionComparator.isNewer("8.27", "8.27-rc-3"))
         assertTrue(VersionComparator.isNewer("v8.28.0", "8.27-rc-3"))
         assertFalse(VersionComparator.isNewer("8.26.5", "8.27-rc-3"))
-        // rc and the final of the same series compare equal by leading integer
-        assertFalse(VersionComparator.isNewer("8.27.0", "8.27-rc-3"))
     }
 }
