@@ -164,7 +164,6 @@ private fun AboutPage(
     bottomInset: Dp,
     onBackPress: () -> Unit,
     openFragment: (Fragment) -> Unit,
-    selfUpdateManager: SelfUpdateManager? = null,
 ) {
     val context = LocalContext.current
     Column(
