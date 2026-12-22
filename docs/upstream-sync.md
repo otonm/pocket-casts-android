@@ -95,6 +95,23 @@ Commit the merge with a message that says what upstream range was merged and
 what was re-adapted (e.g. "merge upstream 8.29.0; re-strip new analytics call
 sites in X, Y"). Push to `origin` only — never to `upstream`.
 
+## Publishing a fork release
+
+After merging upstream per this runbook and `version.properties` carries the
+new version:
+
+1. Commit the version bump.
+2. `git tag vX.Y.Z` — the tag must match `version.properties`; the release
+   workflow verifies this on tag pushes.
+3. Push the tag to `origin`. `.github/workflows/release.yml` builds the signed
+   release APK and publishes it to GitHub Releases with a `.sha256` file beside
+   it; installed fork apps pick it up via their self-update check.
+
+Note: the app also notifies when Automattic publishes a release the fork hasn't
+reached (the check includes pre-release rc tags, comparing against
+`BuildConfig.VERSION_NAME`). Syncing the fork updates `version.properties` to
+the reached tag, which silences the notification.
+
 ## Standing divergences to preserve
 
 | Divergence | Where |
@@ -108,6 +125,7 @@ sites in X, Y"). Push to `origin` only — never to `upstream`.
 | No privacy settings screen | `modules/features/settings/` |
 | JNA `-dontwarn java.awt.*` consumer rule (was shipped by the removed encryptedlogging AAR) | `modules/services/fingerprint/proguard-rules.pro` |
 | Room schema: fork is at migration 141 (dropped `playback_stats_events`, `bump_stats`) | `modules/services/model/` |
+| fork-only self-update + upstream notification (module, settings screen, release CI) | `modules/services/selfupdate`, `modules/features/settings/.../update`, `.github/workflows/release.yml` — upstream has no equivalent; keep |
 
 If an upstream release note or migration mentions any of the above, the fork
 does not follow it — the code for it no longer exists here.
