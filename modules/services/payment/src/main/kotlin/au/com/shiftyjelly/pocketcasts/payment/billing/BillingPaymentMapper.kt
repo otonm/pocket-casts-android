@@ -45,6 +45,7 @@ internal class BillingPaymentMapper(
         )
     }
 
+    @Suppress("DEPRECATION") // shortcut: billing 9.x deprecated these props; module is deleted in Stage B, do not migrate
     fun toPurchase(purchase: GooglePurchase): Purchase {
         return Purchase(
             state = when (purchase.purchaseState) {
@@ -275,6 +276,7 @@ internal class BillingPaymentMapper(
         return matchingProduct to token
     }
 
+    @Suppress("DEPRECATION") // shortcut: billing 9.x deprecated these props; module is deleted in Stage B, do not migrate
     private fun findActivePurchase(purchases: List<GooglePurchase>): String? {
         val activePurchases = purchases.filter { it.isAcknowledged && it.isAutoRenewing }
         if (activePurchases.size > 1) {
