@@ -2,6 +2,7 @@ package au.com.shiftyjelly.pocketcasts.selfupdate.github
 
 import au.com.shiftyjelly.pocketcasts.selfupdate.BuildConfig
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateChecker
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpstreamUpdateChecker
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -44,6 +45,15 @@ object GitHubModule {
         api = api,
         owner = BuildConfig.GITHUB_UPDATE_OWNER,
         repo = BuildConfig.GITHUB_UPDATE_REPO,
+        installedVersion = BuildConfig.VERSION_NAME,
+    )
+
+    @Provides
+    @Singleton
+    fun upstreamUpdateChecker(api: GitHubReleasesApi): UpstreamUpdateChecker = UpstreamUpdateChecker(
+        api = api,
+        owner = BuildConfig.UPSTREAM_UPDATE_OWNER,
+        repo = BuildConfig.UPSTREAM_UPDATE_REPO,
         installedVersion = BuildConfig.VERSION_NAME,
     )
 }

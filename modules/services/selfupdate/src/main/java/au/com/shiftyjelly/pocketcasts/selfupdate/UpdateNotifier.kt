@@ -60,10 +60,46 @@ class UpdateNotifier @Inject constructor(
         sharedPreferences.edit().putString(KEY_NOTIFIED_VERSION, info.versionName).apply()
     }
 
+    fun showUpstreamUpdateAvailable(version: String) {
+        if (!preferences.isNotifyEnabled()) {
+            return
+        }
+        val sharedPreferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        if (sharedPreferences.getString(KEY_NOTIFIED_UPSTREAM_VERSION, null) == version) {
+            return
+        }
+        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT),
+            )
+        }
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(SR.drawable.ic_update_available)
+            .setContentTitle(context.getString(LR.string.settings_upstream_update_available))
+            .setContentText(context.getString(LR.string.update_upstream_notification_message, version))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(UPSTREAM_NOTIFICATION_ID, notification)
+        sharedPreferences.edit().putString(KEY_NOTIFIED_UPSTREAM_VERSION, version).apply()
+    }
+
     private companion object {
         const val CHANNEL_ID = "selfUpdate"
         const val NOTIFICATION_ID = 87654321
+        const val UPSTREAM_NOTIFICATION_ID = 87654322
         const val PREFERENCES_NAME = "selfupdate"
         const val KEY_NOTIFIED_VERSION = "notified_version"
+        const val KEY_NOTIFIED_UPSTREAM_VERSION = "notified_upstream_version"
     }
 }

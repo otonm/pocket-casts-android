@@ -41,6 +41,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateNotifier
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateState
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpstreamUpdateChecker
 import au.com.shiftyjelly.pocketcasts.shared.AppLifecycleObserver
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
 import au.com.shiftyjelly.pocketcasts.utils.ChainedExceptionHandler
@@ -154,6 +155,8 @@ class PocketCastsApplication :
 
     @Inject lateinit var updateNotifier: UpdateNotifier
 
+    @Inject lateinit var upstreamUpdateChecker: UpstreamUpdateChecker
+
     override fun onCreate() {
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
@@ -250,12 +253,13 @@ class PocketCastsApplication :
             }
         }
 
-        // Silent, throttled (once/day) check for a newer release on GitHub.
+        // Silent launch checks: fork self-update (throttled once/day) and upstream releases.
         applicationScope.launch {
             val state = selfUpdateManager.checkIfStale()
             if (state is UpdateState.Available) {
                 updateNotifier.showUpdateAvailable(state.update)
             }
+            upstreamUpdateChecker.check()?.let { updateNotifier.showUpstreamUpdateAvailable(it) }
         }
 
         runBlocking {

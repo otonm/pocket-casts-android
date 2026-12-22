@@ -2030,6 +2030,8 @@
     <string name="settings_update_notify">Notify about updates</string>
     <string name="settings_update_permission_required">Permission required</string>
     <string name="settings_update_permission_message">Allow Pocket Casts to install unknown apps, then tap Install to continue.</string>
+    <string name="settings_upstream_update_available">Upstream update available</string>
+    <string name="update_upstream_notification_message">Automattic released %1$s — sync the fork (docs/upstream-sync.md).</string>
     <string name="settings_about_instagram">Instagram</string>
     <string name="settings_about_x" translatable="false">X</string>
     <string name="settings_about_work_with_us">Work with us</string>

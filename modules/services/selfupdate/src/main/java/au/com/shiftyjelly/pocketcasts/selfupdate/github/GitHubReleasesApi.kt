@@ -11,4 +11,10 @@ interface GitHubReleasesApi {
         @Path("owner") owner: String,
         @Path("repo") repo: String,
     ): ReleaseResponse
+
+    @GET("repos/{owner}/{repo}/releases?per_page=1")
+    suspend fun latestReleasesIncludingPrereleases(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+    ): List<ReleaseResponse>
 }

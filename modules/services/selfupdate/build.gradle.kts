@@ -13,6 +13,9 @@ android {
         // Repo to check for updates against; overridable per build.
         buildConfigField("String", "GITHUB_UPDATE_OWNER", "\"otonm\"")
         buildConfigField("String", "GITHUB_UPDATE_REPO", "\"pocket-casts-android\"")
+        // Upstream repo the fork tracks for new releases (rc tags ship as pre-releases).
+        buildConfigField("String", "UPSTREAM_UPDATE_OWNER", "\"Automattic\"")
+        buildConfigField("String", "UPSTREAM_UPDATE_REPO", "\"pocket-casts-android\"")
     }
 }
 
