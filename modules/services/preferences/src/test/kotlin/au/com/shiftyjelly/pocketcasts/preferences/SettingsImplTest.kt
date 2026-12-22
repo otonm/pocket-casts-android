@@ -1,6 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.preferences
 
 import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
+import au.com.shiftyjelly.pocketcasts.models.type.Membership
+import au.com.shiftyjelly.pocketcasts.models.type.MembershipFeature
+import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
@@ -105,5 +108,20 @@ class SettingsImplTest {
         settings.clearUserPreferences()
 
         assertFalse(settings.hideNotificationOnPause.flow.value)
+    }
+
+    @Test
+    fun `cachedMembership is always Plus with all features`() {
+        val membership = settings.cachedMembership.value
+        assertEquals(SubscriptionTier.Plus, membership.subscription?.tier)
+        assertTrue(membership.hasFeature(MembershipFeature.NoBannerAds))
+        assertTrue(membership.hasFeature(MembershipFeature.NoDiscoverAds))
+    }
+
+    @Test
+    fun `cachedMembership ignores writes`() {
+        settings.cachedMembership.set(Membership.Empty, updateModifiedAt = false)
+        assertEquals(SubscriptionTier.Plus, settings.cachedMembership.value.subscription?.tier)
+        assertEquals(SubscriptionTier.Plus, settings.cachedSubscription.value?.tier)
     }
 }
