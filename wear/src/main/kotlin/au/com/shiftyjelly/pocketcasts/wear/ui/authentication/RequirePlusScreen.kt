@@ -14,9 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.wear.compose.material.Text
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.images.SubscriptionBadge
 import au.com.shiftyjelly.pocketcasts.wear.ui.component.WatchListChip
 import com.google.android.horologist.compose.layout.ScalingLazyColumn
@@ -34,7 +32,6 @@ object RequirePlusScreen {
 fun RequirePlusScreen(
     onContinueToLogin: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: RequirePlusViewModel = hiltViewModel(),
 ) {
     val columnState = rememberResponsiveColumnState()
 
@@ -42,10 +39,6 @@ fun RequirePlusScreen(
         scrollState = columnState,
         modifier = modifier,
     ) {
-        CallOnce {
-            viewModel.onShown()
-        }
-
         ScalingLazyColumn(
             columnState = columnState,
         ) {

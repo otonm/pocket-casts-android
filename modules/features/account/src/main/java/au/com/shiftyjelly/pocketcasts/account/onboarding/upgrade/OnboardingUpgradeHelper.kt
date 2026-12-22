@@ -383,8 +383,6 @@ object OnboardingUpgradeHelper {
         lineHeight: TextUnit = 16.sp,
         fontSize: TextUnit = 14.sp,
         fontWeight: FontWeight = FontWeight.Normal,
-        onPrivacyPolicyClick: () -> Unit = {},
-        onTermsAndConditionsClick: () -> Unit = {},
         leadingText: String? = null,
         termsAndConditionsText: String = stringResource(LR.string.onboarding_upgrade_tnc),
     ) {
@@ -406,17 +404,11 @@ object OnboardingUpgradeHelper {
             clickables = listOf(
                 Clickable(
                     text = privacyPolicyText,
-                    onClick = {
-                        onPrivacyPolicyClick()
-                        uriHandler.openUri(Settings.INFO_PRIVACY_URL)
-                    },
+                    onClick = { uriHandler.openUri(Settings.INFO_PRIVACY_URL) },
                 ),
                 Clickable(
                     text = termsAndConditionsText,
-                    onClick = {
-                        onTermsAndConditionsClick()
-                        uriHandler.openUri(Settings.INFO_TOS_URL)
-                    },
+                    onClick = { uriHandler.openUri(Settings.INFO_TOS_URL) },
                 ),
             ),
             modifier = modifier,

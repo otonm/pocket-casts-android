@@ -17,19 +17,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.referrals.ReferralManager
 import au.com.shiftyjelly.pocketcasts.repositories.referrals.ReferralManager.ReferralResult
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.WinbackAvailablePlansBackButtonTappedEvent
-import com.automattic.eventhorizon.WinbackAvailablePlansNewPlanPurchaseSuccessfulEvent
-import com.automattic.eventhorizon.WinbackAvailablePlansSelectPlanEvent
-import com.automattic.eventhorizon.WinbackCancelConfirmationCancelButtonTappedEvent
-import com.automattic.eventhorizon.WinbackCancelConfirmationStayButtonTappedEvent
-import com.automattic.eventhorizon.WinbackContinueButtonTapEvent
-import com.automattic.eventhorizon.WinbackMainScreenRowTapEvent
-import com.automattic.eventhorizon.WinbackOfferClaimedDoneButtonTappedEvent
-import com.automattic.eventhorizon.WinbackRowType
-import com.automattic.eventhorizon.WinbackScreenDismissedEvent
-import com.automattic.eventhorizon.WinbackScreenShownEvent
-import com.automattic.eventhorizon.WinbackWinbackOfferCancelButtonTappedEvent
 import com.pocketcasts.service.api.WinbackResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
@@ -48,7 +35,6 @@ class WinbackViewModel @Inject constructor(
     private val paymentClient: PaymentClient,
     private val referralManager: ReferralManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(UiState.Empty)
     internal val uiState = _uiState.asStateFlow()
@@ -100,12 +86,11 @@ class WinbackViewModel @Inject constructor(
         newPlan: SubscriptionPlan.Base,
         activity: Activity,
     ) {
-        trackPlanSelected(requireNotNull(newPlan.productId) { "productId shouldn't be null for plan=$newPlan" })
         if (changePlanJob?.isActive == true) {
             return
         }
 
-        val loadedState = (_uiState.value.subscriptionPlansState as? SubscriptionPlansState.Loaded) ?: run {
+        if (_uiState.value.subscriptionPlansState !is SubscriptionPlansState.Loaded) {
             logWarning("Failed to start change product flow. Subscriptions are not loaded.")
             return
         }
@@ -128,10 +113,6 @@ class WinbackViewModel @Inject constructor(
                 }
 
                 is PurchaseResult.Purchased -> {
-                    trackPlanPurchased(
-                        currentProductId = requireNotNull(loadedState.currentSubscription.productId) { "productId shouldn't be null for plan=${loadedState.currentSubscription}" },
-                        newProductId = requireNotNull(newPlan.productId) { "productId shouldn't be null for plan=${newPlan.key}" },
-                    )
                     val activeSubscriptionDeferred = async { loadActiveSubscription() }
                     val winbackOfferResponseDeferred = async { loadWinbackOffer() }
 
@@ -164,7 +145,6 @@ class WinbackViewModel @Inject constructor(
     internal fun claimOffer(
         activity: Activity,
     ) {
-        trackClaimOfferTapped()
         if (claimOfferjob?.isActive == true) {
             return
         }
@@ -350,91 +330,6 @@ class WinbackViewModel @Inject constructor(
     private fun logWarning(message: String) {
         Timber.tag(LogBuffer.TAG_SUBSCRIPTIONS).w(message)
         LogBuffer.w(LogBuffer.TAG_SUBSCRIPTIONS, message)
-    }
-
-    internal fun trackScreenShown(screen: String) {
-        eventHorizon.track(
-            WinbackScreenShownEvent(
-                screen = screen,
-            ),
-        )
-    }
-
-    internal fun trackScreenDismissed(screen: String) {
-        eventHorizon.track(
-            WinbackScreenDismissedEvent(
-                screen = screen,
-            ),
-        )
-    }
-
-    internal fun trackContinueCancellationTapped() {
-        eventHorizon.track(WinbackContinueButtonTapEvent)
-    }
-
-    private fun trackClaimOfferTapped() {
-        val currentSubscription = (uiState.value.subscriptionPlansState as? SubscriptionPlansState.Loaded)?.currentSubscription
-        eventHorizon.track(
-            WinbackMainScreenRowTapEvent(
-                tier = currentSubscription?.tier?.analyticsValue,
-                frequency = currentSubscription?.billingCycle?.analyticsValue,
-                isInstallment = currentSubscription?.isInstallment,
-                row = WinbackRowType.ClaimOffer,
-            ),
-        )
-    }
-
-    internal fun trackAvailablePlansTapped() {
-        eventHorizon.track(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.AvailablePlans,
-            ),
-        )
-    }
-
-    internal fun trackHelpAndFeedbackTapped() {
-        eventHorizon.track(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.HelpAndFeedback,
-            ),
-        )
-    }
-
-    internal fun trackOfferClaimedConfirmationTapped() {
-        eventHorizon.track(WinbackOfferClaimedDoneButtonTappedEvent)
-    }
-
-    internal fun trackPlansBackButtonTapped() {
-        eventHorizon.track(WinbackAvailablePlansBackButtonTappedEvent)
-    }
-
-    private fun trackPlanSelected(productId: String) {
-        eventHorizon.track(
-            WinbackAvailablePlansSelectPlanEvent(
-                product = productId,
-            ),
-        )
-    }
-
-    private fun trackPlanPurchased(currentProductId: String, newProductId: String) {
-        eventHorizon.track(
-            WinbackAvailablePlansNewPlanPurchaseSuccessfulEvent(
-                currentProduct = currentProductId,
-                newProduct = newProductId,
-            ),
-        )
-    }
-
-    internal fun trackKeepSubscriptionTapped() {
-        eventHorizon.track(WinbackCancelConfirmationStayButtonTappedEvent)
-    }
-
-    internal fun trackCancelSubscriptionTapped() {
-        eventHorizon.track(WinbackCancelConfirmationCancelButtonTappedEvent)
-    }
-
-    internal fun trackContinueWithCancellationTapped() {
-        eventHorizon.track(WinbackWinbackOfferCancelButtonTappedEvent)
     }
 
     internal data class UiState(

@@ -4,8 +4,6 @@ import android.os.Looper
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -14,13 +12,11 @@ import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadType
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.dialog.HiltShimActivity
 import au.com.shiftyjelly.pocketcasts.views.dialog.HiltShimApplication
-import com.automattic.eventhorizon.EpisodeBulkArchivedEvent
-import com.automattic.eventhorizon.EpisodeBulkMarkedAsPlayedEvent
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +56,6 @@ class MultiSelectEpisodesHelperTest {
         on { multiSelectItemsFlow } doReturn MutableStateFlow(emptyList())
         on { getMaxUpNextEpisodes() } doReturn 2
     }
-    private val eventSink = TestEventSink()
 
     private val helper = MultiSelectEpisodesHelper(
         episodeManager = episodeManager,
@@ -69,9 +64,7 @@ class MultiSelectEpisodesHelperTest {
         playbackManager = playbackManager,
         downloadQueue = downloadQueue,
         settings = settings,
-        eventHorizon = EventHorizon(eventSink),
         applicationScope = mock<CoroutineScope>(),
-        crashLogging = mock(),
         shareDialogFactory = mock(),
         addToPlaylistFragmentFactory = mock(),
     ).apply { source = SourceView.PODCAST_SCREEN }
@@ -85,7 +78,6 @@ class MultiSelectEpisodesHelperTest {
 
         assertNull(fragmentManager.findFragmentByTag("confirm_archive_all_"))
         verifyBlocking(episodeManager) { archiveAllInList(episodes.take(3).map { it as PodcastEpisode }, playbackManager) }
-        assertEquals(EpisodeBulkArchivedEvent(count = 3, source = SourceView.PODCAST_SCREEN.analyticsValue), eventSink.pollEvent())
     }
 
     @Test
@@ -96,14 +88,12 @@ class MultiSelectEpisodesHelperTest {
         awaitDialog("confirm_archive_all_")
 
         verifyBlocking(episodeManager, never()) { archiveAllInList(any(), any()) }
-        assertTrue(eventSink.isEmpty())
         assertTrue(helper.isMultiSelecting)
 
         composeRule.onNodeWithText(resources.getString(LR.string.archive_episodes_plural, 4)).performClick()
         awaitMultiSelectClosed()
 
         verifyBlocking(episodeManager) { archiveAllInList(episodes, playbackManager) }
-        assertEquals(EpisodeBulkArchivedEvent(count = 4, source = SourceView.PODCAST_SCREEN.analyticsValue), eventSink.pollEvent())
     }
 
     @Test
@@ -115,7 +105,6 @@ class MultiSelectEpisodesHelperTest {
 
         assertNull(fragmentManager.findFragmentByTag("confirm_played_all_"))
         verifyBlocking(episodeManager) { markAllAsPlayed(episodes, playbackManager, helper.podcastManager) }
-        assertEquals(EpisodeBulkMarkedAsPlayedEvent(count = 3, source = SourceView.PODCAST_SCREEN.analyticsValue), eventSink.pollEvent())
     }
 
     @Test
@@ -126,13 +115,11 @@ class MultiSelectEpisodesHelperTest {
         awaitDialog("confirm_played_all_")
 
         verifyBlocking(episodeManager, never()) { markAllAsPlayed(any(), any(), any()) }
-        assertTrue(eventSink.isEmpty())
 
         composeRule.onNodeWithText(resources.getString(LR.string.mark_as_played_plural, 4)).performClick()
         awaitMultiSelectClosed()
 
         verifyBlocking(episodeManager) { markAllAsPlayed(episodes, playbackManager, helper.podcastManager) }
-        assertEquals(EpisodeBulkMarkedAsPlayedEvent(count = 4, source = SourceView.PODCAST_SCREEN.analyticsValue), eventSink.pollEvent())
     }
 
     @Test

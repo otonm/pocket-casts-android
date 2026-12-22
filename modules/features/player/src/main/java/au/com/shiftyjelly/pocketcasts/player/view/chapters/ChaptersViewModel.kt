@@ -7,7 +7,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.Chapter
 import au.com.shiftyjelly.pocketcasts.models.to.Chapters
-import au.com.shiftyjelly.pocketcasts.models.to.toChapterOriginType
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.di.IoDispatcher
@@ -21,24 +20,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.GeneratedChaptersR
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.ChapterLinkClickedEvent
-import com.automattic.eventhorizon.ChaptersShownEvent
-import com.automattic.eventhorizon.ChaptersShownSource
-import com.automattic.eventhorizon.DeselectChaptersChapterDeselectedEvent
-import com.automattic.eventhorizon.DeselectChaptersChapterSelectedEvent
-import com.automattic.eventhorizon.DeselectChaptersToggledOffEvent
-import com.automattic.eventhorizon.DeselectChaptersToggledOnEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.GeneratedChaptersPromptShownEvent
-import com.automattic.eventhorizon.GeneratedChaptersPromptType
-import com.automattic.eventhorizon.GeneratedChaptersToggleSourceType
-import com.automattic.eventhorizon.PlayerChapterSelectedEvent
-import com.automattic.eventhorizon.SettingsGeneralGeneratedChaptersToggledEvent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -69,7 +54,6 @@ class ChaptersViewModel @AssistedInject constructor(
     private val playbackManager: PlaybackManager,
     private val episodeManager: EpisodeManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     private val generatedChapterSeeker: GeneratedChapterSeeker,
     private val transcriptManager: TranscriptManager,
     private val generatedChaptersAvailability: GeneratedChaptersAvailability,
@@ -167,7 +151,6 @@ class ChaptersViewModel @AssistedInject constructor(
     val showPlayer = _showPlayer.asSharedFlow()
 
     fun playChapter(chapter: Chapter) {
-        eventHorizon.track(PlayerChapterSelectedEvent(origin = chapter.origin.toChapterOriginType()))
         playChapterJob?.cancel()
         playChapterJob = viewModelScope.launch(ioDispatcher) {
             val playbackState = playbackManager.playbackStateFlow.first()
@@ -202,30 +185,28 @@ class ChaptersViewModel @AssistedInject constructor(
     fun enableTogglingOrUpsell(enable: Boolean) {
         if (uiState.value.canSkipChapters) {
             isTogglingChapters.value = enable
-            trackSkipChaptersToggled(enable)
         } else {
             viewModelScope.launch { _showUpsell.emit(Unit) }
         }
     }
 
     fun turnOffGeneratedChapters() {
-        setShowGeneratedChapters(false, GeneratedChaptersToggleSourceType.ChaptersMenu)
+        setShowGeneratedChapters(false)
     }
 
     fun turnOnGeneratedChapters() {
-        setShowGeneratedChapters(true, GeneratedChaptersToggleSourceType.ChaptersOffState)
+        setShowGeneratedChapters(true)
     }
 
     fun undoTurnOffGeneratedChapters() {
-        setShowGeneratedChapters(true, GeneratedChaptersToggleSourceType.Undo)
+        setShowGeneratedChapters(true)
     }
 
     fun generateChapters() {
-        setShowGeneratedChapters(true, GeneratedChaptersToggleSourceType.ChaptersGenerateButton)
+        setShowGeneratedChapters(true)
     }
 
-    private fun setShowGeneratedChapters(show: Boolean, source: GeneratedChaptersToggleSourceType) {
-        eventHorizon.track(SettingsGeneralGeneratedChaptersToggledEvent(enabled = show, source = source))
+    private fun setShowGeneratedChapters(show: Boolean) {
         settings.showGeneratedChapters.set(show, updateModifiedAt = true)
     }
 
@@ -236,9 +217,6 @@ class ChaptersViewModel @AssistedInject constructor(
                 is Mode.Player -> playbackManager.playbackStateFlow.first().episodeUuid
             }
             chapterManager.selectChapter(episodeId, chapter.index, select)
-            episodeManager.findEpisodeByUuid(episodeId)?.let { episode ->
-                trackChapterSelectionToggled(episode, chapter, select)
-            }
         }
     }
 
@@ -247,62 +225,6 @@ class ChaptersViewModel @AssistedInject constructor(
 
     fun scrollToChapter(chapter: Chapter) {
         viewModelScope.launch { _scrollToChapter.emit(chapter) }
-    }
-
-    private val trackedPrompts = ConcurrentHashMap.newKeySet<Pair<String, GeneratedChaptersPromptType>>()
-
-    fun trackChaptersShown(source: ChaptersShownSource) {
-        viewModelScope.launch(ioDispatcher) {
-            val episodeId = when (mode) {
-                is Mode.Episode -> mode.episodeId
-                is Mode.Player -> playbackManager.playbackStateFlow.first().episodeUuid
-            }
-
-            val episode = episodeManager.findEpisodeByUuid(episodeId) ?: return@launch
-            val chapters = chapterManager.observerChaptersForEpisode(episodeId).first()
-            if (chapters.isEmpty()) {
-                val prompt = createUiStateFlow(episodeId).first().generatedChaptersPrompt
-                if (prompt != null && trackedPrompts.add(episodeId to prompt)) {
-                    eventHorizon.track(
-                        GeneratedChaptersPromptShownEvent(
-                            episodeUuid = episodeId,
-                            podcastUuid = episode.podcastOrSubstituteUuid,
-                            prompt = prompt,
-                            source = source,
-                        ),
-                    )
-                }
-                return@launch
-            }
-            eventHorizon.track(
-                ChaptersShownEvent(
-                    episodeUuid = episodeId,
-                    podcastUuid = episode.podcastOrSubstituteUuid,
-                    origin = chapters.origin.toChapterOriginType(),
-                    source = source,
-                ),
-            )
-        }
-    }
-
-    fun trackChapterLinkTap(chapter: Chapter) {
-        viewModelScope.launch(ioDispatcher) {
-            val episodeId = when (mode) {
-                is Mode.Episode -> mode.episodeId
-                is Mode.Player -> playbackManager.playbackStateFlow.first().episodeUuid
-            }
-
-            episodeManager.findEpisodeByUuid(episodeId)?.let { episode ->
-                eventHorizon.track(
-                    ChapterLinkClickedEvent(
-                        episodeUuid = episodeId,
-                        podcastUuid = episode.podcastOrSubstituteUuid,
-                        chapterTitle = chapter.title,
-                        origin = chapter.origin.toChapterOriginType(),
-                    ),
-                )
-            }
-        }
     }
 
     private fun createUiState(
@@ -349,34 +271,6 @@ class ChaptersViewModel @AssistedInject constructor(
         }
     }
 
-    private fun trackChapterSelectionToggled(episode: BaseEpisode, chapter: Chapter, selected: Boolean) {
-        val event = if (selected) {
-            DeselectChaptersChapterSelectedEvent(
-                episodeUuid = episode.uuid,
-                podcastUuid = episode.podcastOrSubstituteUuid,
-                origin = chapter.origin.toChapterOriginType(),
-            )
-        } else {
-            DeselectChaptersChapterDeselectedEvent(
-                episodeUuid = episode.uuid,
-                podcastUuid = episode.podcastOrSubstituteUuid,
-                origin = chapter.origin.toChapterOriginType(),
-            )
-        }
-        eventHorizon.track(event)
-    }
-
-    private fun trackSkipChaptersToggled(checked: Boolean) {
-        val event = if (checked) {
-            DeselectChaptersToggledOnEvent
-        } else {
-            DeselectChaptersToggledOffEvent(
-                numberOfDeselectedChapters = uiState.value.deselectedChaptersCount.toLong(),
-            )
-        }
-        eventHorizon.track(event)
-    }
-
     data class UiState(
         val episodeUuid: String? = null,
         val podcast: Podcast? = null,
@@ -391,12 +285,6 @@ class ChaptersViewModel @AssistedInject constructor(
         val generatedChaptersStatus: GeneratedChaptersStatus = GeneratedChaptersStatus.NotEnabled,
     ) {
         val chaptersCount = allChapters.size
-        val generatedChaptersPrompt get() = when {
-            showUpsell -> GeneratedChaptersPromptType.PlusUpsell
-            emptyState == EmptyState.NoChaptersYet -> GeneratedChaptersPromptType.NoChaptersYet
-            emptyState == EmptyState.GeneratedChaptersOff -> GeneratedChaptersPromptType.GeneratedChaptersOff
-            else -> null
-        }
         val emptyState get() = when {
             chaptersCount > 0 -> null
 
@@ -411,7 +299,6 @@ class ChaptersViewModel @AssistedInject constructor(
             }
         }
         val showChaptersTab get() = chaptersCount > 0 || emptyState != null || showUpsell
-        val deselectedChaptersCount get() = allChapters.count { !it.chapter.selected }
         val chapters get() = if (isTogglingChapters) allChapters else allChapters.filter { it.chapter.selected }
         val showSubscriptionIcon get() = !isTogglingChapters && !canSkipChapters
     }

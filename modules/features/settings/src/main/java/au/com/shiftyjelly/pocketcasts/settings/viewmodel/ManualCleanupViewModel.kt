@@ -4,17 +4,13 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.settings.ManualCleanupConfirmationDialog
-import com.automattic.eventhorizon.DownloadsCleanUpButtonTappedEvent
-import com.automattic.eventhorizon.DownloadsCleanUpCompletedEvent
-import com.automattic.eventhorizon.DownloadsCleanUpShownEvent
-import com.automattic.eventhorizon.EventHorizon
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.NonCancellable
@@ -32,7 +28,6 @@ class ManualCleanupViewModel
 @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val downloadQueue: DownloadQueue,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
     data class State(
         val diskSpaceViews: List<DiskSpaceView> = listOf(
@@ -62,7 +57,6 @@ class ManualCleanupViewModel
         )
     }
 
-    private var isFragmentChangingConfigurations: Boolean = false
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State>
         get() = _state
@@ -103,9 +97,6 @@ class ManualCleanupViewModel
 
     fun setup(deleteButtonClickAction: () -> Unit) {
         this.deleteButtonAction = deleteButtonClickAction
-        if (!isFragmentChangingConfigurations) {
-            eventHorizon.track(DownloadsCleanUpShownEvent)
-        }
     }
 
     fun onDiskSpaceCheckedChanged(
@@ -123,13 +114,11 @@ class ManualCleanupViewModel
     }
 
     fun onDeleteButtonClicked() {
-        eventHorizon.track(DownloadsCleanUpButtonTappedEvent)
         deleteButtonAction?.invoke()
     }
 
     private fun onDeleteConfirmed() {
         if (episodesToDelete.isNotEmpty()) {
-            trackCleanupCompleted()
             val episodeUuids = episodesToDelete.map(BaseEpisode::uuid)
 
             viewModelScope.launch {
@@ -172,10 +161,6 @@ class ManualCleanupViewModel
         )
     }
 
-    fun onFragmentPause(isChangingConfigurations: Boolean?) {
-        isFragmentChangingConfigurations = isChangingConfigurations ?: false
-    }
-
     fun cleanupConfirmationDialog(context: Context) = ManualCleanupConfirmationDialog(context = context, onConfirm = ::onDeleteConfirmed)
 
     private fun Array<EpisodePlayingStatus>.mapToDiskSpaceViewsForEpisodes(
@@ -189,16 +174,5 @@ class ManualCleanupViewModel
         EpisodePlayingStatus.NOT_PLAYED -> LR.string.unplayed
         EpisodePlayingStatus.IN_PROGRESS -> LR.string.in_progress
         EpisodePlayingStatus.COMPLETED -> LR.string.played
-    }
-
-    private fun trackCleanupCompleted() {
-        eventHorizon.track(
-            DownloadsCleanUpCompletedEvent(
-                unplayed = state.value.unplayed?.isChecked == true,
-                inProgress = state.value.inProgress?.isChecked == true,
-                played = state.value.played?.isChecked == true,
-                includeStarred = switchState.value,
-            ),
-        )
     }
 }

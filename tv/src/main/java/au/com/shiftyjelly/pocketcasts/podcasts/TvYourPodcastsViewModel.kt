@@ -9,16 +9,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.di.DefaultDispatcher
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FolderShownEvent
-import com.automattic.eventhorizon.FolderSortByChangedEvent
-import com.automattic.eventhorizon.PodcastListBadgeType
-import com.automattic.eventhorizon.PodcastListLayoutType
-import com.automattic.eventhorizon.PodcastsListDiscoverButtonTappedEvent
-import com.automattic.eventhorizon.PodcastsListFolderTappedEvent
-import com.automattic.eventhorizon.PodcastsListPodcastTappedEvent
-import com.automattic.eventhorizon.PodcastsListShownEvent
-import com.automattic.eventhorizon.PodcastsListSortOrderChangedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -40,7 +30,6 @@ class TvYourPodcastsViewModel @Inject constructor(
     private val podcastManager: PodcastManager,
     private val folderManager: FolderManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -85,45 +74,10 @@ class TvYourPodcastsViewModel @Inject constructor(
     fun changeSortType(sortType: PodcastsSortType) {
         if (sortType == settings.podcastsSortType.value) return
         settings.podcastsSortType.set(sortType, updateModifiedAt = true)
-        eventHorizon.track(PodcastsListSortOrderChangedEvent(sortBy = sortType.analyticsValue))
     }
 
     suspend fun changeFolderSortType(folderUuid: String, sortType: PodcastsSortType) {
-        eventHorizon.track(FolderSortByChangedEvent(sortOrder = sortType.analyticsValue))
         folderManager.updateSortType(folderUuid = folderUuid, podcastsSortType = sortType)
-    }
-
-    fun trackPodcastsListShown(items: List<FolderItem>) {
-        eventHorizon.track(
-            PodcastsListShownEvent(
-                numberOfPodcasts = items.count { it is FolderItem.Podcast }.toLong(),
-                numberOfFolders = items.count { it is FolderItem.Folder }.toLong(),
-                badgeType = PodcastListBadgeType.Off,
-                layout = PodcastListLayoutType.LargeArtwork,
-                sortOrder = settings.podcastsSortType.value.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackPodcastTapped() {
-        eventHorizon.track(PodcastsListPodcastTappedEvent)
-    }
-
-    fun trackFolderTapped() {
-        eventHorizon.track(PodcastsListFolderTappedEvent)
-    }
-
-    fun trackDiscoverButtonTapped() {
-        eventHorizon.track(PodcastsListDiscoverButtonTappedEvent)
-    }
-
-    fun trackFolderShown(numberOfPodcasts: Int, sortType: PodcastsSortType) {
-        eventHorizon.track(
-            FolderShownEvent(
-                numberOfPodcasts = numberOfPodcasts.toLong(),
-                sortOrder = sortType.analyticsValue,
-            ),
-        )
     }
 }
 

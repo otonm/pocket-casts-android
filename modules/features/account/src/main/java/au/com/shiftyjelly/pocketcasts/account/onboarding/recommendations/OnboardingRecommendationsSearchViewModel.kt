@@ -4,18 +4,13 @@ import android.content.Context
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.FolderItem
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.search.SearchHandler
 import au.com.shiftyjelly.pocketcasts.search.SearchUiState
 import au.com.shiftyjelly.pocketcasts.utils.Network
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PodcastSubscribedEvent
-import com.automattic.eventhorizon.PodcastUnsubscribedEvent
-import com.automattic.eventhorizon.SearchDismissedEvent
-import com.automattic.eventhorizon.SearchShownEvent
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +25,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 class OnboardingRecommendationsSearchViewModel @Inject constructor(
     private val podcastManager: PodcastManager,
     private val searchHandler: SearchHandler,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -54,7 +48,6 @@ class OnboardingRecommendationsSearchViewModel @Inject constructor(
     )
 
     init {
-        searchHandler.setSource(SourceView.ONBOARDING_RECOMMENDATIONS_SEARCH)
         searchHandler.setOnlySearchRemote(true)
         viewModelScope.launch {
 
@@ -90,11 +83,6 @@ class OnboardingRecommendationsSearchViewModel @Inject constructor(
                 _state.value = it
             }
         }
-        eventHorizon.track(
-            SearchShownEvent(
-                source = SourceView.ONBOARDING_RECOMMENDATIONS.analyticsValue,
-            ),
-        )
     }
 
     fun updateSearchQuery(searchQuery: String) {
@@ -116,20 +104,11 @@ class OnboardingRecommendationsSearchViewModel @Inject constructor(
 
     fun toggleSubscribed(podcastResult: PodcastResult) {
         val uuid = podcastResult.podcast.uuid
-        val event = if (podcastResult.isSubscribed) {
+        if (podcastResult.isSubscribed) {
             podcastManager.unsubscribeAsync(podcastUuid = uuid, SourceView.ONBOARDING_RECOMMENDATIONS_SEARCH)
-            PodcastUnsubscribedEvent(
-                uuid = uuid,
-                source = SourceView.ONBOARDING_RECOMMENDATIONS_SEARCH.analyticsValue,
-            )
         } else {
             podcastManager.subscribeToPodcast(podcastUuid = uuid, sync = true)
-            PodcastSubscribedEvent(
-                uuid = uuid,
-                source = SourceView.ONBOARDING_RECOMMENDATIONS_SEARCH.analyticsValue,
-            )
         }
-        eventHorizon.track(event)
 
         _state.update {
             it.copy(
@@ -142,13 +121,5 @@ class OnboardingRecommendationsSearchViewModel @Inject constructor(
                 },
             )
         }
-    }
-
-    fun onBackPressed() {
-        eventHorizon.track(
-            SearchDismissedEvent(
-                source = SourceView.ONBOARDING_RECOMMENDATIONS.analyticsValue,
-            ),
-        )
     }
 }

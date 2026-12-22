@@ -39,7 +39,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
@@ -47,13 +46,12 @@ import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButton
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButtonMenuItem
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButtonType
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
-import com.automattic.eventhorizon.DiscoverListEpisodePlayEvent
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -63,9 +61,7 @@ fun EpisodePlayButton(
     buttonType: PlayButtonType,
     tint: Color,
     listener: PlayButton.OnClickListener,
-    eventHorizon: EventHorizon,
     modifier: Modifier = Modifier,
-    fromListUuid: String? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -95,10 +91,6 @@ fun EpisodePlayButton(
                 onClick = {
                     when (buttonType) {
                         PlayButtonType.PLAY -> {
-                            val podcastUuid = (episode as? PodcastEpisode)?.podcastUuid
-                            if (fromListUuid != null && podcastUuid != null) {
-                                eventHorizon.track(DiscoverListEpisodePlayEvent(listId = fromListUuid, podcastUuid = podcastUuid))
-                            }
                             listener.onPlayClicked(episode.uuid)
                             UiUtil.hideKeyboard(view)
                         }
@@ -235,7 +227,6 @@ private fun EpisodePlayButtonPreview(
                     buttonType = type,
                     tint = MaterialTheme.theme.colors.primaryInteractive01,
                     listener = PreviewPlayButtonListener,
-                    eventHorizon = EventHorizon {},
                     modifier = Modifier.height(64.dp),
                 )
             }

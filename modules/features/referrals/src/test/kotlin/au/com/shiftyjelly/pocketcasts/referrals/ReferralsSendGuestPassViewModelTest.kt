@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.referrals
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
 import au.com.shiftyjelly.pocketcasts.payment.FakePaymentDataSource
 import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
@@ -19,7 +18,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.referrals.ReferralManager.Ref
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.sharing.SharingClient
 import au.com.shiftyjelly.pocketcasts.utils.exception.NoNetworkException
-import com.automattic.eventhorizon.EventHorizon
 import com.pocketcasts.service.api.ReferralCodeResponse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -138,7 +136,6 @@ class ReferralsSendGuestPassViewModelTest {
             paymentClient = paymentClient,
             referralsManager = referralManager,
             sharingClient = sharingClient,
-            eventHorizon = EventHorizon(TestEventSink()),
         )
     }
 }

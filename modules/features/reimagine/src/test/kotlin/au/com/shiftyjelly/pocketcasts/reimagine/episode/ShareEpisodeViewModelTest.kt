@@ -1,8 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.reimagine.episode
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -12,10 +10,6 @@ import au.com.shiftyjelly.pocketcasts.reimagine.episode.ShareEpisodeViewModel.Ui
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ShareActionMediaType
-import com.automattic.eventhorizon.ShareScreenShownEvent
-import com.automattic.eventhorizon.SourceViewType
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +27,6 @@ class ShareEpisodeViewModelTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
 
-    private val eventSink = TestEventSink()
     private val episodeManager = mock<EpisodeManager>()
     private val podcastManager = mock<PodcastManager>()
     private val settings = mock<Settings>()
@@ -54,11 +47,9 @@ class ShareEpisodeViewModelTest {
         viewModel = ShareEpisodeViewModel(
             podcast.uuid,
             episode.uuid,
-            SourceView.PLAYER,
             episodeManager,
             podcastManager,
             settings,
-            EventHorizon(eventSink),
         )
     }
 
@@ -74,22 +65,5 @@ class ShareEpisodeViewModelTest {
                 awaitItem(),
             )
         }
-    }
-
-    @Test
-    fun `track screen show event`() = runTest {
-        viewModel.onScreenShown()
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenShownEvent(
-                type = ShareActionMediaType.Episode,
-                podcastUuid = "podcast-id",
-                episodeUuid = "episode-id",
-                source = SourceViewType.Player,
-            ),
-            event,
-        )
     }
 }

@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.profile.cloud
 
 import android.app.Dialog
 import android.content.Context
-import android.content.DialogInterface
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.ContextThemeWrapper
@@ -15,9 +14,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
-import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
 import au.com.shiftyjelly.pocketcasts.player.view.bookmark.BookmarksContainerFragment
@@ -34,15 +31,12 @@ import au.com.shiftyjelly.pocketcasts.ui.extensions.themed
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
 import au.com.shiftyjelly.pocketcasts.utils.Network
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.dialog.OptionsDialog
 import au.com.shiftyjelly.pocketcasts.views.extensions.setSystemWindowInsetToPadding
 import au.com.shiftyjelly.pocketcasts.views.helper.CloudDeleteHelper
 import au.com.shiftyjelly.pocketcasts.views.helper.WarningsHelper
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UploadedFileDetailModalOptionType
-import com.automattic.eventhorizon.UserFileDetailDismissedEvent
-import com.automattic.eventhorizon.UserFileDetailShownEvent
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -64,12 +58,11 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
         fun newInstance(
             userEpisodeId: String,
             forceDark: Boolean = false,
-            source: EpisodeViewSource = EpisodeViewSource.UNKNOWN,
         ) = CloudFileBottomSheetFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
                     NEW_INSTANCE_ARG,
-                    Args(userEpisodeId, forceDark, source),
+                    Args(userEpisodeId, forceDark),
                 )
             }
         }
@@ -79,7 +72,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
     private class Args(
         val episodeId: String,
         val forceDark: Boolean,
-        val source: EpisodeViewSource,
     ) : Parcelable
 
     @Inject lateinit var settings: Settings
@@ -87,8 +79,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
     @Inject lateinit var theme: Theme
 
     @Inject lateinit var warningsHelper: WarningsHelper
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     @Inject lateinit var rowDataProvider: EpisodeRowDataProvider
 
@@ -103,13 +93,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
         get() = if (args.forceDark && theme.isLightTheme) Theme.ThemeType.DARK else theme.activeTheme
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        if (savedInstanceState == null) {
-            eventHorizon.track(
-                UserFileDetailShownEvent(
-                    source = args.source.analyticsValue,
-                ),
-            )
-        }
         if (!args.forceDark) {
             return super.onCreateDialog(savedInstanceState)
         }
@@ -121,11 +104,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         binding = BottomSheetCloudFileBinding.inflate(inflater, container, false)
         return binding?.root
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        eventHorizon.track(UserFileDetailDismissedEvent)
     }
 
     override fun onDestroyView() {
@@ -234,7 +212,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
                 val layoutBookmark = binding.layoutBookmark
                 layoutBookmark.setOnClickListener {
                     dialog?.dismiss()
-                    viewModel.trackOptionTapped(UploadedFileDetailModalOptionType.Bookmarks)
                     BookmarksContainerFragment.newInstance(
                         episodeUuid = args.episodeId,
                         sourceView = SourceView.FILES,
@@ -316,7 +293,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
                 }
 
                 binding.layoutLockedCloud.setOnClickListener {
-                    viewModel.trackOptionTapped(UploadedFileDetailModalOptionType.UploadUpgradeRequired)
                     OnboardingLauncher.openOnboardingFlow(
                         requireActivity(),
                         OnboardingFlow.Upsell(OnboardingUpgradeSource.FILES),
@@ -332,7 +308,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
 
                 binding.layoutEdit.setOnClickListener {
                     activity?.let { activity ->
-                        viewModel.trackOptionTapped(UploadedFileDetailModalOptionType.Edit)
                         val intent = AddFileActivity.newEditInstance(activity, episode.uuid)
                         activity.startActivity(intent)
 
@@ -380,7 +355,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
     }
 
     fun download(episode: UserEpisode, isOnWifi: Boolean) {
-        viewModel.trackOptionTapped(UploadedFileDetailModalOptionType.Download)
         if (settings.warnOnMeteredNetwork.value && !isOnWifi) {
             warningsHelper.downloadWarning(args.episodeId, SourceView.FILES)
                 .show(parentFragmentManager, "download_warning")
@@ -390,9 +364,8 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
     }
 
     private fun upload(episode: UserEpisode, isOnWifi: Boolean) {
-        viewModel.trackOptionTapped(UploadedFileDetailModalOptionType.Upload)
         if (settings.warnOnMeteredNetwork.value && !isOnWifi) {
-            warningsHelper.uploadWarning(args.episodeId, source = SourceView.FILES)
+            warningsHelper.uploadWarning(args.episodeId)
                 .show(parentFragmentManager, "upload_warning")
         } else {
             viewModel.uploadEpisode(episode)

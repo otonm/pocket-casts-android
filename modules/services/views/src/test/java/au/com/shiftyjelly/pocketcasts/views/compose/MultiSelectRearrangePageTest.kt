@@ -15,13 +15,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectRearrangeState
-import com.automattic.eventhorizon.EventHorizon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,9 +39,7 @@ class MultiSelectRearrangePageTest {
 
     private val state = MultiSelectRearrangeState(
         settings = mock<Settings>(),
-        eventHorizon = EventHorizon(TestEventSink()),
         maxToolbarIcons = 4,
-        source = SourceView.PODCAST_SCREEN,
         shouldShowRemoveListeningHistory = false,
     ).apply { onSettingsChanged(emptyList()) }
 

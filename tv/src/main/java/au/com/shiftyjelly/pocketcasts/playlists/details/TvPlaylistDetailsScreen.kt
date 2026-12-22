@@ -40,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.component.LocalOpenNowPlaying
 import au.com.shiftyjelly.pocketcasts.component.LocalTvToastHostState
 import au.com.shiftyjelly.pocketcasts.component.TvArchivedFilterButton
@@ -55,7 +54,6 @@ import au.com.shiftyjelly.pocketcasts.component.TvModalButton
 import au.com.shiftyjelly.pocketcasts.component.TvModalSurface
 import au.com.shiftyjelly.pocketcasts.component.TvSortButton
 import au.com.shiftyjelly.pocketcasts.component.rememberTvEpisodeListFocus
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.components.PlaylistArtwork
 import au.com.shiftyjelly.pocketcasts.compose.components.displayLabel
 import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
@@ -98,8 +96,6 @@ fun TvPlaylistDetailsScreen(
     val savedToast = stringResource(LR.string.up_next_as_playlist_saved)
     val noEpisodesToast = stringResource(LR.string.play_all_no_episodes_message)
 
-    CallOnce { viewModel.trackFilterShown() }
-
     LaunchedEffect(uiState, onClose) {
         if (uiState is TvPlaylistDetailsUiState.NotFound) {
             onClose()
@@ -122,7 +118,6 @@ fun TvPlaylistDetailsScreen(
         BackHandler { openedPodcastUuid = null }
         TvPodcastDetailsScreen(
             podcastUuid = podcastUuid,
-            source = SourceView.FILTERS,
             onClose = { openedPodcastUuid = null },
             modifier = modifier,
         )
@@ -130,7 +125,6 @@ fun TvPlaylistDetailsScreen(
         TvPlaylistDetailsContent(
             uiState = uiState,
             onChangeSortType = viewModel::changeSortType,
-            onSortTap = viewModel::trackSortByTapped,
             onToggleArchiveFilter = viewModel::toggleArchiveFilter,
             onOpenPodcast = { openedPodcastUuid = it },
             onPlayAll = viewModel::playAll,
@@ -146,7 +140,6 @@ fun TvPlaylistDetailsScreen(
         TvPlayAllReplaceUpNextModal(
             onPlayWithoutSaving = { viewModel.replaceUpNextAndPlay(saveUpNext = false, upNextName = upNextName) },
             onSaveAndPlay = { viewModel.replaceUpNextAndPlay(saveUpNext = true, upNextName = upNextName) },
-            onCancel = { viewModel.trackPlayAllDismissed() },
             onDismiss = { isReplaceUpNextConfirmationVisible = false },
         )
     }
@@ -156,7 +149,6 @@ fun TvPlaylistDetailsScreen(
 private fun TvPlaylistDetailsContent(
     uiState: TvPlaylistDetailsUiState,
     onChangeSortType: (PlaylistEpisodeSortType) -> Unit,
-    onSortTap: () -> Unit,
     onToggleArchiveFilter: () -> Unit,
     onOpenPodcast: (String) -> Unit,
     onPlayAll: () -> Unit,
@@ -193,7 +185,6 @@ private fun TvPlaylistDetailsContent(
                         SortableEpisodeList(
                             uiState = uiState,
                             onChangeSortType = onChangeSortType,
-                            onSortTap = onSortTap,
                             onToggleArchiveFilter = onToggleArchiveFilter,
                             onOpenPodcast = onOpenPodcast,
                             onPlayEpisode = onPlayEpisode,
@@ -211,7 +202,6 @@ private fun TvPlaylistDetailsContent(
 private fun SortableEpisodeList(
     uiState: TvPlaylistDetailsUiState.Loaded,
     onChangeSortType: (PlaylistEpisodeSortType) -> Unit,
-    onSortTap: () -> Unit,
     onToggleArchiveFilter: () -> Unit,
     onOpenPodcast: (String) -> Unit,
     onPlayEpisode: (PodcastEpisode) -> Unit,
@@ -248,7 +238,6 @@ private fun SortableEpisodeList(
                     options = uiState.playlist.availableSortTypes,
                     label = { it.displayLabel() },
                     onSelect = onChangeSortType,
-                    onExpand = onSortTap,
                     leftFocusRequester = if (isManual) null else leftFocusRequester,
                 )
             }
@@ -348,7 +337,6 @@ private fun EpisodeList(
     detailsEpisode?.let { episode ->
         TvEpisodeInfoModal(
             episode = episode,
-            actionContext = TvEpisodeActionContext.Playlist,
             onDismissRequest = { detailsEpisode = null },
         )
     }
@@ -440,26 +428,17 @@ private fun PlaylistInfo(
 private fun TvPlayAllReplaceUpNextModal(
     onPlayWithoutSaving: () -> Unit,
     onSaveAndPlay: () -> Unit,
-    onCancel: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var isActionTaken by remember { mutableStateOf(false) }
     TvModal(
-        onDismissRequest = {
-            if (!isActionTaken) {
-                onCancel()
-            }
-            onDismiss()
-        },
+        onDismissRequest = onDismiss,
     ) {
         TvPlayAllReplaceUpNextContent(
             onPlayWithoutSaving = {
-                isActionTaken = true
                 onPlayWithoutSaving()
                 dismiss()
             },
             onSaveAndPlay = {
-                isActionTaken = true
                 onSaveAndPlay()
                 dismiss()
             },
@@ -535,7 +514,6 @@ private fun TvPlaylistDetailsPreview() {
                 isShowingArchivedOnDevice = false,
             ),
             onChangeSortType = {},
-            onSortTap = {},
             onToggleArchiveFilter = {},
             onOpenPodcast = {},
             onPlayAll = {},
@@ -569,7 +547,6 @@ private fun TvPlaylistDetailsLoadedPreview() {
                 isShowingArchivedOnDevice = false,
             ),
             onChangeSortType = {},
-            onSortTap = {},
             onToggleArchiveFilter = {},
             onOpenPodcast = {},
             onPlayAll = {},

@@ -8,7 +8,6 @@ import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
 import androidx.media3.common.C
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.BuildConfig
@@ -24,12 +23,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintDecodePolicy
 import au.com.shiftyjelly.pocketcasts.utils.fingerprint.FingerprintPolicy
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
-import com.automattic.eventhorizon.SyncedTranscriptsPreparationCompletedEvent
-import com.automattic.eventhorizon.SyncedTranscriptsPreparationFailedEvent
-import com.automattic.eventhorizon.SyncedTranscriptsPreparationStartedEvent
-import com.automattic.eventhorizon.SyncedTranscriptsUnavailableEvent
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -72,7 +65,6 @@ import uniffi.fingerprint_uniffi.WindowedFingerprint
 class FingerprintTimingManager @Inject constructor(
     private val playbackManager: PlaybackManager,
     private val referenceRetriever: FingerprintReferenceRetriever,
-    private val eventHorizon: EventHorizon,
     @ApplicationContext private val context: Context,
     private val chapterManager: Lazy<ChapterManager>,
     private val settings: Settings,
@@ -88,15 +80,6 @@ class FingerprintTimingManager @Inject constructor(
         TRANSCRIPT_VIEW,
         BOOKMARK,
         CHAT,
-        ;
-
-        val downloadTrigger: GeneratedChaptersDownloadTriggerType
-            get() = when (this) {
-                PLAYBACK -> GeneratedChaptersDownloadTriggerType.Playback
-                TRANSCRIPT_VIEW -> GeneratedChaptersDownloadTriggerType.TranscriptView
-                BOOKMARK -> GeneratedChaptersDownloadTriggerType.Bookmark
-                CHAT -> GeneratedChaptersDownloadTriggerType.Chat
-            }
     }
 
     sealed interface State {
@@ -191,10 +174,6 @@ class FingerprintTimingManager @Inject constructor(
     private var currentReference: ReferenceFingerprint? = null
     private var currentMatcher: CheckpointMatcher? = null
     private var hasReachedActive = false
-    private var hasTrackedFailure = false
-
-    // Analytics context for the current preparation.
-    private var preparationStartMs: Long = 0
 
     @Volatile
     private var currentIsStreaming: Boolean = false
@@ -270,7 +249,7 @@ class FingerprintTimingManager @Inject constructor(
     private suspend fun prepareCurrentEpisode(trigger: PrepareTrigger, retained: PrepareTrigger? = null) {
         val episode = playbackManager.getCurrentEpisode() ?: run {
             // No episode is currently loaded, so there is no episode UUID to attribute this to.
-            markUnavailable(reason = "no_episode", episodeUuid = null)
+            markUnavailable(episodeUuid = null)
             return
         }
 
@@ -417,7 +396,6 @@ class FingerprintTimingManager @Inject constructor(
     suspend fun resolvePlaybackTime(
         episode: BaseEpisode,
         referenceTime: Duration,
-        trigger: GeneratedChaptersDownloadTriggerType,
     ): ChapterSeekResult {
         if (decodePolicy.current() != FingerprintPolicy.PLATFORM) {
             return densePlaybackTime(episode.uuid, referenceTime)
@@ -435,7 +413,6 @@ class FingerprintTimingManager @Inject constructor(
                 audioSource = audioSource,
                 isDownloaded = episode.isDownloaded,
                 referenceTimeSec = referenceTime.toDouble(DurationUnit.SECONDS),
-                trigger = trigger,
             )
         }
     }
@@ -446,7 +423,6 @@ class FingerprintTimingManager @Inject constructor(
         audioSource: String,
         isDownloaded: Boolean,
         referenceTimeSec: Double,
-        trigger: GeneratedChaptersDownloadTriggerType,
     ): ChapterSeekResult {
         val blocked = shouldBlockOnDemandResolve(
             isDownloaded = isDownloaded,
@@ -478,7 +454,7 @@ class FingerprintTimingManager @Inject constructor(
         // Only a definitive 404 reports the reference as missing; transient fetch failures stay retryable.
         val reference = warmReference ?: run {
             val fetched = withTimeoutOrNull(FingerprintConstants.ON_DEMAND_FETCH_TIMEOUT_MS) {
-                loadOrFetchReferenceData(podcastUuid, episodeUuid, audioSource, isDownloaded, trigger)
+                loadOrFetchReferenceData(podcastUuid, episodeUuid, audioSource, isDownloaded)
             } ?: return ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_TIMEOUT)
             val referenceData = when (fetched) {
                 is FingerprintReferenceRetriever.FetchResult.Success -> fetched.data
@@ -582,7 +558,6 @@ class FingerprintTimingManager @Inject constructor(
         episodeUuid: String,
         audioSource: String,
         isDownloaded: Boolean,
-        trigger: GeneratedChaptersDownloadTriggerType,
     ): FingerprintReferenceRetriever.FetchResult {
         if (isDownloaded) {
             referenceRetriever.loadReferenceData(audioSource)?.let { return FingerprintReferenceRetriever.FetchResult.Success(it) }
@@ -594,7 +569,7 @@ class FingerprintTimingManager @Inject constructor(
             referenceRetriever.loadCachedReference(episodeUuid)?.let { return FingerprintReferenceRetriever.FetchResult.Success(it) }
         }
         val baseUrl = "${BuildConfig.SERVER_SHOW_NOTES_URLS}/generated_transcripts/"
-        val fetched = referenceRetriever.fetchReferenceData(baseUrl, podcastUuid, episodeUuid, trigger)
+        val fetched = referenceRetriever.fetchReferenceData(baseUrl, podcastUuid, episodeUuid)
         if (fetched is FingerprintReferenceRetriever.FetchResult.Success) {
             if (isDownloaded) {
                 referenceRetriever.saveReferenceData(fetched.data, audioSource)
@@ -663,36 +638,14 @@ class FingerprintTimingManager @Inject constructor(
         }
     }
 
-    private fun elapsedPreparationMs(): Long = if (preparationStartMs == 0L) 0L else SystemClock.elapsedRealtime() - preparationStartMs
-
     private fun markUnavailable(
-        reason: String,
-        isStreaming: Boolean? = null,
         episodeUuid: String? = currentEpisodeUuid,
     ) {
         _stateFlow.value = State.Unavailable(episodeUuid)
-        eventHorizon.track(
-            SyncedTranscriptsUnavailableEvent(
-                reason = reason,
-                isStreaming = isStreaming,
-                episodeUuid = episodeUuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE,
-            ),
-        )
     }
 
-    private fun markFailed(error: Throwable, stage: String) {
+    private fun markFailed(error: Throwable) {
         _stateFlow.value = State.Failed(error, currentEpisodeUuid)
-        if (hasTrackedFailure) return
-        hasTrackedFailure = true
-        eventHorizon.track(
-            SyncedTranscriptsPreparationFailedEvent(
-                errorCode = 0,
-                errorDomain = error.javaClass.name,
-                stage = stage,
-                durationMs = elapsedPreparationMs(),
-                episodeUuid = currentEpisodeUuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE,
-            ),
-        )
     }
 
     private fun markActive(coverage: Int) {
@@ -700,13 +653,6 @@ class FingerprintTimingManager @Inject constructor(
         if (!hasReachedActive) {
             hasReachedActive = true
             Timber.d("FingerprintTimingManager: reached active state with $coverage mappings")
-            eventHorizon.track(
-                SyncedTranscriptsPreparationCompletedEvent(
-                    durationMs = elapsedPreparationMs(),
-                    isStreaming = currentIsStreaming,
-                    episodeUuid = currentEpisodeUuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE,
-                ),
-            )
         }
     }
 
@@ -802,8 +748,6 @@ class FingerprintTimingManager @Inject constructor(
         currentMatcher = null
         activeEpisodeUuid = null
         hasReachedActive = false
-        hasTrackedFailure = false
-        preparationStartMs = 0
         currentIsStreaming = false
         currentEager = false
         currentTrigger = PrepareTrigger.PLAYBACK
@@ -842,39 +786,39 @@ class FingerprintTimingManager @Inject constructor(
         trigger: PrepareTrigger,
     ) {
         if (!FeatureFlag.isEnabled(Feature.SYNCED_TRANSCRIPTS)) {
-            markUnavailable(reason = "feature_disabled", isStreaming = !isDownloaded, episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             Timber.d("FingerprintTimingManager: feature disabled")
             return
         }
 
         if (Util.getAppPlatform(context) != AppPlatform.Phone) {
-            markUnavailable(reason = "unsupported_platform", isStreaming = !isDownloaded, episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             Timber.d("FingerprintTimingManager: unsupported platform")
             return
         }
 
         if (decodePolicy.current() == FingerprintPolicy.DISABLED) {
-            markUnavailable(reason = "unsupported_device", isStreaming = !isDownloaded, episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             Timber.d("FingerprintTimingManager: unsupported device")
             return
         }
 
         if (durationSec <= 0) {
-            markUnavailable(reason = "invalid_duration", isStreaming = !isDownloaded, episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             Timber.d("FingerprintTimingManager: invalid duration for $episodeUuid")
             return
         }
 
         if (audioSource == null) {
             // Neither downloaded nor streamable, so isStreaming would be misleading here.
-            markUnavailable(reason = "no_audio_source", episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             Timber.d("FingerprintTimingManager: no audio source for $episodeUuid")
             return
         }
 
         if (playbackManager.isPlaybackRemote()) {
             // The player decodes remotely, so there is no local PCM to fingerprint.
-            markUnavailable(reason = "remote_playback", isStreaming = !isDownloaded, episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             Timber.d("FingerprintTimingManager: remote playback")
             return
         }
@@ -890,15 +834,7 @@ class FingerprintTimingManager @Inject constructor(
             currentDurationSec = durationSec
             currentIsStreaming = !isDownloaded
             currentEager = eager
-            preparationStartMs = SystemClock.elapsedRealtime()
         }
-        eventHorizon.track(
-            SyncedTranscriptsPreparationStartedEvent(
-                episodeDurationSeconds = durationSec.toLong(),
-                isStreaming = !isDownloaded,
-                episodeUuid = episodeUuid,
-            ),
-        )
 
         // Try loading cached reference from disk. A reference cached while streaming is still valid
         // after a download; adopt it into the sidecar instead of refetching.
@@ -921,14 +857,14 @@ class FingerprintTimingManager @Inject constructor(
         Timber.d("FingerprintTimingManager: fetching reference from server for $episodeUuid")
 
         val baseUrl = "${BuildConfig.SERVER_SHOW_NOTES_URLS}/generated_transcripts/"
-        val fetchResult = referenceRetriever.fetchReferenceData(baseUrl, podcastUuid, episodeUuid, trigger.downloadTrigger)
+        val fetchResult = referenceRetriever.fetchReferenceData(baseUrl, podcastUuid, episodeUuid)
         if (gen != generation) return
 
         val referenceData = when (fetchResult) {
             is FingerprintReferenceRetriever.FetchResult.Success -> fetchResult.data
 
             is FingerprintReferenceRetriever.FetchResult.NotFound -> {
-                markUnavailable(reason = "no_reference", isStreaming = !isDownloaded, episodeUuid = episodeUuid)
+                markUnavailable(episodeUuid)
                 Timber.d("FingerprintTimingManager: no reference available for $episodeUuid")
                 return
             }
@@ -936,7 +872,7 @@ class FingerprintTimingManager @Inject constructor(
             // A transient fetch failure marks Failed rather than Unavailable, so reopening the
             // transcript can retry it.
             is FingerprintReferenceRetriever.FetchResult.Error -> {
-                markFailed(IOException("reference fetch failed"), stage = "reference_fetch")
+                markFailed(IOException("reference fetch failed"))
                 Timber.d("FingerprintTimingManager: reference fetch failed for $episodeUuid")
                 return
             }
@@ -944,7 +880,7 @@ class FingerprintTimingManager @Inject constructor(
 
         val reference = ReferenceFingerprint.decode(referenceData)
         if (reference == null) {
-            markUnavailable(reason = "reference_decode_failed", isStreaming = !isDownloaded, episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             Timber.d("FingerprintTimingManager: failed to decode reference for $episodeUuid")
             return
         }
@@ -966,7 +902,7 @@ class FingerprintTimingManager @Inject constructor(
     ) {
         val matcher = buildMatcher(reference)
         if (matcher == null) {
-            markUnavailable(reason = "no_checkpoints", isStreaming = currentIsStreaming, episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             Timber.d("FingerprintTimingManager: no usable checkpoints for $episodeUuid")
             return
         }
@@ -1028,7 +964,7 @@ class FingerprintTimingManager @Inject constructor(
             } catch (e: Exception) {
                 Timber.w(e, "FingerprintTimingManager: eager fingerprint decode failed")
                 if (gen == generation && state !is State.Active) {
-                    markFailed(e, stage = "fingerprint_stream")
+                    markFailed(e)
                 }
             }
         }
@@ -1082,7 +1018,7 @@ class FingerprintTimingManager @Inject constructor(
             } catch (e: Exception) {
                 Timber.w(e, "FingerprintTimingManager: tap collection failed")
                 if (gen == generation && state !is State.Active) {
-                    markFailed(e, stage = "pcm_tap")
+                    markFailed(e)
                 }
             } finally {
                 streamer?.close()
@@ -1353,11 +1289,11 @@ class FingerprintTimingManager @Inject constructor(
             openAudioStream(gen, audioFilePath, startingAt, currentSharedCacheKey, isCallerActive = { callerJob.isActive })
         } catch (e: AudioUnavailableException) {
             Timber.w("FingerprintTimingManager: ${e.message}")
-            markUnavailable(reason = "audio_unavailable", isStreaming = isRemoteUrl, episodeUuid = episodeUuid)
+            markUnavailable(episodeUuid)
             return
         } catch (e: AudioOpenException) {
             Timber.w(e, "FingerprintTimingManager: failed to open audio file")
-            markFailed(e.cause ?: e, stage = "audio_open")
+            markFailed(e.cause ?: e)
             return
         }
 

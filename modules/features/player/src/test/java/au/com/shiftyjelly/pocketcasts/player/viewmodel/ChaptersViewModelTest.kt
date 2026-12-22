@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.player.viewmodel
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -29,15 +28,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.ChapterOriginType
-import com.automattic.eventhorizon.ChaptersShownEvent
-import com.automattic.eventhorizon.ChaptersShownSource
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.GeneratedChaptersPromptShownEvent
-import com.automattic.eventhorizon.GeneratedChaptersPromptType
-import com.automattic.eventhorizon.GeneratedChaptersToggleSourceType
-import com.automattic.eventhorizon.PlayerChapterSelectedEvent
-import com.automattic.eventhorizon.SettingsGeneralGeneratedChaptersToggledEvent
 import java.time.Instant
 import java.util.Date
 import kotlin.time.Duration.Companion.milliseconds
@@ -120,7 +110,6 @@ class ChaptersViewModelTest {
     )
     private val subscriptionFlow = MutableStateFlow<Subscription?>(plusSubscription)
 
-    private val eventSink = TestEventSink()
     private val showGeneratedChaptersFlow = MutableStateFlow(false)
     private val showGeneratedChapters = mock<UserSetting<Boolean>> {
         on { flow } doReturn showGeneratedChaptersFlow
@@ -145,7 +134,6 @@ class ChaptersViewModelTest {
             playbackManager = playbackManager,
             episodeManager = episodeManager,
             settings = settings,
-            eventHorizon = EventHorizon(eventSink),
             generatedChapterSeeker = generatedChapterSeeker,
             transcriptManager = transcriptManager,
             generatedChaptersAvailability = generatedChaptersAvailability,
@@ -194,7 +182,6 @@ class ChaptersViewModelTest {
             playbackManager = playbackManager,
             episodeManager = episodeManager,
             settings = settings,
-            eventHorizon = EventHorizon(TestEventSink()),
             generatedChapterSeeker = generatedChapterSeeker,
             transcriptManager = transcriptManager,
             generatedChaptersAvailability = generatedChaptersAvailability,
@@ -221,7 +208,6 @@ class ChaptersViewModelTest {
             playbackManager = playbackManager,
             episodeManager = episodeManager,
             settings = settings,
-            eventHorizon = EventHorizon(TestEventSink()),
             generatedChapterSeeker = generatedChapterSeeker,
             transcriptManager = transcriptManager,
             generatedChaptersAvailability = generatedChaptersAvailability,
@@ -388,7 +374,6 @@ class ChaptersViewModelTest {
             playbackManager = playbackManager,
             episodeManager = episodeManager,
             settings = settings,
-            eventHorizon = EventHorizon(TestEventSink()),
             generatedChapterSeeker = generatedChapterSeeker,
             transcriptManager = transcriptManager,
             generatedChaptersAvailability = generatedChaptersAvailability,
@@ -406,165 +391,6 @@ class ChaptersViewModelTest {
     }
 
     @Test
-    fun `play chapter reports chapter origin`() = runTest {
-        val chapter = Chapter("Chapter", 0.milliseconds, 100.milliseconds, index = 0, uiIndex = 1, origin = ChapterOrigin.Generated)
-
-        chaptersViewModel.playChapter(chapter)
-
-        assertEquals(PlayerChapterSelectedEvent(origin = ChapterOriginType.Generated), eventSink.pollEvent())
-    }
-
-    @Test
-    fun `chapters shown reports chapters origin and source`() = runTest {
-        whenever(episodeManager.findEpisodeByUuid("id")).thenReturn(episode)
-        chaptersFlow.value = Chapters(
-            listOf(Chapter("1", 0.milliseconds, 100.milliseconds, index = 0, uiIndex = 1, origin = ChapterOrigin.Generated)),
-        )
-
-        chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-
-        assertEquals(
-            ChaptersShownEvent(
-                episodeUuid = "id",
-                podcastUuid = episode.podcastOrSubstituteUuid,
-                origin = ChapterOriginType.Generated,
-                source = ChaptersShownSource.FullscreenPlayer,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `prompt shown reports the upsell to free users`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        whenever(episodeManager.findEpisodeByUuid("id")).thenReturn(episode)
-        subscriptionFlow.value = null
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.uiState.test {
-            assertTrue(awaitItem().showUpsell)
-            chaptersViewModel.trackChaptersShown(ChaptersShownSource.EpisodeDetails)
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        assertEquals(
-            GeneratedChaptersPromptShownEvent(
-                episodeUuid = "id",
-                podcastUuid = episode.podcastOrSubstituteUuid,
-                prompt = GeneratedChaptersPromptType.PlusUpsell,
-                source = ChaptersShownSource.EpisodeDetails,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `prompt shown reports no chapters yet to subscribers who have not opted in`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        whenever(episodeManager.findEpisodeByUuid("id")).thenReturn(episode)
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.uiState.test {
-            assertEquals(EmptyState.NoChaptersYet, awaitItem().emptyState)
-            chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        assertEquals(
-            GeneratedChaptersPromptShownEvent(
-                episodeUuid = "id",
-                podcastUuid = episode.podcastOrSubstituteUuid,
-                prompt = GeneratedChaptersPromptType.NoChaptersYet,
-                source = ChaptersShownSource.FullscreenPlayer,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `prompt shown reports the off state`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        whenever(episodeManager.findEpisodeByUuid("id")).thenReturn(episode)
-        chaptersFlow.value = Chapters(hasHiddenGeneratedChapters = true)
-
-        chaptersViewModel.uiState.test {
-            assertEquals(EmptyState.GeneratedChaptersOff, awaitItem().emptyState)
-            chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        assertEquals(
-            GeneratedChaptersPromptShownEvent(
-                episodeUuid = "id",
-                podcastUuid = episode.podcastOrSubstituteUuid,
-                prompt = GeneratedChaptersPromptType.GeneratedChaptersOff,
-                source = ChaptersShownSource.FullscreenPlayer,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `prompt shown reports the loaded prompt before the ui state is collected`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        whenever(episodeManager.findEpisodeByUuid("id")).thenReturn(episode)
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-
-        assertEquals(
-            GeneratedChaptersPromptShownEvent(
-                episodeUuid = "id",
-                podcastUuid = episode.podcastOrSubstituteUuid,
-                prompt = GeneratedChaptersPromptType.NoChaptersYet,
-                source = ChaptersShownSource.FullscreenPlayer,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `prompt shown is reported once per episode and prompt`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        whenever(episodeManager.findEpisodeByUuid("id")).thenReturn(episode)
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-        chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-        chaptersFlow.value = Chapters(hasHiddenGeneratedChapters = true)
-        chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-
-        assertEquals(GeneratedChaptersPromptType.NoChaptersYet, (eventSink.pollEvent() as GeneratedChaptersPromptShownEvent).prompt)
-        assertEquals(GeneratedChaptersPromptType.GeneratedChaptersOff, (eventSink.pollEvent() as GeneratedChaptersPromptShownEvent).prompt)
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `prompt shown is not reported while generating`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        whenever(episodeManager.findEpisodeByUuid("id")).thenReturn(episode)
-        chaptersFlow.value = Chapters()
-        showGeneratedChaptersFlow.value = true
-        whenever(transcriptManager.loadGeneratedChapters("id")).doSuspendableAnswer { CompletableDeferred<GeneratedChaptersResult>().await() }
-        val viewModel = createViewModel()
-
-        viewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `chapters shown is not reported when there are no chapters`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, false)
-        whenever(episodeManager.findEpisodeByUuid("id")).thenReturn(episode)
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
     fun `navigate to chapter when tapped on while playing`() = runTest {
         chaptersViewModel.showPlayer.test {
             expectNoEvents()
@@ -578,33 +404,28 @@ class ChaptersViewModelTest {
     }
 
     @Test
-    fun `turn off generated chapters disables the setting and tracks it`() = runTest {
+    fun `turn off generated chapters disables the setting`() = runTest {
         chaptersViewModel.turnOffGeneratedChapters()
 
         verify(showGeneratedChapters).set(false, updateModifiedAt = true)
-        assertEquals(SettingsGeneralGeneratedChaptersToggledEvent(enabled = false, source = GeneratedChaptersToggleSourceType.ChaptersMenu), eventSink.pollEvent())
     }
 
     @Test
-    fun `undo turn off enables the setting and tracks it as undo`() = runTest {
+    fun `undo turn off enables the setting`() = runTest {
         chaptersViewModel.turnOffGeneratedChapters()
-        eventSink.pollEvent()
 
         chaptersViewModel.undoTurnOffGeneratedChapters()
 
         verify(showGeneratedChapters).set(true, updateModifiedAt = true)
-        assertEquals(SettingsGeneralGeneratedChaptersToggledEvent(enabled = true, source = GeneratedChaptersToggleSourceType.Undo), eventSink.pollEvent())
     }
 
     @Test
-    fun `turn on generated chapters enables the setting and tracks it`() = runTest {
+    fun `turn on generated chapters enables the setting`() = runTest {
         chaptersViewModel.turnOffGeneratedChapters()
-        eventSink.pollEvent()
 
         chaptersViewModel.turnOnGeneratedChapters()
 
         verify(showGeneratedChapters).set(true, updateModifiedAt = true)
-        assertEquals(SettingsGeneralGeneratedChaptersToggledEvent(enabled = true, source = GeneratedChaptersToggleSourceType.ChaptersOffState), eventSink.pollEvent())
     }
 
     @Test
@@ -900,11 +721,10 @@ class ChaptersViewModelTest {
     }
 
     @Test
-    fun `generate chapters enables the setting and tracks it`() = runTest {
+    fun `generate chapters enables the setting`() = runTest {
         chaptersViewModel.generateChapters()
 
         verify(showGeneratedChapters).set(true, updateModifiedAt = true)
-        assertEquals(SettingsGeneralGeneratedChaptersToggledEvent(enabled = true, source = GeneratedChaptersToggleSourceType.ChaptersGenerateButton), eventSink.pollEvent())
     }
 
     @Test
@@ -936,7 +756,6 @@ class ChaptersViewModelTest {
         playbackManager = playbackManager,
         episodeManager = episodeManager,
         settings = settings,
-        eventHorizon = EventHorizon(eventSink),
         generatedChapterSeeker = generatedChapterSeeker,
         transcriptManager = transcriptManager,
         generatedChaptersAvailability = generatedChaptersAvailability,

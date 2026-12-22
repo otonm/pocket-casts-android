@@ -4,8 +4,6 @@ import android.content.Context
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -15,14 +13,9 @@ import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.dialog.ShareDialogFactory
 import au.com.shiftyjelly.pocketcasts.views.helper.CloudDeleteHelper
-import au.com.shiftyjelly.pocketcasts.views.helper.DeleteState
-import com.automattic.eventhorizon.EpisodeDeletedFromCloudEvent
-import com.automattic.eventhorizon.EpisodeRemovedFromListEvent
-import com.automattic.eventhorizon.EpisodeSwipeActionPerformedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlaylistRemoveEpisodeSourceType
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -43,15 +36,12 @@ class SwipeActionViewModel @AssistedInject constructor(
     private val shareDialogFactory: ShareDialogFactory,
     private val downloadQueue: DownloadQueue,
     private val addToPlaylistFragmentFactory: AddToPlaylistFragmentFactory,
-    private val eventHorizon: EventHorizon,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @Assisted private val swipeSource: SwipeSource,
     @Assisted private val playlistUuid: String?,
 ) : ViewModel() {
     fun addToUpNextTop(episodeUuid: String) {
-        trackAction(SwipeAction.AddToUpNextTop)
-
         // Using dispatcher because playback manager has some broken internal logic
         // and runs blocking code on the main thread.
         viewModelScope.launch {
@@ -61,8 +51,6 @@ class SwipeActionViewModel @AssistedInject constructor(
     }
 
     fun addToUpNextBottom(episodeUuid: String) {
-        trackAction(SwipeAction.AddToUpNextBottom)
-
         // Using dispatcher because playback manager has some broken internal logic
         // and runs blocking code on the main thread.
         viewModelScope.launch(Dispatchers.IO) {
@@ -72,8 +60,6 @@ class SwipeActionViewModel @AssistedInject constructor(
     }
 
     fun removeFromUpNext(episodeUuid: String) {
-        trackAction(SwipeAction.RemoveFromPlaylist)
-
         // Using dispatcher because playback manager has some broken internal logic
         // and runs blocking code on the main thread.
         viewModelScope.launch {
@@ -83,8 +69,6 @@ class SwipeActionViewModel @AssistedInject constructor(
     }
 
     fun archive(episodeUuid: String) {
-        trackAction(SwipeAction.Archive)
-
         viewModelScope.launch {
             val episode = episodeManager.findEpisodeByUuid(episodeUuid) as? PodcastEpisode ?: return@launch
             withContext(Dispatchers.IO) {
@@ -95,8 +79,6 @@ class SwipeActionViewModel @AssistedInject constructor(
     }
 
     fun unarchive(episodeUuid: String) {
-        trackAction(SwipeAction.Unarchive)
-
         viewModelScope.launch {
             val episode = episodeManager.findEpisodeByUuid(episodeUuid) as? PodcastEpisode ?: return@launch
             withContext(Dispatchers.IO) {
@@ -105,24 +87,12 @@ class SwipeActionViewModel @AssistedInject constructor(
         }
     }
 
-    fun removeFromPlaylist(episodeUuid: String, podcastUuid: String) {
-        trackAction(SwipeAction.RemoveFromPlaylist)
-
+    fun removeFromPlaylist(episodeUuid: String) {
         val playlistUuid = playlistUuid ?: return
         viewModelScope.launch {
             playlistManager.deleteManualEpisode(
                 episodeUuid = episodeUuid,
                 playlistUuid = playlistUuid,
-            )
-            val playlistName = playlistManager.findPlaylistPreview(playlistUuid)?.title
-            eventHorizon.track(
-                EpisodeRemovedFromListEvent(
-                    playlistName = playlistName ?: AnalyticsTracker.INVALID_OR_NULL_VALUE,
-                    playlistUuid = playlistUuid,
-                    episodeUuid = episodeUuid,
-                    podcastUuid = podcastUuid,
-                    source = PlaylistRemoveEpisodeSourceType.SwipeRemove,
-                ),
             )
         }
     }
@@ -132,13 +102,11 @@ class SwipeActionViewModel @AssistedInject constructor(
     // If it was executed in view model's scope it could memory leaks if the manager was
     // retained in memory the underlying fragment gets destroyed.
     suspend fun shareEpisode(episodeUuid: String, fragmentManager: FragmentManager) {
-        trackAction(SwipeAction.Share)
-
         val episode = episodeManager.findEpisodeByUuid(episodeUuid) as? PodcastEpisode ?: return
         val podcast = podcastManager.findPodcastByUuid(episode.podcastUuid) ?: return
 
         shareDialogFactory
-            .shareEpisode(podcast, episode, swipeSource.toSourceView())
+            .shareEpisode(podcast, episode)
             .show(fragmentManager, "share_dialog")
     }
 
@@ -147,8 +115,6 @@ class SwipeActionViewModel @AssistedInject constructor(
     // If it was executed in view model's scope it could memory leaks if the manager was
     // retained in memory the underlying fragment gets destroyed.
     suspend fun deleteUserEpisode(episodeUuid: String, fragmentManager: FragmentManager) {
-        trackAction(SwipeAction.DeleteUserEpisode)
-
         val episode = episodeManager.findEpisodeByUuid(episodeUuid) as? UserEpisode ?: return
 
         CloudDeleteHelper.getDeleteDialog(
@@ -164,14 +130,6 @@ class SwipeActionViewModel @AssistedInject constructor(
                     userEpisodeManager = userEpisodeManager,
                     applicationScope = applicationScope,
                 )
-                if (deleteState == DeleteState.Cloud && !episode.isDownloaded) {
-                    eventHorizon.track(
-                        EpisodeDeletedFromCloudEvent(
-                            episodeUuid = episode.uuid,
-                            source = swipeSource.toSourceView().analyticsValue,
-                        ),
-                    )
-                }
                 viewModelScope.launch {
                     episodeManager.disableAutoDownload(episode)
                 }
@@ -181,8 +139,6 @@ class SwipeActionViewModel @AssistedInject constructor(
     }
 
     fun addToPlaylist(episodeUuid: String, podcastUuid: String, fragmentManager: FragmentManager) {
-        trackAction(SwipeAction.AddToPlaylist)
-
         if (fragmentManager.findFragmentByTag("add-to-playlist") == null) {
             val fragment = addToPlaylistFragmentFactory.create(
                 source = AddToPlaylistFragmentFactory.Source.Swipe,
@@ -191,15 +147,6 @@ class SwipeActionViewModel @AssistedInject constructor(
             )
             fragment.show(fragmentManager, "add-to-playlist")
         }
-    }
-
-    private fun trackAction(action: SwipeAction) {
-        eventHorizon.track(
-            EpisodeSwipeActionPerformedEvent(
-                source = swipeSource.analyticsValue,
-                action = action.analyticsValue,
-            ),
-        )
     }
 
     @AssistedFactory
@@ -234,10 +181,7 @@ suspend fun SwipeActionViewModel.handleAction(
 
     SwipeAction.Unarchive -> unarchive(episodeUuid = episodeUuid)
 
-    SwipeAction.RemoveFromPlaylist -> removeFromPlaylist(
-        episodeUuid = episodeUuid,
-        podcastUuid = podcastUuid,
-    )
+    SwipeAction.RemoveFromPlaylist -> removeFromPlaylist(episodeUuid = episodeUuid)
 
     SwipeAction.DeleteUserEpisode -> deleteUserEpisode(
         episodeUuid = episodeUuid,

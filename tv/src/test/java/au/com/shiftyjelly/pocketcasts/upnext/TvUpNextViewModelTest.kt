@@ -2,17 +2,13 @@ package au.com.shiftyjelly.pocketcasts.upnext
 
 import android.content.Context
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UpNextDiscoverButtonTappedEvent
-import com.automattic.eventhorizon.UpNextShownEvent
-import com.automattic.eventhorizon.UpNextSourceType
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
@@ -43,7 +39,6 @@ class TvUpNextViewModelTest {
     private val syncManager = mock<SyncManager>()
     private val context = mock<Context>()
     private val playbackManager = mock<PlaybackManager>()
-    private val eventHorizon = mock<EventHorizon>()
 
     private val currentEpisode = episode("current")
 
@@ -145,26 +140,11 @@ class TvUpNextViewModelTest {
         verifyBlocking(playbackManager) { playNowSuspend(episode = episode, sourceView = SourceView.UP_NEXT) }
     }
 
-    @Test
-    fun `showing the screen tracks the up next shown event`() = runTest {
-        createViewModel().trackUpNextShown()
-
-        verify(eventHorizon).track(UpNextShownEvent(source = UpNextSourceType.TabBar))
-    }
-
-    @Test
-    fun `tapping the empty state discover button tracks the discover button event`() = runTest {
-        createViewModel().trackDiscoverButtonTapped()
-
-        verify(eventHorizon).track(UpNextDiscoverButtonTappedEvent(source = UpNextSourceType.TabBar))
-    }
-
     private fun createViewModel() = TvUpNextViewModel(
         context = context,
         syncManager = syncManager,
         upNextQueue = upNextQueue,
         playbackManager = playbackManager,
-        eventHorizon = eventHorizon,
     )
 
     private fun episode(uuid: String) = PodcastEpisode(uuid = uuid, publishedDate = Date(0))

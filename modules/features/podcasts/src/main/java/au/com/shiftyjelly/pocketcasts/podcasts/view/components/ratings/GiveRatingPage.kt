@@ -33,9 +33,6 @@ fun GiveRatingPage(
             onRatingUpdate = viewModel::setRating,
             submitRating = submitRating,
             onDismiss = onDismiss,
-            onShow = {
-                viewModel.trackOnGiveRatingScreenShown(currentState.podcastUuid)
-            },
             modifier = modifier,
         )
 
@@ -46,9 +43,6 @@ fun GiveRatingPage(
         is GiveRatingViewModel.State.NotAllowedToRate -> GiveRatingNotAllowedToRate(
             state = currentState,
             onDismiss = onDismiss,
-            onShow = {
-                viewModel.trackOnNotAllowedToRateScreenShown(currentState.podcastUuid)
-            },
             modifier = modifier,
         )
 

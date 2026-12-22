@@ -61,7 +61,6 @@ fun TvFilesScreen(
     val openNowPlaying = LocalOpenNowPlaying.current
 
     LaunchedEffect(Unit) {
-        viewModel.trackFilesShown()
         viewModel.onShown()
     }
 

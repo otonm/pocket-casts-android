@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.bookmark.BookmarkColors
 import au.com.shiftyjelly.pocketcasts.compose.bookmark.BookmarkRow
@@ -50,6 +49,7 @@ import au.com.shiftyjelly.pocketcasts.player.viewmodel.BookmarksViewModel.Bookma
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.BookmarksViewModel.UiState
 import au.com.shiftyjelly.pocketcasts.settings.HeadphoneControlsSettingsFragment
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBookmarksHelper
@@ -75,8 +75,6 @@ fun BookmarksPage(
     onUpgradeClick: () -> Unit,
     showOptionsDialog: (Int) -> Unit,
     openFragment: (Fragment) -> Unit,
-    onSearchBarClearButtonClick: () -> Unit,
-    onHeadphoneControlsButtonClick: () -> Unit,
     onBookmarkDetailClick: (BookmarksViewModel.BookmarkDetailData) -> Unit,
     modifier: Modifier = Modifier,
     onBookmarkArtworkClick: ((Bookmark) -> Unit)? = null,
@@ -103,8 +101,6 @@ fun BookmarksPage(
         onSearchTextChange = { bookmarksViewModel.onSearchTextChanged(it) },
         onUpgradeClick = onUpgradeClick,
         openFragment = openFragment,
-        onSearchBarClearButtonClick = onSearchBarClearButtonClick,
-        onHeadphoneControlsButtonClick = onHeadphoneControlsButtonClick,
         modifier = modifier,
     )
     LaunchedEffect(episodeUuid, showOptionsDialog) {
@@ -163,8 +159,6 @@ private fun Content(
     onSearchTextChange: (String) -> Unit,
     onUpgradeClick: () -> Unit,
     openFragment: (Fragment) -> Unit,
-    onSearchBarClearButtonClick: () -> Unit,
-    onHeadphoneControlsButtonClick: () -> Unit,
     modifier: Modifier = Modifier,
     onBookmarkArtworkClick: ((Bookmark) -> Unit)? = null,
 ) {
@@ -191,7 +185,6 @@ private fun Content(
                 onArtworkClick = onBookmarkArtworkClick,
                 onFetchEpisode = onFetchEpisode,
                 onSearchTextChange = onSearchTextChange,
-                onSearchBarClearButtonClick = onSearchBarClearButtonClick,
             )
 
             is UiState.Empty -> Column(
@@ -204,7 +197,6 @@ private fun Content(
                     primaryButtonText = stringResource(LR.string.bookmarks_headphone_settings),
                     colors = colors.noContent,
                     onPrimaryButtonClick = {
-                        onHeadphoneControlsButtonClick()
                         openFragment(HeadphoneControlsSettingsFragment())
                     },
                 )
@@ -244,7 +236,6 @@ private fun BookmarksView(
     onPlayClick: (Bookmark) -> Unit,
     onFetchEpisode: suspend (Bookmark) -> BaseEpisode?,
     onSearchTextChange: (String) -> Unit,
-    onSearchBarClearButtonClick: () -> Unit,
     onArtworkClick: ((Bookmark) -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -259,7 +250,6 @@ private fun BookmarksView(
                     text = state.searchText,
                     placeholder = stringResource(LR.string.search),
                     onTextChange = onSearchTextChange,
-                    onClickClear = onSearchBarClearButtonClick,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -364,8 +354,6 @@ private fun BookmarksPreview(
             onSearchTextChange = {},
             onUpgradeClick = {},
             openFragment = {},
-            onSearchBarClearButtonClick = {},
-            onHeadphoneControlsButtonClick = {},
         )
     }
 }

@@ -15,7 +15,6 @@ import android.net.Uri
 import androidx.core.content.IntentCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.localization.helper.StatsHelper
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -63,7 +62,6 @@ class SharingClientTest {
             val request = SharingRequest
                 .podcast(
                     podcast = podcast,
-                    source = SourceView.PLAYER,
                     platform = platform,
                     cardType = CardType.Vertical,
                 )
@@ -87,7 +85,6 @@ class SharingClientTest {
         val request = SharingRequest
             .podcast(
                 podcast = podcast,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.Instagram,
                 cardType = CardType.Vertical,
             )
@@ -110,7 +107,6 @@ class SharingClientTest {
         val request = SharingRequest
             .podcast(
                 podcast = podcast,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.Instagram,
                 cardType = CardType.Vertical,
             )
@@ -129,7 +125,6 @@ class SharingClientTest {
         val request = SharingRequest
             .podcast(
                 podcast = podcast,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -150,7 +145,6 @@ class SharingClientTest {
         val request = SharingRequest
             .podcast(
                 podcast = podcast,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -168,7 +162,6 @@ class SharingClientTest {
         val request = SharingRequest
             .podcast(
                 podcast = podcast,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -186,7 +179,6 @@ class SharingClientTest {
                 .episode(
                     podcast = podcast,
                     episode = episode,
-                    source = SourceView.PLAYER,
                     platform = platform,
                     cardType = CardType.Vertical,
                 )
@@ -211,7 +203,6 @@ class SharingClientTest {
             .episode(
                 podcast = podcast,
                 episode = episode,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.Instagram,
                 cardType = CardType.Vertical,
             )
@@ -235,7 +226,6 @@ class SharingClientTest {
             .episode(
                 podcast = podcast,
                 episode = episode,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.Instagram,
                 cardType = CardType.Vertical,
             )
@@ -255,7 +245,6 @@ class SharingClientTest {
             .episode(
                 podcast = podcast,
                 episode = episode,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -277,7 +266,6 @@ class SharingClientTest {
             .episode(
                 podcast = podcast,
                 episode = episode,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -296,7 +284,6 @@ class SharingClientTest {
             .episode(
                 podcast = podcast,
                 episode = episode,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -315,7 +302,6 @@ class SharingClientTest {
                     podcast = podcast,
                     episode = episode,
                     position = 10.seconds + 300.milliseconds,
-                    source = SourceView.PLAYER,
                     platform = platform,
                     cardType = CardType.Vertical,
                 )
@@ -341,7 +327,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 position = 10.seconds,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.Instagram,
                 cardType = CardType.Vertical,
             )
@@ -366,7 +351,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 position = 10.seconds,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.Instagram,
                 cardType = CardType.Vertical,
             )
@@ -387,7 +371,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 position = 10.seconds + 421.milliseconds,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -410,7 +393,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 position = 10.seconds,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -430,7 +412,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 position = 10.seconds,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -449,7 +430,6 @@ class SharingClientTest {
                     podcast = podcast,
                     episode = episode,
                     position = 10.seconds + 112.milliseconds,
-                    source = SourceView.PLAYER,
                     platform = platform,
                     cardType = CardType.Vertical,
                 )
@@ -474,7 +454,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 position = 10.seconds + 677.milliseconds,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -497,7 +476,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 position = 10.seconds,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -517,7 +495,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 position = 10.seconds,
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             )
@@ -535,7 +512,6 @@ class SharingClientTest {
             .episodeFile(
                 podcast = podcast,
                 episode = episode.copy(downloadedFilePath = file.path, fileType = "audio/mp3"),
-                source = SourceView.PLAYER,
             ).build()
 
         val response = client.share(request)
@@ -557,7 +533,6 @@ class SharingClientTest {
             .episodeFile(
                 podcast = podcast,
                 episode = episode.copy(downloadedFilePath = file.path, fileType = null),
-                source = SourceView.PLAYER,
             ).build()
 
         val response = client.share(request)
@@ -576,7 +551,6 @@ class SharingClientTest {
                 .episodeFile(
                     podcast = podcast,
                     episode = episode.copy(downloadedFilePath = file.path, fileType = "audio/mp3"),
-                    source = SourceView.PLAYER,
                 ).build()
 
             val response = client.share(request)
@@ -601,7 +575,6 @@ class SharingClientTest {
             .episodeFile(
                 podcast = podcast,
                 episode = episode.copy(downloadedFilePath = null, fileType = "audio/mp3"),
-                source = SourceView.PLAYER,
             ).build()
 
         val response = client.share(request)
@@ -618,7 +591,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 range = Clip.Range(15.seconds + 200.milliseconds, 28.seconds + 105.milliseconds),
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             ).build()
@@ -639,7 +611,6 @@ class SharingClientTest {
                     podcast = podcast,
                     episode = episode,
                     range = Clip.Range(15.seconds + 200.milliseconds, 28.seconds + 105.milliseconds),
-                    source = SourceView.PLAYER,
                     platform = platform,
                     cardType = CardType.Vertical,
                 ).build()
@@ -664,7 +635,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 range = Clip.Range(15.seconds, 28.seconds),
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             ).build()
@@ -683,7 +653,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 range = Clip.Range(15.seconds, 28.seconds),
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
                 cardType = CardType.Vertical,
             ).build()
@@ -703,7 +672,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 range = Clip.Range(15.seconds, 28.seconds),
-                source = SourceView.PLAYER,
             )
             .build()
 
@@ -728,7 +696,6 @@ class SharingClientTest {
                 podcast = podcast,
                 episode = episode,
                 range = Clip.Range(15.seconds, 28.seconds),
-                source = SourceView.PLAYER,
             ).build()
 
         val response = client.share(request)
@@ -751,7 +718,6 @@ class SharingClientTest {
                     range = Clip.Range(15.seconds, 28.seconds),
                     cardType = CardType.Square,
                     backgroundImage = File(context.cacheDir, "image.png"),
-                    source = SourceView.PLAYER,
                     platform = platform,
                 )
                 .build()
@@ -781,7 +747,6 @@ class SharingClientTest {
                 range = Clip.Range(15.seconds, 28.seconds),
                 cardType = CardType.Square,
                 backgroundImage = File(context.cacheDir, "image.png"),
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.Instagram,
             )
             .build()
@@ -809,7 +774,6 @@ class SharingClientTest {
                 range = Clip.Range(15.seconds, 28.seconds),
                 cardType = CardType.Square,
                 backgroundImage = File(context.cacheDir, "image.png"),
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
             )
             .build()
@@ -837,7 +801,6 @@ class SharingClientTest {
                 range = Clip.Range(15.seconds, 28.seconds),
                 cardType = CardType.Square,
                 backgroundImage = File(context.cacheDir, "image.png"),
-                source = SourceView.PLAYER,
                 platform = SocialPlatform.PocketCasts,
             ).build()
 
@@ -858,7 +821,6 @@ class SharingClientTest {
                 referralCode = referralCode,
                 offerName = "2-Month",
                 offerDuration = "2 months",
-                source = SourceView.PLAYER,
             ).build()
 
         val response = client.share(request)
@@ -1218,7 +1180,6 @@ class SharingClientTest {
                 episodeUuid = "episode-uuid",
                 episodeTitle = "Episode Title",
                 transcript = transcriptText,
-                source = SourceView.PLAYER,
             ).build()
 
         val response = client.share(request)

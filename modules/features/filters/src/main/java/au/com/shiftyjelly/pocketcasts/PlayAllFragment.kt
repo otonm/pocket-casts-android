@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts
 
-import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -67,10 +66,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 internal class PlayAllFragment : BaseDialogFragment() {
     private val viewModel by viewModels<PlaylistViewModel>({ requireParentFragment() })
 
-    private var isFinalizingActionUsed = false
-
-    private fun isDismissedWithoutAction() = !requireActivity().isChangingConfigurations && !isFinalizingActionUsed
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -85,18 +80,10 @@ internal class PlayAllFragment : BaseDialogFragment() {
             PlayAllPage(
                 initialSaveUpNext = viewModel.saveUpNextDefaultValue,
                 onReplaceAndPlay = { saveUpNext ->
-                    isFinalizingActionUsed = true
                     viewModel.saveUpNextAsPlaylist(saveUpNext, getString(LR.string.up_next))
                     dismiss()
                 },
             )
-        }
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        if (isDismissedWithoutAction()) {
-            viewModel.trackPlayAllDismissed()
         }
     }
 }

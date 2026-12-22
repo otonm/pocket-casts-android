@@ -32,6 +32,7 @@ class AppDatabaseTest {
         private const val MIGRATION_DB_137_138 = "migration-test-137-138"
         private const val MIGRATION_DB_138_139 = "migration-test-138-139"
         private const val MIGRATION_DB_139_140 = "migration-test-139-140"
+        private const val MIGRATION_DB_140_141 = "migration-test-140-141"
     }
 
     @Rule @JvmField
@@ -303,6 +304,23 @@ class AppDatabaseTest {
         assertEquals("Existing chat messages should have no rating", 1, countWhere(db, "episode_chat_messages", "rating IS NULL"))
     }
 
+    @Test
+    fun migrate140To141DropsStatsTables() {
+        migrationTestHelper.createDatabase(MIGRATION_DB_140_141, 140).use {
+            it.execSQL(
+                "INSERT INTO playback_stats_events (uuid, episode_uuid, podcast_uuid, started_at_ms, duration_ms) " +
+                    "VALUES ('event-uuid', 'episode-uuid', 'podcast-uuid', 100, 200)",
+            )
+            it.execSQL("INSERT INTO bump_stats (name, event_time, custom_event_props) VALUES ('bump', 100, '{}')")
+        }
+
+        val db = migrationTestHelper.runMigrationsAndValidate(MIGRATION_DB_140_141, 141, true, AppDatabase.MIGRATION_140_141)
+
+        assertEquals("Database should open at version 141", 141, db.version)
+        assertEquals("playback_stats_events dropped", emptyList<Any>(), tableColumns(db, "playback_stats_events"))
+        assertEquals("bump_stats dropped", emptyList<Any>(), tableColumns(db, "bump_stats"))
+    }
+
     private fun tableColumns(db: SupportSQLiteDatabase?, tableName: String): List<String> {
         val columns = mutableListOf<String>()
         db?.query("PRAGMA table_info($tableName)")?.use { cursor ->
@@ -422,6 +440,7 @@ class AppDatabaseTest {
                 AppDatabase.MIGRATION_137_138,
                 AppDatabase.MIGRATION_138_139,
                 AppDatabase.MIGRATION_139_140,
+                AppDatabase.MIGRATION_140_141,
             )
             .build()
         // close the database and release any stream resources when the test finishes

@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.search
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.FolderItem
 import au.com.shiftyjelly.pocketcasts.models.to.ImprovedSearchResultItem
@@ -15,9 +14,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.servers.ServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.discover.GlobalServerSearch
 import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SearchFailedEvent
-import com.automattic.eventhorizon.SearchPerformedEvent
 import com.jakewharton.rxrelay2.BehaviorRelay
 import io.reactivex.Observable
 import io.reactivex.Single
@@ -49,10 +45,8 @@ class SearchHandler @Inject constructor(
     val userManager: UserManager,
     val settings: Settings,
     private val cacheServiceManager: PodcastCacheServiceManager,
-    private val eventHorizon: EventHorizon,
     folderManager: FolderManager,
 ) {
-    private var source: SourceView = SourceView.UNKNOWN
     private val searchQuery = BehaviorRelay.create<Query>().apply {
         accept(Query.Suggestions(""))
     }
@@ -247,11 +241,6 @@ class SearchHandler @Inject constructor(
             if (searchTerm.length <= 1) {
                 Observable.just(GlobalServerSearch())
             } else {
-                eventHorizon.track(
-                    SearchPerformedEvent(
-                        source = source.analyticsValue,
-                    ),
-                )
                 loadingObservable.accept(true)
 
                 var globalSearch = GlobalServerSearch(searchTerm = searchTerm)
@@ -293,12 +282,6 @@ class SearchHandler @Inject constructor(
         if (loading) {
             SearchUiState.SearchOperation.Loading(searchTerm.term)
         } else if (serverSearchResults.error != null) {
-            eventHorizon.track(
-                SearchFailedEvent(
-                    term = searchTerm.term,
-                    source = source.analyticsValue,
-                ),
-            )
             SearchUiState.SearchOperation.Error(searchTerm = searchTerm.term, error = serverSearchResults.error!!)
         } else if (searchTerm.term.isBlank()) {
             SearchUiState.SearchOperation.Success(searchTerm = searchTerm.term, results = SearchResults.SegregatedResults(podcasts = emptyList(), episodes = emptyList()))
@@ -324,12 +307,6 @@ class SearchHandler @Inject constructor(
     }
         .doOnError { Timber.e(it) }
         .onErrorReturn { exception ->
-            eventHorizon.track(
-                SearchFailedEvent(
-                    term = searchQuery.value?.term.orEmpty(),
-                    source = source.analyticsValue,
-                ),
-            )
             SearchUiState.SearchOperation.Error(
                 searchTerm = searchQuery.value?.term.orEmpty(),
                 error = exception,
@@ -362,11 +339,6 @@ class SearchHandler @Inject constructor(
                         val podcastSearch = serviceManager.searchForPodcasts(query).getOrThrow()
                             .searchResults
                             .map { ImprovedSearchResultItem.PodcastItem(uuid = it.uuid, title = it.title, author = it.author, isFollowed = subscribedUuids.contains(it.uuid)) }
-                        eventHorizon.track(
-                            SearchPerformedEvent(
-                                source = source.analyticsValue,
-                            ),
-                        )
                         emit(SearchUiState.SearchOperation.Success(searchTerm = query, results = SearchResults.Results(results = podcastSearch, filter = ResultsFilters.TOP_RESULTS)))
                     } else {
                         val localResults = localPodcasts.map { item: FolderItem ->
@@ -386,11 +358,6 @@ class SearchHandler @Inject constructor(
                             emit(SearchUiState.SearchOperation.Success(searchTerm = query, results = SearchResults.Results(results = localResults, filter = ResultsFilters.TOP_RESULTS)))
                         }
                         val apiResults = try {
-                            eventHorizon.track(
-                                SearchPerformedEvent(
-                                    source = source.analyticsValue,
-                                ),
-                            )
                             improvedSearchManager.combinedSearch(query).map {
                                 if (it is ImprovedSearchResultItem.PodcastItem) {
                                     it.copy(isFollowed = subscribedUuids.contains(it.uuid))
@@ -424,10 +391,6 @@ class SearchHandler @Inject constructor(
 
     fun setOnlySearchRemote(remote: Boolean) {
         onlySearchRemoteObservable.accept(remote)
-    }
-
-    fun setSource(source: SourceView) {
-        this.source = source
     }
 
     private sealed interface Query {

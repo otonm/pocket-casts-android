@@ -5,10 +5,6 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.repositories.sync.LoginResult
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SignInSource
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SignInShownEvent
-import com.automattic.eventhorizon.SignInType
-import com.automattic.eventhorizon.SignInTypeTappedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -21,7 +17,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class TvSignInViewModel @Inject constructor(
     private val syncManager: SyncManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<TvSignInUiState>(TvSignInUiState.Loading)
@@ -39,14 +34,9 @@ class TvSignInViewModel @Inject constructor(
         requestDeviceCode()
     }
 
-    fun trackShown() {
-        eventHorizon.track(SignInShownEvent)
-    }
-
     fun selectMode(mode: TvSignInMode) {
         if (_mode.value == mode) return
         _mode.value = mode
-        eventHorizon.track(SignInTypeTappedEvent(type = mode.analyticsType))
         if (mode == TvSignInMode.Email) {
             _emailState.update { it.copy(showEmailError = false, showPasswordError = false, serverError = null) }
         }
@@ -116,9 +106,9 @@ class TvSignInViewModel @Inject constructor(
     }
 }
 
-enum class TvSignInMode(val analyticsType: SignInType) {
-    QrCode(SignInType.Qr),
-    Email(SignInType.Password),
+enum class TvSignInMode {
+    QrCode,
+    Email,
 }
 
 data class TvEmailSignInState(

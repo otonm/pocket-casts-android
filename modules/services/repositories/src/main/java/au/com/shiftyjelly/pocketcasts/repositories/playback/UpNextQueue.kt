@@ -6,7 +6,6 @@ import au.com.shiftyjelly.pocketcasts.models.type.UpNextSortType
 import au.com.shiftyjelly.pocketcasts.preferences.model.AutoPlaySource
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import com.automattic.eventhorizon.UpNextSourceType
 import io.reactivex.Observable
 import io.reactivex.rxkotlin.combineLatest
 import java.util.concurrent.TimeUnit
@@ -154,24 +153,12 @@ interface UpNextQueue {
     }
 }
 
-enum class UpNextSource(
-    val analyticsValue: UpNextSourceType,
-) {
-    MINI_PLAYER(
-        analyticsValue = UpNextSourceType.MiniPlayer,
-    ),
-    PLAYER(
-        analyticsValue = UpNextSourceType.Player,
-    ),
-    NOW_PLAYING(
-        analyticsValue = UpNextSourceType.NowPlaying,
-    ),
-    UP_NEXT_SHORTCUT(
-        analyticsValue = UpNextSourceType.UpNextShortcut,
-    ),
-    UP_NEXT_TAB(
-        analyticsValue = UpNextSourceType.TabBar,
-    ),
+enum class UpNextSource {
+    MINI_PLAYER,
+    PLAYER,
+    NOW_PLAYING,
+    UP_NEXT_SHORTCUT,
+    UP_NEXT_TAB,
 }
 
 fun Observable<UpNextQueue.State>.containsUuid(uuid: String): Observable<Boolean> {

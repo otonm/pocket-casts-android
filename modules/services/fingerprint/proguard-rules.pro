@@ -9,3 +9,7 @@
 # JNA core classes required for native library loading and FFI
 -keep class com.sun.jna.** { *; }
 -keep interface com.sun.jna.** { *; }
+
+# JNA references desktop-only java.awt classes that don't exist on Android.
+# https://github.com/java-native-access/jna/blob/master/www/FrequentlyAskedQuestions.md#jna-on-android
+-dontwarn java.awt.*

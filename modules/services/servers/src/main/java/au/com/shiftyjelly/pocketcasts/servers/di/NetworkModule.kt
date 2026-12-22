@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.servers.di
 
 import android.content.Context
 import androidx.core.os.ConfigurationCompat
-import au.com.shiftyjelly.pocketcasts.models.entity.AnonymousBumpStat
 import au.com.shiftyjelly.pocketcasts.models.type.BlazeAdLocation
 import au.com.shiftyjelly.pocketcasts.models.type.BlazeAdLocationMoshiAdapter
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
@@ -19,10 +18,6 @@ import au.com.shiftyjelly.pocketcasts.servers.adapters.ExecutorEnqueueAdapterFac
 import au.com.shiftyjelly.pocketcasts.servers.adapters.InstantAdapter
 import au.com.shiftyjelly.pocketcasts.servers.adapters.LossyListAdapterFactory
 import au.com.shiftyjelly.pocketcasts.servers.addInterceptors
-import au.com.shiftyjelly.pocketcasts.servers.analytics.AnalyticsLiveService
-import au.com.shiftyjelly.pocketcasts.servers.analytics.EventProperties
-import au.com.shiftyjelly.pocketcasts.servers.analytics.EventPropertiesJsonAdapter
-import au.com.shiftyjelly.pocketcasts.servers.bumpstats.WpComService
 import au.com.shiftyjelly.pocketcasts.servers.cdn.StaticService
 import au.com.shiftyjelly.pocketcasts.servers.list.ListDownloadService
 import au.com.shiftyjelly.pocketcasts.servers.list.ListUploadService
@@ -112,12 +107,10 @@ class NetworkModule {
             .add(MediaKind::class.java, MediaKindMoshiAdapter().nullSafe())
             .add(AutoCompleteResult.jsonAdapter)
             .add(CombinedResult.jsonAdapter)
-            .add(AnonymousBumpStat.Adapter)
             .add(LoginIdentity.Adapter)
             .add(ListTypeMoshiAdapter())
             .add(DisplayStyleMoshiAdapter())
             .add(ExpandedStyleMoshiAdapter())
-            .add(EventProperties::class.java, EventPropertiesJsonAdapter())
             .add(LossyListAdapterFactory())
             .build()
     }
@@ -270,19 +263,6 @@ class NetworkModule {
     ): Retrofit {
         return builder
             .baseUrl(Settings.SERVER_API_URL)
-            .callFactory { request -> httpClient.get().newCall(request) }
-            .build()
-    }
-
-    @Provides
-    @WpComServiceRetrofit
-    @Singleton
-    fun provideWpComApiRetrofit(
-        builder: Retrofit.Builder,
-        @Cached httpClient: Lazy<OkHttpClient>,
-    ): Retrofit {
-        return builder
-            .baseUrl(Settings.WP_COM_API_URL)
             .callFactory { request -> httpClient.get().newCall(request) }
             .build()
     }
@@ -456,28 +436,7 @@ class NetworkModule {
 
     @Provides
     @Singleton
-    fun provideWpComService(@WpComServiceRetrofit retrofit: Retrofit): WpComService = retrofit.create()
-
-    @Provides
-    @Singleton
     fun provideSyncService(@SyncServiceRetrofit retrofit: Retrofit): SyncService = retrofit.create()
-
-    @Provides
-    @AnalyticsLiveRetrofit
-    @Singleton
-    fun provideAnalyticsLiveRetrofit(
-        builder: Retrofit.Builder,
-        @NoCache httpClient: Lazy<OkHttpClient>,
-    ): Retrofit {
-        return builder
-            .baseUrl("http://localhost/") // Base URL is required but will be set using the annotation @Url
-            .callFactory { request -> httpClient.get().newCall(request) }
-            .build()
-    }
-
-    @Provides
-    @Singleton
-    fun provideAnalyticsLiveService(@AnalyticsLiveRetrofit retrofit: Retrofit): AnalyticsLiveService = retrofit.create()
 }
 
 @Qualifier
@@ -530,10 +489,6 @@ annotation class SyncServiceRetrofit
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
-annotation class WpComServiceRetrofit
-
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
 annotation class RefreshServiceRetrofit
 
 @Qualifier
@@ -563,10 +518,6 @@ annotation class TranscriptRetrofit
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class SearchRetrofit
-
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
-annotation class AnalyticsLiveRetrofit
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)

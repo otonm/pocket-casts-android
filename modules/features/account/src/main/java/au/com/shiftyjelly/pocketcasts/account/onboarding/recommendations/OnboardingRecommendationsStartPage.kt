@@ -55,7 +55,6 @@ import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingRecommendation
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingRecommendationsStartPageViewModel.Section
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingRecommendationsStartPageViewModel.SectionId
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
 import au.com.shiftyjelly.pocketcasts.compose.bars.singleAuto
 import au.com.shiftyjelly.pocketcasts.compose.bars.transparent
@@ -70,14 +69,12 @@ import au.com.shiftyjelly.pocketcasts.compose.extensions.header
 import au.com.shiftyjelly.pocketcasts.compose.podcast.PodcastSubscribeImage
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
 fun OnboardingRecommendationsStartPage(
     theme: Theme.ThemeType,
-    flow: OnboardingFlow,
     onImportClick: () -> Unit,
     onSearch: () -> Unit,
     onBackPress: () -> Unit,
@@ -90,38 +87,24 @@ fun OnboardingRecommendationsStartPage(
 
     val pocketCastsTheme = MaterialTheme.theme
 
-    CallOnce {
-        viewModel.onShown(flow)
-    }
-
     LaunchedEffect(onUpdateSystemBars) {
         val statusBar = SystemBarStyle.singleAuto(pocketCastsTheme.colors.primaryUi01.copy(alpha = 0.9f)) { theme.darkTheme }
         val navigationBar = SystemBarStyle.transparent { theme.darkTheme }
         onUpdateSystemBars(SystemBarsStyles(statusBar, navigationBar))
     }
     BackHandler {
-        viewModel.onBackPressed(flow)
         onBackPress()
     }
 
     Content(
         state = state,
         buttonRes = state.buttonRes,
-        onImportClick = {
-            viewModel.onImportClick(flow)
-            onImportClick()
-        },
+        onImportClick = onImportClick,
         onSubscribeClick = { podcast ->
             viewModel.updateSubscribed(podcast = podcast)
         },
-        onSearch = {
-            viewModel.onSearch(flow)
-            onSearch()
-        },
-        onComplete = {
-            viewModel.onComplete(flow)
-            onComplete()
-        },
+        onSearch = onSearch,
+        onComplete = onComplete,
         modifier = modifier,
         importColor = MaterialTheme.theme.colors.primaryInteractive01,
         title = stringResource(LR.string.onboarding_recommendations_title),

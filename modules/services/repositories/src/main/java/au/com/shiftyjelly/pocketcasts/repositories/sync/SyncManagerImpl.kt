@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.repositories.sync
 
 import android.accounts.Account
 import android.content.Context
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.PlaylistEntity
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -45,19 +44,6 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.parseErrorResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.parseTokenErrorResponse
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.LoginIdentityType
-import com.automattic.eventhorizon.OnboardingFlowType
-import com.automattic.eventhorizon.UserAccountCreatedEvent
-import com.automattic.eventhorizon.UserAccountCreationFailedEvent
-import com.automattic.eventhorizon.UserAccountDeletedEvent
-import com.automattic.eventhorizon.UserEmailUpdatedEvent
-import com.automattic.eventhorizon.UserPasswordResetEvent
-import com.automattic.eventhorizon.UserPasswordUpdatedEvent
-import com.automattic.eventhorizon.UserSignedInEvent
-import com.automattic.eventhorizon.UserSignedInWatchFromPhoneEvent
-import com.automattic.eventhorizon.UserSigninFailedEvent
-import com.automattic.eventhorizon.UserSigninWatchFromPhoneFailedEvent
 import com.jakewharton.rxrelay2.BehaviorRelay
 import com.pocketcasts.service.api.BookmarksResponse
 import com.pocketcasts.service.api.EpisodesResponse
@@ -96,7 +82,6 @@ import com.pocketcasts.service.api.UpNextSyncRequest as UpNextSyncRequestProtobu
 
 @Singleton
 class SyncManagerImpl @Inject constructor(
-    private val eventHorizon: EventHorizon,
     @ApplicationContext private val context: Context,
     private val settings: Settings,
     private val syncAccountManager: SyncAccountManager,
@@ -108,7 +93,6 @@ class SyncManagerImpl @Inject constructor(
 
     private companion object {
         const val MAX_POLL_ATTEMPTS = 20
-        const val NO_REDIRECT_PATH = "none"
     }
 
     override val isLoggedInObservable = BehaviorRelay.create<Boolean>().apply {
@@ -123,26 +107,19 @@ class SyncManagerImpl @Inject constructor(
         }
         if (result.success == true) {
             syncAccountManager.setEmail(newEmail)
-            eventHorizon.track(UserEmailUpdatedEvent)
         }
         return result
     }
 
     override suspend fun deleteAccount(): UserChangeResponse {
-        val result = getCacheTokenOrLogin { token ->
+        return getCacheTokenOrLogin { token ->
             syncServiceManager.deleteAccount(token)
         }
-        if (result.success == true) {
-            eventHorizon.track(UserAccountDeletedEvent)
-        }
-        return result
     }
 
     override suspend fun updatePassword(newPassword: String, oldPassword: String) {
         val response = getCacheTokenOrLogin { token ->
-            val response = syncServiceManager.updatePassword(newPassword, oldPassword, token)
-            eventHorizon.track(UserPasswordUpdatedEvent)
-            response
+            syncServiceManager.updatePassword(newPassword, oldPassword, token)
         }
         syncAccountManager.setRefreshToken(response.refreshToken)
         syncAccountManager.setAccessToken(response.accessToken)
@@ -199,8 +176,7 @@ class SyncManagerImpl @Inject constructor(
     override suspend fun loginWithGoogle(
         idToken: String,
         signInSource: SignInSource,
-        flow: OnboardingFlowType,
-    ): LoginResult = handleLogin(signInSource, LoginIdentity.Google, flow) {
+    ): LoginResult = handleLogin(signInSource, LoginIdentity.Google) {
         syncServiceManager.loginGoogle(idToken)
     }
 
@@ -252,32 +228,27 @@ class SyncManagerImpl @Inject constructor(
                 uuid = uuid,
                 isNewAccount = isNewAccount,
             )
-            trackSignIn(LoginResult.Success(result), signInSource, LoginIdentity.QrCode)
+            if (signInSource is SignInSource.UserInitiated && result.isNewAccount) {
+                notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Sync)
+            }
             LoginResult.Success(result)
         } catch (ex: HttpException) {
             val tokenError = ex.parseTokenErrorResponse(moshi)
-            val result = LoginResult.Failed(
+            LoginResult.Failed(
                 message = tokenError?.errorDescription ?: context.resources.getString(LR.string.error_login_failed),
                 messageId = tokenError?.error,
             )
-            if (tokenError?.error != "authorization_pending" && tokenError?.error != "expired_token") {
-                trackSignIn(result, signInSource, LoginIdentity.QrCode, isNewAccount)
-            }
-            result
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
             Timber.e(ex, "Device auth failed")
-            val result = exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.error_login_failed)
-            trackSignIn(result, signInSource, LoginIdentity.QrCode, isNewAccount)
-            result
+            exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.error_login_failed)
         }
     }
 
     private suspend fun handleLogin(
         signInSource: SignInSource,
         loginIdentity: LoginIdentity,
-        flow: OnboardingFlowType = OnboardingFlowType.Unknown,
         loginFunction: suspend () -> LoginTokenResponse,
     ): LoginResult {
         val loginResult = try {
@@ -289,7 +260,12 @@ class SyncManagerImpl @Inject constructor(
             exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.error_login_failed)
         }
 
-        trackSignIn(loginResult, signInSource, loginIdentity, flow = flow)
+        if (loginResult is LoginResult.Success &&
+            signInSource is SignInSource.UserInitiated &&
+            loginResult.result.isNewAccount
+        ) {
+            notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Sync)
+        }
 
         return loginResult
     }
@@ -298,7 +274,6 @@ class SyncManagerImpl @Inject constructor(
         email: String,
         password: String,
         signInSource: SignInSource.UserInitiated,
-        flow: OnboardingFlowType,
     ): LoginResult {
         val loginResult = try {
             val response = syncServiceManager.register(email = email, password = password)
@@ -308,7 +283,9 @@ class SyncManagerImpl @Inject constructor(
             Timber.e(ex, "Failed to create a Pocket Casts account")
             exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.server_login_unable_to_create_account)
         }
-        trackRegister(loginResult, signInSource, flow)
+        if (loginResult is LoginResult.Success) {
+            notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Sync)
+        }
         return loginResult
     }
 
@@ -316,7 +293,6 @@ class SyncManagerImpl @Inject constructor(
         try {
             val response = syncServiceManager.forgotPassword(email = email)
             if (response.success) {
-                eventHorizon.track(UserPasswordResetEvent)
                 onSuccess()
             } else {
                 onError(response.message)
@@ -583,94 +559,6 @@ class SyncManagerImpl @Inject constructor(
         }
         message = message ?: resources.getString(fallbackMessage)
         return LoginResult.Failed(message = message, messageId = messageId)
-    }
-
-    private suspend fun trackSignIn(
-        loginResult: LoginResult,
-        signInSource: SignInSource,
-        loginIdentity: LoginIdentity,
-        isNewAccount: Boolean = false,
-        flow: OnboardingFlowType = OnboardingFlowType.Unknown,
-    ) {
-        val event = when (loginResult) {
-            is LoginResult.Success -> {
-                when (signInSource) {
-                    SignInSource.WatchPhoneSync -> {
-                        UserSignedInWatchFromPhoneEvent
-                    }
-
-                    is SignInSource.UserInitiated -> {
-                        if (loginResult.result.isNewAccount) {
-                            notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Sync)
-                            UserAccountCreatedEvent(
-                                source = loginIdentity.analyticsValue,
-                                sourceInCode = signInSource.analyticsValue,
-                                redirectPath = NO_REDIRECT_PATH,
-                                flow = flow,
-                            )
-                        } else {
-                            UserSignedInEvent(
-                                source = loginIdentity.analyticsValue,
-                                sourceInCode = signInSource.analyticsValue,
-                                redirectPath = NO_REDIRECT_PATH,
-                            )
-                        }
-                    }
-                }
-            }
-
-            is LoginResult.Failed -> {
-                val errorCodeValue = loginResult.messageId ?: AnalyticsTracker.INVALID_OR_NULL_VALUE
-                when (signInSource) {
-                    SignInSource.WatchPhoneSync -> {
-                        UserSigninWatchFromPhoneFailedEvent(
-                            errorCode = errorCodeValue,
-                        )
-                    }
-
-                    is SignInSource.UserInitiated -> {
-                        if (isNewAccount) {
-                            UserAccountCreationFailedEvent(
-                                errorCode = errorCodeValue,
-                            )
-                        } else {
-                            UserSigninFailedEvent(
-                                source = loginIdentity.analyticsValue,
-                                sourceInCode = signInSource.analyticsValue,
-                                errorCode = errorCodeValue,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        eventHorizon.track(event)
-    }
-
-    private suspend fun trackRegister(
-        loginResult: LoginResult,
-        signInSource: SignInSource.UserInitiated,
-        flow: OnboardingFlowType,
-    ) {
-        val event = when (loginResult) {
-            is LoginResult.Success -> {
-                notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Sync)
-                UserAccountCreatedEvent(
-                    source = LoginIdentityType.Password,
-                    sourceInCode = signInSource.analyticsValue,
-                    redirectPath = NO_REDIRECT_PATH,
-                    flow = flow,
-                )
-            }
-
-            is LoginResult.Failed -> {
-                val errorCodeValue = loginResult.messageId ?: AnalyticsTracker.INVALID_OR_NULL_VALUE
-                UserAccountCreationFailedEvent(
-                    errorCode = errorCodeValue,
-                )
-            }
-        }
-        eventHorizon.track(event)
     }
 
     private suspend fun downloadTokens(

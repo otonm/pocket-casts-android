@@ -9,7 +9,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.toLiveData
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
@@ -42,34 +41,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.settings.util.TextResource
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBookmarksHelper
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectEpisodesHelper
-import com.automattic.eventhorizon.BookmarkShareTappedEvent
-import com.automattic.eventhorizon.BookmarksEmptyGoToHeadphoneSettingsEvent
-import com.automattic.eventhorizon.BookmarksGetBookmarksButtonTappedEvent
-import com.automattic.eventhorizon.BookmarksSortByChangedEvent
-import com.automattic.eventhorizon.EpisodeBulkArchivedEvent
-import com.automattic.eventhorizon.EpisodeBulkUnarchivedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PodcastRefreshType
-import com.automattic.eventhorizon.PodcastScreenFundingTappedEvent
-import com.automattic.eventhorizon.PodcastScreenNotificationsTappedEvent
-import com.automattic.eventhorizon.PodcastScreenPodrollInformationModelShownEvent
-import com.automattic.eventhorizon.PodcastScreenPodrollPodcastSubscribedEvent
-import com.automattic.eventhorizon.PodcastScreenPodrollPodcastTappedEvent
-import com.automattic.eventhorizon.PodcastScreenRefreshEpisodeListEvent
-import com.automattic.eventhorizon.PodcastScreenRefreshNewEpisodeFoundEvent
-import com.automattic.eventhorizon.PodcastScreenRefreshNoEpisodesFoundEvent
-import com.automattic.eventhorizon.PodcastScreenToggleArchivedEvent
-import com.automattic.eventhorizon.PodcastScreenYouMightLikeSubscribedEvent
-import com.automattic.eventhorizon.PodcastScreenYouMightLikeTappedEvent
-import com.automattic.eventhorizon.PodcastSubscribedEvent
-import com.automattic.eventhorizon.PodcastTabType
-import com.automattic.eventhorizon.PodcastUnsubscribedEvent
-import com.automattic.eventhorizon.PodcastsScreenEpisodeGroupingChangedEvent
-import com.automattic.eventhorizon.PodcastsScreenSortOrderChangedEvent
-import com.automattic.eventhorizon.PodcastsScreenTabTappedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.reactivex.Flowable
 import io.reactivex.Maybe
@@ -112,7 +87,6 @@ class PodcastViewModel @Inject constructor(
     private val castManager: CastManager,
     private val downloadQueue: DownloadQueue,
     private val userManager: UserManager,
-    private val eventHorizon: EventHorizon,
     private val bookmarkManager: BookmarkManager,
     private val bookmarkPlaybackTimeResolver: BookmarkPlaybackTimeResolver,
     private val bookmarkEpisodeResolver: BookmarkEpisodeResolver,
@@ -241,11 +215,6 @@ class PodcastViewModel @Inject constructor(
 
     fun onTabClicked(tab: PodcastTab) {
         multiSelectBookmarksHelper.closeMultiSelect()
-        eventHorizon.track(
-            PodcastsScreenTabTappedEvent(
-                value = tab.analyticsValue,
-            ),
-        )
         _uiState.value = (uiState.value as? UiState.Loaded)?.copy(showTab = tab)
     }
 
@@ -274,24 +243,12 @@ class PodcastViewModel @Inject constructor(
             it.isSubscribed = true
             podcast.value = it
             podcastManager.subscribeToPodcast(podcastUuid = it.uuid, sync = true)
-            eventHorizon.track(
-                PodcastSubscribedEvent(
-                    uuid = it.uuid,
-                    source = SourceView.PODCAST_SCREEN.analyticsValue,
-                ),
-            )
         }
     }
 
     fun unsubscribeFromPodcast() {
         podcast.value?.let {
             podcastManager.unsubscribeAsync(podcastUuid = it.uuid, SourceView.PODCAST_SCREEN)
-            eventHorizon.track(
-                PodcastUnsubscribedEvent(
-                    uuid = it.uuid,
-                    source = SourceView.PODCAST_SCREEN.analyticsValue,
-                ),
-            )
         }
     }
 
@@ -299,11 +256,6 @@ class PodcastViewModel @Inject constructor(
         launch {
             podcast.value?.let {
                 podcastManager.updateShowArchived(it, !it.showArchived)
-                eventHorizon.track(
-                    PodcastScreenToggleArchivedEvent(
-                        showArchived = !it.showArchived,
-                    ),
-                )
             }
         }
     }
@@ -313,12 +265,6 @@ class PodcastViewModel @Inject constructor(
             val p = podcast.value ?: return@launch
             val episodes = episodeManager.findEpisodesByPodcastOrdered(p)
             episodeManager.unarchiveAllInListBlocking(episodes)
-            eventHorizon.track(
-                EpisodeBulkUnarchivedEvent(
-                    count = episodes.size.toLong(),
-                    source = SourceView.PODCAST_SCREEN.analyticsValue,
-                ),
-            )
         }
     }
 
@@ -327,12 +273,6 @@ class PodcastViewModel @Inject constructor(
             val episodeState = uiState.value
             if (episodeState is UiState.Loaded) {
                 episodeManager.archiveAllInList(episodeState.episodes, playbackManager)
-                eventHorizon.track(
-                    EpisodeBulkArchivedEvent(
-                        count = episodeState.episodes.size.toLong(),
-                        source = SourceView.PODCAST_SCREEN.analyticsValue,
-                    ),
-                )
             }
         }
     }
@@ -354,11 +294,6 @@ class PodcastViewModel @Inject constructor(
         launch {
             podcast.value?.let {
                 podcastManager.updateEpisodesSortTypeBlocking(it, episodesSortType)
-                eventHorizon.track(
-                    PodcastsScreenSortOrderChangedEvent(
-                        sortOrder = episodesSortType.analyticsValue,
-                    ),
-                )
             }
         }
     }
@@ -367,21 +302,11 @@ class PodcastViewModel @Inject constructor(
         launch {
             podcast.value?.let {
                 podcastManager.updateGroupingBlocking(it, grouping)
-                eventHorizon.track(
-                    PodcastsScreenEpisodeGroupingChangedEvent(
-                        value = grouping.analyticsValue,
-                    ),
-                )
             }
         }
     }
 
     fun showNotifications(podcastUuid: String, show: Boolean) {
-        eventHorizon.track(
-            PodcastScreenNotificationsTappedEvent(
-                enabled = show,
-            ),
-        )
         viewModelScope.launch {
             if (!notificationHelper.hasNotificationsPermission()) {
                 _showNotificationSnack.emit(
@@ -424,12 +349,6 @@ class PodcastViewModel @Inject constructor(
         launch {
             val episodes = episodeManager.findEpisodesByPodcastOrdered(podcast).filter { it.isFinished }
             episodeManager.archiveAllInList(episodes, playbackManager)
-            eventHorizon.track(
-                EpisodeBulkArchivedEvent(
-                    count = episodes.size.toLong(),
-                    source = SourceView.PODCAST_SCREEN.analyticsValue,
-                ),
-            )
         }
     }
 
@@ -472,12 +391,6 @@ class PodcastViewModel @Inject constructor(
     fun changeSortOrder(order: BookmarksSortType) {
         if (order !is BookmarksSortTypeForPodcast) return
         settings.podcastBookmarksSortType.set(order, updateModifiedAt = true)
-        eventHorizon.track(
-            BookmarksSortByChangedEvent(
-                source = SourceView.PODCAST_SCREEN.analyticsValue,
-                sortOrder = order.analyticsValue,
-            ),
-        )
     }
 
     private var playJob: Job? = null
@@ -675,113 +588,31 @@ class PodcastViewModel @Inject constructor(
         }
     }
 
-    fun onBookmarkShare(podcastUuid: String, episodeUuid: String, source: SourceView) {
-        eventHorizon.track(
-            BookmarkShareTappedEvent(
-                source = source.analyticsValue,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
-    }
-
     suspend fun onRefreshPodcast(refreshType: RefreshType) {
         val podcast = podcast.value ?: return
-
-        eventHorizon.track(
-            PodcastScreenRefreshEpisodeListEvent(
-                podcastUuid = podcast.uuid,
-                action = refreshType.analyticsValue,
-            ),
-        )
 
         _refreshState.emit(RefreshState.Refreshing(refreshType))
         val newEpisodeFound = podcastManager.refreshPodcastFeed(podcast = podcast)
 
-        val event = if (newEpisodeFound) {
+        if (newEpisodeFound) {
             _refreshState.emit(RefreshState.NewEpisodeFound)
-            PodcastScreenRefreshNewEpisodeFoundEvent(
-                podcastUuid = podcast.uuid,
-                action = refreshType.analyticsValue,
-            )
         } else {
             _refreshState.emit(RefreshState.NoEpisodesFound)
-            PodcastScreenRefreshNoEpisodesFoundEvent(
-                podcastUuid = podcast.uuid,
-                action = refreshType.analyticsValue,
-            )
         }
-        eventHorizon.track(event)
     }
 
     private fun getCurrentTab() = (uiState.value as? UiState.Loaded)?.showTab ?: PodcastTab.EPISODES
 
-    fun onHeadsetSettingsClicked() {
-        eventHorizon.track(
-            BookmarksEmptyGoToHeadphoneSettingsEvent(
-                source = SourceView.PODCAST_SCREEN.analyticsValue,
-            ),
-        )
-    }
-
-    fun onGetBookmarksClicked() {
-        eventHorizon.track(
-            BookmarksGetBookmarksButtonTappedEvent(
-                source = SourceView.PODCAST_SCREEN.analyticsValue,
-            ),
-        )
-    }
-
-    fun onDonateClicked() {
-        eventHorizon.track(
-            PodcastScreenFundingTappedEvent(
-                podcastUuid = podcastUuid,
-            ),
-        )
-    }
-
-    fun onRecommendedPodcastSubscribeClicked(podcastUuid: String, listDate: String) {
+    fun onRecommendedPodcastSubscribeClicked(podcastUuid: String) {
         podcastManager.subscribeToPodcast(podcastUuid = podcastUuid, sync = true)
-        eventHorizon.track(
-            PodcastScreenYouMightLikeSubscribedEvent(
-                podcastUuid = podcastUuid,
-                listDatetime = listDate,
-            ),
-        )
-    }
-
-    fun onRecommendedPodcastClicked(podcastUuid: String, listDate: String) {
-        eventHorizon.track(
-            PodcastScreenYouMightLikeTappedEvent(
-                podcastUuid = podcastUuid,
-                listDatetime = listDate,
-            ),
-        )
     }
 
     fun onRecommendedRetryClicked() {
         recommendationsHandler.retry()
     }
 
-    fun onPodrollInformationModalShown() {
-        eventHorizon.track(PodcastScreenPodrollInformationModelShownEvent)
-    }
-
-    fun onPodrollPodcastClicked(podcastUuid: String) {
-        eventHorizon.track(
-            PodcastScreenPodrollPodcastTappedEvent(
-                podcastUuid = podcastUuid,
-            ),
-        )
-    }
-
     fun onPodrollPodcastSubscribeClicked(podcastUuid: String) {
         podcastManager.subscribeToPodcast(podcastUuid = podcastUuid, sync = true)
-        eventHorizon.track(
-            PodcastScreenPodrollPodcastSubscribedEvent(
-                podcastUuid = podcastUuid,
-            ),
-        )
     }
 
     fun onOpenNotificationSettingsClicked(activity: Activity) {
@@ -790,19 +621,15 @@ class PodcastViewModel @Inject constructor(
 
     enum class PodcastTab(
         @StringRes val labelResId: Int,
-        val analyticsValue: PodcastTabType,
     ) {
         EPISODES(
             labelResId = LR.string.episodes,
-            analyticsValue = PodcastTabType.Episodes,
         ),
         BOOKMARKS(
             labelResId = LR.string.bookmarks,
-            analyticsValue = PodcastTabType.Bookmarks,
         ),
         RECOMMENDATIONS(
             labelResId = LR.string.you_might_like,
-            analyticsValue = PodcastTabType.YouMightLike,
         ),
     }
 
@@ -836,15 +663,9 @@ class PodcastViewModel @Inject constructor(
         data object NoEpisodesFound : RefreshState()
     }
 
-    enum class RefreshType(
-        val analyticsValue: PodcastRefreshType,
-    ) {
-        PULL_TO_REFRESH(
-            analyticsValue = PodcastRefreshType.PullToRefresh,
-        ),
-        REFRESH_BUTTON(
-            analyticsValue = PodcastRefreshType.RefreshButton,
-        ),
+    enum class RefreshType {
+        PULL_TO_REFRESH,
+        REFRESH_BUTTON,
     }
 
     sealed interface SnackBarMessage {

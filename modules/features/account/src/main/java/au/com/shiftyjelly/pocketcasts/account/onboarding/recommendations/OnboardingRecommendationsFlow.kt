@@ -9,7 +9,6 @@ import androidx.navigation.navigation
 import au.com.shiftyjelly.pocketcasts.account.onboarding.import.OnboardingImportFlow
 import au.com.shiftyjelly.pocketcasts.account.onboarding.import.OnboardingImportFlow.importFlowGraph
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -23,7 +22,6 @@ object OnboardingRecommendationsFlow {
 
     fun NavGraphBuilder.onboardingRecommendationsFlowGraph(
         theme: Theme.ThemeType,
-        flow: OnboardingFlow,
         onBackPress: () -> Unit,
         onComplete: () -> Unit,
         navController: NavController,
@@ -33,12 +31,11 @@ object OnboardingRecommendationsFlow {
             route = this@OnboardingRecommendationsFlow.ROUTE,
             startDestination = INTERESTS,
         ) {
-            importFlowGraph(theme, navController, flow, onUpdateSystemBars)
+            importFlowGraph(theme, navController, onUpdateSystemBars)
 
             composable(INTERESTS) {
                 OnboardingInterestsPage(
                     theme = theme,
-                    flow = flow,
                     onBackPress = { navController.popBackStack() },
                     onShowRecommendations = { navController.navigate(RECOMMENDATIONS) },
                     onUpdateSystemBars = onUpdateSystemBars,
@@ -48,7 +45,6 @@ object OnboardingRecommendationsFlow {
             composable(RECOMMENDATIONS) {
                 OnboardingRecommendationsStartPage(
                     theme = theme,
-                    flow = flow,
                     onImportClick = { navController.navigate(OnboardingImportFlow.ROUTE) },
                     onSearch = with(LocalContext.current) {
                         {

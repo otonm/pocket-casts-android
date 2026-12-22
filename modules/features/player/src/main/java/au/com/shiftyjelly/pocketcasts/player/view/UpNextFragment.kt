@@ -30,7 +30,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.setContentWithViewCompositionStrategy
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
@@ -49,6 +48,7 @@ import au.com.shiftyjelly.pocketcasts.ui.helper.NavigationBarColor
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.findParcelable
 import au.com.shiftyjelly.pocketcasts.utils.extensions.hideShadow
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
@@ -66,20 +66,10 @@ import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeActionViewModel
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowActions
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeSource
 import au.com.shiftyjelly.pocketcasts.views.swipe.handleAction
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UpNextDiscoverButtonTappedEvent
-import com.automattic.eventhorizon.UpNextMultiSelectEnteredEvent
-import com.automattic.eventhorizon.UpNextMultiSelectExitedEvent
-import com.automattic.eventhorizon.UpNextQueueReorderedEvent
-import com.automattic.eventhorizon.UpNextReorderDirectionType.Down
-import com.automattic.eventhorizon.UpNextReorderDirectionType.Up
-import com.automattic.eventhorizon.UpNextSelectAllTappedEvent
-import com.automattic.eventhorizon.UpNextShownEvent
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import javax.inject.Inject
-import kotlin.math.abs
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.rx2.asFlow
 import kotlinx.parcelize.Parcelize
@@ -96,8 +86,6 @@ class UpNextFragment :
     TopScrollable {
     companion object {
         const val NEW_INSTANCE_KEY = "new_instance_key"
-
-        private const val UP_NEXT_ADAPTER_POSITION = 2
 
         fun newInstance(
             source: UpNextSource,
@@ -128,9 +116,6 @@ class UpNextFragment :
     lateinit var multiSelectHelper: MultiSelectEpisodesHelper
 
     @Inject
-    lateinit var eventHorizon: EventHorizon
-
-    @Inject
     lateinit var swipeRowActionsFactory: SwipeRowActions.Factory
 
     lateinit var adapter: UpNextAdapter
@@ -146,7 +131,6 @@ class UpNextFragment :
     )
 
     private var userRearrangingFrom: Int? = null
-    private var userDraggingStart: Int? = null
     private var playingEpisodeAtStartOfDrag: String? = null
 
     private var realBinding: FragmentUpnextBinding? = null
@@ -171,23 +155,11 @@ class UpNextFragment :
 
     val multiSelectListener = object : MultiSelectHelper.Listener<BaseEpisode> {
         override fun multiSelectSelectAll() {
-            eventHorizon.track(
-                UpNextSelectAllTappedEvent(
-                    selectAll = true,
-                    source = requiredArgs.source.analyticsValue,
-                ),
-            )
             multiSelectHelper.selectAllInList(upNextEpisodes)
             adapter.notifyDataSetChanged()
         }
 
         override fun multiSelectSelectNone() {
-            eventHorizon.track(
-                UpNextSelectAllTappedEvent(
-                    selectAll = false,
-                    source = requiredArgs.source.analyticsValue,
-                ),
-            )
             multiSelectHelper.deselectAllInList(upNextEpisodes)
             adapter.notifyDataSetChanged()
         }
@@ -237,13 +209,6 @@ class UpNextFragment :
         val binding = FragmentUpnextBinding.inflate(themedInflater, container, false).also {
             realBinding = it
         }
-        if (requiredArgs.source == UpNextSource.UP_NEXT_TAB) {
-            eventHorizon.track(
-                UpNextShownEvent(
-                    source = requiredArgs.source.analyticsValue,
-                ),
-            )
-        }
 
         binding.emptyUpNextView.setContentWithViewCompositionStrategy {
             val upNextState by remember {
@@ -286,8 +251,6 @@ class UpNextFragment :
             listener = this,
             multiSelectHelper = multiSelectHelper,
             fragmentManager = childFragmentManager,
-            eventHorizon = eventHorizon,
-            upNextSource = requiredArgs.source,
             settings = settings,
             playbackManager = playbackManager,
             swipeRowActionsFactory = swipeRowActionsFactory,
@@ -306,7 +269,6 @@ class UpNextFragment :
                 upNextViewModel.onSortClick()
                 showSortDialog()
             },
-            onSortTooltipShown = upNextViewModel::onSortTooltipShown,
             onSortTooltipTapped = upNextViewModel::onSortTooltipTapped,
         )
         adapter.theme = overrideTheme
@@ -341,7 +303,7 @@ class UpNextFragment :
             } else {
                 NavigationIcon.None
             },
-            chromeCastButton = ChromeCastButton.Shown(chromeCastAnalytics),
+            chromeCastButton = ChromeCastButton.Shown,
             onNavigationClick = { close() },
             toolbarColors = null,
         )
@@ -422,20 +384,6 @@ class UpNextFragment :
 
             multiSelectToolbar.isVisible = isMultiSelecting
             toolbar.isVisible = !isMultiSelecting
-
-            /* Track only if not embedded. If it is an embedded fragment, then track only when in expanded state */
-            if (!requiredArgs.isEmbedded || isEmbeddedExpanded()) {
-                val event = if (isMultiSelecting) {
-                    UpNextMultiSelectEnteredEvent(
-                        source = requiredArgs.source.analyticsValue,
-                    )
-                } else {
-                    UpNextMultiSelectExitedEvent(
-                        source = requiredArgs.source.analyticsValue,
-                    )
-                }
-                eventHorizon.track(event)
-            }
 
             multiSelectToolbar.setNavigationIcon(IR.drawable.ic_arrow_back)
 
@@ -526,9 +474,6 @@ class UpNextFragment :
         }
     }
 
-    private fun isEmbeddedExpanded() = requiredArgs.isEmbedded &&
-        (parentFragment as? PlayerContainerFragment)?.upNextBottomSheetBehavior?.state == BottomSheetBehavior.STATE_EXPANDED
-
     override fun onClearUpNext() {
         playerViewModel.clearUpNext(context = requireContext(), upNextSource = requiredArgs.source)
             .showClearUpNextConfirmationDialog(parentFragmentManager, tag = "up_next_clear_dialog")
@@ -540,11 +485,6 @@ class UpNextFragment :
         } else if (requiredArgs.source == UpNextSource.MINI_PLAYER) {
             close()
         }
-        eventHorizon.track(
-            UpNextDiscoverButtonTappedEvent(
-                source = requiredArgs.source.analyticsValue,
-            ),
-        )
         (activity as FragmentHostListener).openTab(VR.id.navigation_discover)
     }
 
@@ -552,7 +492,6 @@ class UpNextFragment :
         val itemTouchHelper = itemTouchHelper ?: return
         itemTouchHelper.startDrag(viewHolder)
         viewHolder.setIsRecyclable(false)
-        userDraggingStart = viewHolder.bindingAdapterPosition
     }
 
     override fun onEpisodeActionsClick(episodeUuid: String, podcastUuid: String?) {
@@ -614,21 +553,7 @@ class UpNextFragment :
             }
         }
 
-        userDraggingStart?.let { dragStartPosition ->
-            if (position != userDraggingStart) {
-                eventHorizon.track(
-                    UpNextQueueReorderedEvent(
-                        slots = abs(position.minus(dragStartPosition)).toLong(),
-                        direction = if (position > dragStartPosition) Down else Up,
-                        isNext = position == UP_NEXT_ADAPTER_POSITION,
-                        source = requiredArgs.source.analyticsValue,
-                    ),
-                )
-            }
-        }
-
         userRearrangingFrom = null
-        userDraggingStart = null
         playingEpisodeAtStartOfDrag = null
     }
 

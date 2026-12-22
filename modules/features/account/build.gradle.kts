@@ -38,7 +38,6 @@ dependencies {
     api(projects.modules.services.coroutines)
     api(projects.modules.features.search)
     api(projects.modules.features.settings)
-    api(projects.modules.services.analytics)
     api(projects.modules.services.compose)
     api(projects.modules.services.model)
     api(projects.modules.services.preferences)
@@ -101,5 +100,4 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 }

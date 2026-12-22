@@ -35,16 +35,9 @@ import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerSleepTimerCancelledEvent
-import com.automattic.eventhorizon.PlayerSleepTimerEnabledEvent
-import com.automattic.eventhorizon.PlayerSleepTimerExtendedEvent
-import com.automattic.eventhorizon.PlayerSleepTimerSettingsTappedEvent
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -58,9 +51,6 @@ import au.com.shiftyjelly.pocketcasts.views.R as VR
 class SleepFragment :
     BaseDialogFragment(),
     SleepListener {
-
-    @Inject
-    lateinit var eventHorizon: EventHorizon
 
     override val statusBarIconColor = StatusBarIconColor.Light
 
@@ -170,11 +160,6 @@ class SleepFragment :
 
     override fun onEndOfEpisodeClick() {
         val episodes = viewModel.getSleepEndOfEpisodes()
-        eventHorizon.track(
-            PlayerSleepTimerEnabledEvent(
-                numberOfEpisodes = episodes.toLong(),
-            ),
-        )
         startTimerEndOfEpisode(episodes = episodes)
     }
 
@@ -184,11 +169,6 @@ class SleepFragment :
 
     override fun onEndOfChapterClick() {
         val chapters = viewModel.getSleepEndOfChapters()
-        eventHorizon.track(
-            PlayerSleepTimerEnabledEvent(
-                numberOfChapters = chapters.toLong(),
-            ),
-        )
         startTimerEndOfChapter(chapters = chapters)
     }
 
@@ -198,7 +178,6 @@ class SleepFragment :
 
     override fun onSettingsClick() {
         close()
-        eventHorizon.track(PlayerSleepTimerSettingsTappedEvent)
         val fragment = PlaybackSettingsFragment().apply {
             arguments = Bundle().apply {
                 putBoolean(SCROLL_TO_SLEEP_TIMER, true)
@@ -219,21 +198,11 @@ class SleepFragment :
 
     override fun onExtendEndOfEpisodeClick() {
         val episodesAmountToExtend = 1
-        eventHorizon.track(
-            PlayerSleepTimerExtendedEvent(
-                numberOfEpisodes = episodesAmountToExtend.toLong(),
-            ),
-        )
         startTimerEndOfEpisode(episodes = episodesAmountToExtend)
     }
 
     override fun onExtendEndOfChapterClick() {
         val chaptersAmountToExtend = 1
-        eventHorizon.track(
-            PlayerSleepTimerExtendedEvent(
-                numberOfChapters = chaptersAmountToExtend.toLong(),
-            ),
-        )
         startTimerEndOfChapter(chapters = chaptersAmountToExtend)
     }
 
@@ -241,29 +210,14 @@ class SleepFragment :
 
     private fun addExtra5minute() {
         viewModel.sleepTimerAddExtraMins(mins = 5)
-        eventHorizon.track(
-            PlayerSleepTimerExtendedEvent(
-                seconds = 5.minutes.inWholeSeconds,
-            ),
-        )
     }
 
     private fun addExtra1minute() {
         viewModel.sleepTimerAddExtraMins(mins = 1)
-        eventHorizon.track(
-            PlayerSleepTimerExtendedEvent(
-                seconds = 1.minutes.inWholeSeconds,
-            ),
-        )
     }
 
     private fun startCustomTimer() {
         viewModel.sleepTimerAfter(mins = viewModel.sleepCustomTimeInMinutes)
-        eventHorizon.track(
-            PlayerSleepTimerEnabledEvent(
-                seconds = viewModel.sleepCustomTimeInMinutes.minutes.inWholeSeconds,
-            ),
-        )
         close()
     }
 
@@ -317,17 +271,11 @@ class SleepFragment :
 
     private fun startTimer(mins: Int) {
         viewModel.sleepTimerAfter(mins = mins)
-        eventHorizon.track(
-            PlayerSleepTimerEnabledEvent(
-                seconds = mins.minutes.inWholeSeconds,
-            ),
-        )
         close()
     }
 
     private fun cancelTimer() {
         viewModel.cancelSleepTimer()
-        eventHorizon.track(PlayerSleepTimerCancelledEvent)
         close()
     }
 

@@ -29,7 +29,6 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -50,14 +49,13 @@ import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.utils.Optional
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.extensions.getLaunchActivityPendingIntent
 import au.com.shiftyjelly.pocketcasts.utils.extensions.roundedSpeed
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlaybackServiceType
 import io.reactivex.Observable
 import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.disposables.CompositeDisposable
@@ -108,8 +106,6 @@ class MediaSessionManager(
     val playlistManager: PlaylistManager,
     val settings: Settings,
     val context: Context,
-    val eventHorizon: EventHorizon,
-    val errorReporter: PlaybackServiceErrorReporter,
     val bookmarkManager: BookmarkManager,
     val browseTreeProvider: BrowseTreeProvider,
     private val applicationScope: CoroutineScope,
@@ -197,7 +193,6 @@ class MediaSessionManager(
         episodeManager = episodeManager,
         playlistManager = playlistManager,
         settings = settings,
-        eventHorizon = eventHorizon,
         scopeProvider = { scope },
         source = source,
         onSearchFailed = { message ->
@@ -393,11 +388,9 @@ class MediaSessionManager(
             },
             onPlayMediaItem = ::playMediaItem,
             onSeekTo = { positionMs ->
-                val sourceView = media3RequestSource()
                 scope.launch {
                     commandMutex.withLock {
                         playbackManager.seekToTimeMsSuspend(positionMs.toInt())
-                        playbackManager.trackPlaybackSeek(positionMs.toInt(), sourceView)
                     }
                 }
             },
@@ -567,11 +560,9 @@ class MediaSessionManager(
                 scope.launch { commandMutex.withLock { playbackManager.pauseSuspend(sourceView = sourceView) } }
             },
             onSeekTo = { ms ->
-                val sourceView = media3RequestSource()
                 scope.launch {
                     commandMutex.withLock {
                         playbackManager.seekToTimeMsSuspend(ms.toInt())
-                        playbackManager.trackPlaybackSeek(ms.toInt(), sourceView)
                     }
                 }
             },
@@ -682,20 +673,7 @@ class MediaSessionManager(
             context.startService(Intent().setComponent(component))
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Failed to start ${component.className}: $e")
-            trackServiceStartFailed(component, e)
         }
-    }
-
-    private fun trackServiceStartFailed(component: ComponentName, error: Throwable) {
-        errorReporter.trackServiceStartFailed(
-            service = if (component.className == LegacyPlaybackService::class.java.name) {
-                PlaybackServiceType.Legacy
-            } else {
-                PlaybackServiceType.Media3
-            },
-            error = error,
-            source = playbackManager.lastPlaybackSource,
-        )
     }
 
     private fun startServiceForeground(context: Context, component: ComponentName): ForegroundStart {
@@ -706,7 +684,6 @@ class MediaSessionManager(
             ForegroundStart.Unconfirmed
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Failed to start foreground service ${component.className}: $e")
-            trackServiceStartFailed(component, e)
             setServiceForeground(false)
             ForegroundStart.Refused
         }
@@ -1504,13 +1481,13 @@ class MediaSessionManager(
             }
         }
 
-        private fun onAddBookmark(fromMediaAction: Boolean) {
+        private fun onAddBookmark() {
             logEvent("add bookmark")
             scope.launch(Dispatchers.Main) {
                 try {
                     val isAndroidAuto = Util.isAndroidAutoConnectedFlow(context).first()
                     // Serialized so a double tap finds the first bookmark instead of adding a duplicate.
-                    commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto, fromMediaAction) }
+                    commandMutex.withLock { bookmarkHelper.handleAddBookmarkAction(context, isAndroidAuto) }
                 } catch (e: Exception) {
                     Timber.e(e, "Add bookmark failed")
                 }
@@ -1548,7 +1525,7 @@ class MediaSessionManager(
 
         private fun handleMediaButtonAction(action: HeadphoneAction) {
             when (action) {
-                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark(fromMediaAction = false)
+                HeadphoneAction.ADD_BOOKMARK -> onAddBookmark()
 
                 HeadphoneAction.SKIP_FORWARD -> {
                     val sourceView = mediaButtonSource
@@ -1688,7 +1665,7 @@ class MediaSessionManager(
                     playbackManager.playNextInQueue()
                 }
 
-                APP_ACTION_ADD_BOOKMARK -> onAddBookmark(fromMediaAction = true)
+                APP_ACTION_ADD_BOOKMARK -> onAddBookmark()
             }
         }
 
@@ -1707,10 +1684,8 @@ class MediaSessionManager(
 
         override fun onSeekTo(pos: Long) {
             logEvent("seek to $pos")
-            val sourceView = currentSource()
             enqueueCommand("seek to $pos") {
                 playbackManager.seekToTimeMsSuspend(pos.toInt())
-                playbackManager.trackPlaybackSeek(pos.toInt(), sourceView)
             }
         }
     }

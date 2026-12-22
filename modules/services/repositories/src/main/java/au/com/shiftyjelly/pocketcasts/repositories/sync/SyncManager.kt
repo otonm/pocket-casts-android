@@ -26,7 +26,6 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.UserChangeResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.history.HistoryYearResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceAuthorizeResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.ExchangeSonosResponse
-import com.automattic.eventhorizon.OnboardingFlowType
 import com.jakewharton.rxrelay2.BehaviorRelay
 import com.pocketcasts.service.api.BookmarksResponse
 import com.pocketcasts.service.api.EpisodesResponse
@@ -63,11 +62,9 @@ interface SyncManager : NamedSettingsCaller {
     fun emailFlow(): Flow<String?>
     suspend fun signOut(action: suspend () -> Unit = {})
 
-    /** [flow] is the onboarding flow reported on `user_account_created` when this creates an account. */
     suspend fun loginWithGoogle(
         idToken: String,
         signInSource: SignInSource,
-        flow: OnboardingFlowType = OnboardingFlowType.Unknown,
     ): LoginResult
     suspend fun loginWithEmailAndPassword(email: String, password: String, signInSource: SignInSource): LoginResult
     suspend fun loginWithToken(token: RefreshToken, loginIdentity: LoginIdentity, signInSource: SignInSource): LoginResult
@@ -85,7 +82,6 @@ interface SyncManager : NamedSettingsCaller {
         email: String,
         password: String,
         signInSource: SignInSource.UserInitiated,
-        flow: OnboardingFlowType = OnboardingFlowType.Unknown,
     ): LoginResult
     suspend fun forgotPassword(email: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     suspend fun getAccessToken(account: Account): AccessToken

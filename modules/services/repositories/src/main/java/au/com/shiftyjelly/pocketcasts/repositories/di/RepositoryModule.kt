@@ -2,18 +2,12 @@ package au.com.shiftyjelly.pocketcasts.repositories.di
 
 import android.content.Context
 import androidx.work.WorkerFactory
-import au.com.shiftyjelly.pocketcasts.analytics.AccountStatusInfo
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsListener
-import au.com.shiftyjelly.pocketcasts.crashlogging.CrashReportPermissionCheck
-import au.com.shiftyjelly.pocketcasts.crashlogging.ObserveUser
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
 import au.com.shiftyjelly.pocketcasts.payment.PurchaseApprover
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.SettingsImpl
 import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManager
 import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManagerImpl
-import au.com.shiftyjelly.pocketcasts.repositories.analytics.AnalyticsLiveDebugListener
-import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewAnalyticsListener
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
@@ -69,12 +63,9 @@ import au.com.shiftyjelly.pocketcasts.repositories.search.ImprovedSearchManager
 import au.com.shiftyjelly.pocketcasts.repositories.search.ImprovedSearchManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManagerImpl
-import au.com.shiftyjelly.pocketcasts.repositories.stats.PersistentPlaybackStatsCollector
-import au.com.shiftyjelly.pocketcasts.repositories.stats.PlaybackStatsCollector
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.MockAwarePurchaseApprover
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManagerImpl
-import au.com.shiftyjelly.pocketcasts.repositories.sync.AccountManagerStatusInfo
 import au.com.shiftyjelly.pocketcasts.repositories.sync.PodcastRefresher
 import au.com.shiftyjelly.pocketcasts.repositories.sync.PodcastRefresherImpl
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncAccountManager
@@ -88,15 +79,12 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptParser
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.WebVttParser
-import au.com.shiftyjelly.pocketcasts.repositories.user.ObserveTrackableUser
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManagerImpl
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserSettingsCrashReportPermission
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManagerImpl
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.RemoteConfigFetchSettings
 import com.google.android.play.core.review.ReviewManager
 import com.google.android.play.core.review.ReviewManagerFactory
 import com.squareup.moshi.Moshi
@@ -107,7 +95,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
-import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 
 @Module
@@ -121,9 +108,6 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun providesSettings(settingsImpl: SettingsImpl): Settings
-
-    @Binds
-    abstract fun provideRemoteConfigFetchSettings(settings: Settings): RemoteConfigFetchSettings
 
     @Binds
     @Singleton
@@ -144,10 +128,6 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun providesSyncAccountManager(syncAccountManagerImpl: SyncAccountManagerImpl): SyncAccountManager
-
-    @Binds
-    @Singleton
-    abstract fun providesAccountStatusInfo(accountManagerStatusInfo: AccountManagerStatusInfo): AccountStatusInfo
 
     @Binds
     @Singleton
@@ -220,12 +200,6 @@ abstract class RepositoryModule {
     abstract fun provideAlternateEnclosureManager(impl: AlternateEnclosureManagerImpl): AlternateEnclosureManager
 
     @Binds
-    abstract fun provideObserveUser(observeTrackableUser: ObserveTrackableUser): ObserveUser
-
-    @Binds
-    abstract fun provideCrashReportPermissionCheck(userSettingsCrashReportPermission: UserSettingsCrashReportPermission): CrashReportPermissionCheck
-
-    @Binds
     abstract fun provideExternalDataManager(externalDataManagerImpl: ExternalDataManagerImpl): ExternalDataManager
 
     @Binds
@@ -265,21 +239,10 @@ abstract class RepositoryModule {
     abstract fun provideAppReviewManager(appReviewManagerImpl: AppReviewManagerImpl): AppReviewManager
 
     @Binds
-    @IntoSet
-    abstract fun provideAppReviewAnalyticsListener(appReviewAnalyticsListener: AppReviewAnalyticsListener): AnalyticsListener
-
-    @Binds
-    @IntoSet
-    abstract fun provideAnalyticsLiveDebugListener(listener: AnalyticsLiveDebugListener): AnalyticsListener
-
-    @Binds
     abstract fun provideDownloadQueue(manager: DownloadManager): DownloadQueue
 
     @Binds
     abstract fun provideDownloadStatusObserver(manager: DownloadManager): DownloadStatusObserver
-
-    @Binds
-    abstract fun providePlaybackStatsCollector(collector: PersistentPlaybackStatsCollector): PlaybackStatsCollector
 
     companion object {
         @Provides

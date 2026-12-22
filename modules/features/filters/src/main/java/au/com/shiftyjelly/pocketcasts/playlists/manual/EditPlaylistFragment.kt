@@ -40,10 +40,7 @@ internal class EditPlaylistFragment : BaseFragment() {
                 episodes = viewModel.episodes,
                 useEpisodeArtwork = viewModel.useEpisodeArtwork.collectAsState(false).value,
                 onDeleteEpisode = { episode ->
-                    viewModel.deleteEpisode(
-                        episode.uuid,
-                        episode.podcastUuid,
-                    )
+                    viewModel.deleteEpisode(episode.uuid)
                 },
                 onReorderEpisodes = viewModel::updateEpisodesOrder,
                 onClickBack = {

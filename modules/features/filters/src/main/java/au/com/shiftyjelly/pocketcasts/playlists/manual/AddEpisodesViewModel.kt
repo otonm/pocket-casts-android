@@ -11,13 +11,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.ManualPlaylist
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
-import com.automattic.eventhorizon.EpisodeAddedToListEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FilterAddEpisodesEpisodeTappedEvent
-import com.automattic.eventhorizon.FilterAddEpisodesFolderTappedEvent
-import com.automattic.eventhorizon.FilterAddEpisodesPodcastTappedEvent
-import com.automattic.eventhorizon.FilterAddEpisodesShownEvent
-import com.automattic.eventhorizon.PlaylistAddEpisodeSourceType
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -44,7 +37,6 @@ import kotlinx.coroutines.launch
 class AddEpisodesViewModel @AssistedInject constructor(
     private val playlistManager: PlaylistManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     @Assisted private val playlistUuid: String,
 ) : ViewModel() {
     val homeSearchState = SearchFieldState()
@@ -121,39 +113,6 @@ class AddEpisodesViewModel @AssistedInject constructor(
                 }
             }
             flow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 300, replayExpirationMillis = 300), initialValue = null)
-        }
-    }
-
-    fun trackScreenShown() {
-        eventHorizon.track(FilterAddEpisodesShownEvent)
-    }
-
-    fun trackFolderTapped() {
-        eventHorizon.track(FilterAddEpisodesFolderTappedEvent)
-    }
-
-    fun trackPodcastTapped() {
-        eventHorizon.track(FilterAddEpisodesPodcastTappedEvent)
-    }
-
-    fun trackEpisodeTapped(episode: PodcastEpisode) {
-        val playlist = uiState.value?.playlist ?: return
-        val isPlaylistFull = playlist.metadata.totalEpisodeCount >= PlaylistManager.MANUAL_PLAYLIST_EPISODE_LIMIT
-        eventHorizon.track(
-            FilterAddEpisodesEpisodeTappedEvent(
-                isPlaylistFull = isPlaylistFull,
-            ),
-        )
-        if (!isPlaylistFull) {
-            eventHorizon.track(
-                EpisodeAddedToListEvent(
-                    source = PlaylistAddEpisodeSourceType.PlaylistEditor,
-                    playlistName = playlist.title,
-                    playlistUuid = playlist.uuid,
-                    episodeUuid = episode.uuid,
-                    podcastUuid = episode.podcastUuid,
-                ),
-            )
         }
     }
 

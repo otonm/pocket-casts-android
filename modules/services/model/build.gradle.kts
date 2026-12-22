@@ -22,7 +22,6 @@ dependencies {
     ksp(libs.room.compiler)
 
     api(libs.billing.ktx)
-    api(libs.eventhorizon)
     api(libs.moshi)
     api(libs.okhttp)
     api(libs.room)

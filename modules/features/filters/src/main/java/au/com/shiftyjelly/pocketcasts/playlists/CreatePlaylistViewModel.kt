@@ -9,13 +9,9 @@ import au.com.shiftyjelly.pocketcasts.coroutines.flow.combine
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.PlaylistEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.PlaylistEpisodeSortType
-import au.com.shiftyjelly.pocketcasts.models.type.SmartRules
 import au.com.shiftyjelly.pocketcasts.models.type.SmartRules.DownloadStatusRule
-import au.com.shiftyjelly.pocketcasts.models.type.SmartRules.EpisodeDurationRule
 import au.com.shiftyjelly.pocketcasts.models.type.SmartRules.MediaTypeRule
-import au.com.shiftyjelly.pocketcasts.models.type.SmartRules.PodcastsRule
 import au.com.shiftyjelly.pocketcasts.models.type.SmartRules.ReleaseDateRule
-import au.com.shiftyjelly.pocketcasts.models.type.SmartRules.StarredRule
 import au.com.shiftyjelly.pocketcasts.playlists.smart.AppliedRules
 import au.com.shiftyjelly.pocketcasts.playlists.smart.RuleType
 import au.com.shiftyjelly.pocketcasts.playlists.smart.RulesBuilder
@@ -25,12 +21,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration.Ele
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.Playlist.Type
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.SmartPlaylistDraft
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FilterCreateAsManualPlaylistTappedEvent
-import com.automattic.eventhorizon.FilterCreateAsSmartPlaylistTappedEvent
-import com.automattic.eventhorizon.FilterCreateCancelledEvent
-import com.automattic.eventhorizon.FilterCreateShownEvent
-import com.automattic.eventhorizon.FilterCreatedEvent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -48,7 +38,6 @@ class CreatePlaylistViewModel @AssistedInject constructor(
     private val playlistManager: PlaylistManager,
     rulesEditorFactory: SmartRulesEditor.Factory,
     settings: Settings,
-    private val eventHorizon: EventHorizon,
     @Assisted initialPlaylistTitle: String,
 ) : ViewModel() {
     private val _createdPlaylist = CompletableDeferred<PlaylistCreated>(viewModelScope.coroutineContext[Job])
@@ -173,7 +162,6 @@ class CreatePlaylistViewModel @AssistedInject constructor(
         )
         viewModelScope.launch {
             val playlistUuid = playlistManager.createSmartPlaylist(draft)
-            trackPlaylistCreated(rules)
             _createdPlaylist.complete(PlaylistCreated(playlistUuid, Type.Smart))
         }
     }
@@ -186,44 +174,8 @@ class CreatePlaylistViewModel @AssistedInject constructor(
         isCreationTriggered = true
         viewModelScope.launch {
             val playlistUuid = playlistManager.createManualPlaylist(sanitizedName)
-            trackPlaylistCreated(rules = null)
             _createdPlaylist.complete(PlaylistCreated(playlistUuid, Type.Manual))
         }
-    }
-
-    fun trackCreatePlaylistShown() {
-        eventHorizon.track(FilterCreateShownEvent)
-    }
-
-    fun trackCreatePlaylistCancelled() {
-        eventHorizon.track(FilterCreateCancelledEvent)
-    }
-
-    fun trackCreateManualPlaylist() {
-        eventHorizon.track(FilterCreateAsManualPlaylistTappedEvent)
-    }
-
-    fun trackCreateSmartPlaylist() {
-        eventHorizon.track(FilterCreateAsSmartPlaylistTappedEvent)
-    }
-
-    fun trackPlaylistCreated(rules: SmartRules?) {
-        eventHorizon.track(
-            FilterCreatedEvent(
-                episodeStatusInProgress = rules?.episodeStatus?.inProgress,
-                episodeStatusPlayed = rules?.episodeStatus?.completed,
-                episodeStatusUnplayed = rules?.episodeStatus?.unplayed,
-                downloaded = rules?.downloadStatus?.let { it == DownloadStatusRule.Any || it == DownloadStatusRule.Downloaded },
-                notDownloaded = rules?.downloadStatus?.let { it == DownloadStatusRule.Any || it == DownloadStatusRule.NotDownloaded },
-                mediaType = rules?.mediaType?.analyticsValue,
-                releaseDate = rules?.releaseDate?.analyticsValue,
-                starred = rules?.starred?.let { it == StarredRule.Starred },
-                allPodcasts = rules?.podcasts?.let { it is PodcastsRule.Any },
-                duration = rules?.episodeDuration?.let { it is EpisodeDurationRule.Constrained },
-                durationLongerThan = (rules?.episodeDuration as? EpisodeDurationRule.Constrained)?.longerThan?.inWholeMinutes,
-                durationShorterThan = (rules?.episodeDuration as? EpisodeDurationRule.Constrained)?.shorterThan?.inWholeMinutes,
-            ),
-        )
     }
 
     data class UiState(

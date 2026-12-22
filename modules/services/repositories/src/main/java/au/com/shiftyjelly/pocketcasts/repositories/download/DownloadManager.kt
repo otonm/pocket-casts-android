@@ -12,8 +12,6 @@ import androidx.work.WorkManager
 import androidx.work.impl.WorkManagerImpl
 import androidx.work.impl.constraints.ConstraintListener
 import androidx.work.impl.constraints.trackers.ConstraintTracker
-import au.com.shiftyjelly.pocketcasts.analytics.EpisodeDownloadError
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.db.dao.TranscriptDao
@@ -29,17 +27,9 @@ import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintRefere
 import au.com.shiftyjelly.pocketcasts.utils.FileUtil
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.Power
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.toUuidOrNull
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EpisodeBulkDownloadCancelledEvent
-import com.automattic.eventhorizon.EpisodeBulkDownloadDeletedEvent
-import com.automattic.eventhorizon.EpisodeBulkDownloadQueuedEvent
-import com.automattic.eventhorizon.EpisodeDownloadCancelledEvent
-import com.automattic.eventhorizon.EpisodeDownloadDeletedEvent
-import com.automattic.eventhorizon.EpisodeDownloadFailedEvent
-import com.automattic.eventhorizon.EpisodeDownloadFinishedEvent
-import com.automattic.eventhorizon.EpisodeDownloadQueuedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.Clock
@@ -73,7 +63,6 @@ class DownloadManager @Inject constructor(
     settings: Settings,
     clock: Clock,
     progressCache: DownloadProgressCache,
-    eventHorizon: EventHorizon,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope,
 ) : DownloadQueue,
@@ -82,7 +71,7 @@ class DownloadManager @Inject constructor(
 
     private val downloadDao = EpisodeDownloadDao(appDatabase, clock)
 
-    private val analytics = DownloadAnalytics(eventHorizon)
+    private val analytics = DownloadAnalytics()
 
     private val prerequisitesProvider = DownloadPrerequisitesProvider(context)
 
@@ -432,7 +421,7 @@ private class DownloadStatusController(
             )
         }
 
-        val results = DownloadWorkResults(infos.size, context)
+        val results = DownloadWorkResults(infos.size)
         downloadDao.withTransaction {
             workUpdates.forEach { (info, update) ->
                 val isStatusUpdated = updateDownloadStatus(info.episodeUuid, update)
@@ -525,47 +514,20 @@ private class DownloadStatusController(
         }
     }
 
-    private class DownloadWorkResults(initialCapacity: Int, context: Context) {
+    private class DownloadWorkResults(initialCapacity: Int) {
         private val _successes = ArrayList<DownloadWorkInfo.Success>(initialCapacity)
         val successes: List<DownloadWorkInfo.Success> get() = _successes
 
         private val _failures = ArrayList<DownloadWorkInfo.Failure>(initialCapacity)
         val failures: List<DownloadWorkInfo.Failure> get() = _failures
 
-        private val isCellularConnection = Network.isCellularConnection(context)
-        private val isProxyConnection = Network.isVpnConnection(context)
-
         fun add(info: DownloadWorkInfo) {
             when (info) {
                 is DownloadWorkInfo.Success -> _successes.add(info)
-
                 is DownloadWorkInfo.Failure -> _failures.add(info)
-
-                is DownloadWorkInfo.Cancelled -> {
-                    if (info.isTooManyAttempts) {
-                        _failures.add(info.synthesizeFailure())
-                    }
-                }
-
-                is DownloadWorkInfo.InProgress, is DownloadWorkInfo.Pending -> Unit
+                is DownloadWorkInfo.Cancelled, is DownloadWorkInfo.InProgress, is DownloadWorkInfo.Pending -> Unit
             }
         }
-
-        private fun DownloadWorkInfo.Cancelled.synthesizeFailure() = DownloadWorkInfo.Failure(
-            id = id,
-            episodeUuid = episodeUuid,
-            podcastUuid = podcastUuid,
-            runAttemptCount = runAttemptCount,
-            sourceView = sourceView,
-            error = EpisodeDownloadError(
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-                reason = EpisodeDownloadError.Reason.TooManyAttempts,
-                isCellular = isCellularConnection,
-                isProxy = isProxyConnection,
-            ),
-            errorMessage = null,
-        )
     }
 }
 
@@ -638,67 +600,22 @@ private class EpisodeDownloadDao(
     }
 }
 
-private class DownloadAnalytics(
-    private val eventHorizon: EventHorizon,
-) {
+private class DownloadAnalytics {
     fun trackDownloadQueued(episodes: Collection<BaseEpisode>, downloadType: DownloadType, sourceView: SourceView) {
         for (episode in episodes) {
             LogBuffer.i(LogBuffer.TAG_DOWNLOAD, "Download queued. Episode: ${episode.uuid}, Download type: $downloadType, Source: $sourceView.")
-        }
-        when (episodes.size) {
-            0 -> Unit
-
-            1 -> {
-                eventHorizon.track(
-                    EpisodeDownloadQueuedEvent(
-                        episodeUuid = episodes.first().uuid,
-                        source = sourceView.analyticsValue,
-                    ),
-                )
-            }
-
-            else -> {
-                eventHorizon.track(
-                    EpisodeBulkDownloadQueuedEvent(
-                        count = episodes.size.toLong(),
-                        source = sourceView.analyticsValue,
-                    ),
-                )
-            }
         }
     }
 
     fun trackDownloadFinished(infos: Collection<DownloadWorkInfo.Success>) {
         for (info in infos) {
             LogBuffer.i(LogBuffer.TAG_DOWNLOAD, "Download finished. Episode: ${info.episodeUuid}, Source: ${info.sourceView}.")
-            eventHorizon.track(
-                EpisodeDownloadFinishedEvent(
-                    episodeUuid = info.episodeUuid,
-                    source = info.sourceView.analyticsValue,
-                ),
-            )
         }
     }
 
     fun trackDownloadFailed(infos: Collection<DownloadWorkInfo.Failure>) {
         for (info in infos) {
             LogBuffer.i(LogBuffer.TAG_DOWNLOAD, "Download failed. Episode: ${info.episodeUuid}, Error: ${info.error.toProperties()}, Source: ${info.sourceView}.")
-            eventHorizon.track(
-                EpisodeDownloadFailedEvent(
-                    reason = info.error.reason.analyticsValue,
-                    episodeUuid = info.error.episodeUuid,
-                    podcastUuid = info.error.podcastUuid,
-                    duration = info.error.taskDuration,
-                    httpStatusCode = info.error.httpStatusCode?.toLong(),
-                    httpContentType = info.error.contentType,
-                    expectedContentLength = info.error.expectedContentLength,
-                    responseBodyBytesReceived = info.error.responseBodyBytesReceived,
-                    fileSize = info.error.fileSize,
-                    tlsCipherSuite = info.error.tlsCipherSuite,
-                    isCellular = info.error.isCellular,
-                    isProxy = info.error.isProxy,
-                ),
-            )
         }
     }
 
@@ -706,53 +623,11 @@ private class DownloadAnalytics(
         for (episode in episodes) {
             LogBuffer.i(LogBuffer.TAG_DOWNLOAD, "Download cancelled. Episode: ${episode.uuid}, Source: $sourceView.")
         }
-        when (episodes.size) {
-            0 -> Unit
-
-            1 -> {
-                eventHorizon.track(
-                    EpisodeDownloadCancelledEvent(
-                        episodeUuid = episodes.first().uuid,
-                        source = sourceView.analyticsValue,
-                    ),
-                )
-            }
-
-            else -> {
-                eventHorizon.track(
-                    EpisodeBulkDownloadCancelledEvent(
-                        count = episodes.size.toLong(),
-                        source = sourceView.analyticsValue,
-                    ),
-                )
-            }
-        }
     }
 
     fun trackDownloadDeleted(episodes: Collection<BaseEpisode>, sourceView: SourceView) {
         for (episode in episodes) {
             LogBuffer.i(LogBuffer.TAG_DOWNLOAD, "Download deleted. Episode: ${episode.uuid}, Source: $sourceView.")
-        }
-        when (episodes.size) {
-            0 -> Unit
-
-            1 -> {
-                eventHorizon.track(
-                    EpisodeDownloadDeletedEvent(
-                        episodeUuid = episodes.first().uuid,
-                        source = sourceView.analyticsValue,
-                    ),
-                )
-            }
-
-            else -> {
-                eventHorizon.track(
-                    EpisodeBulkDownloadDeletedEvent(
-                        count = episodes.size.toLong(),
-                        source = sourceView.analyticsValue,
-                    ),
-                )
-            }
         }
     }
 }

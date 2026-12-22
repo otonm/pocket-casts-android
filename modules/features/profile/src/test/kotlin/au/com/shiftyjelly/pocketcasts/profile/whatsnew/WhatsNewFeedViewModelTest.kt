@@ -13,11 +13,6 @@ import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewPage
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewTapAction
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewTargeting
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.WhatsNewActionTappedEvent
-import com.automattic.eventhorizon.WhatsNewActionType
-import com.automattic.eventhorizon.WhatsNewFeedShownEvent
-import com.automattic.eventhorizon.WhatsNewReadAllTappedEvent
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,8 +24,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import com.automattic.eventhorizon.WhatsNewMessageType as AnalyticsMessageType
 
 class WhatsNewFeedViewModelTest {
     @get:Rule
@@ -42,9 +35,7 @@ class WhatsNewFeedViewModelTest {
         on { bottomInset } doReturn MutableStateFlow(0)
     }
 
-    private val eventHorizon = mock<EventHorizon>()
-
-    private fun createViewModel() = WhatsNewFeedViewModel(manager, eventHorizon, settings)
+    private fun createViewModel() = WhatsNewFeedViewModel(manager, settings)
 
     @Test
     fun `shows the messages the manager lists once the catalog loads`() = runTest {
@@ -212,42 +203,6 @@ class WhatsNewFeedViewModelTest {
                 items,
             )
         }
-    }
-
-    @Test
-    fun `clicking a row with a tap action reports the action`() = runTest {
-        manager.publish(listOf(message("a", WhatsNewTapAction(type = "open_upsell", url = null))))
-        val viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            expectMostRecentItem()
-            viewModel.onMessageClick("a")
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        verify(eventHorizon).track(
-            WhatsNewActionTappedEvent(
-                messageUuid = "a",
-                messageType = AnalyticsMessageType.NewFeature,
-                action = WhatsNewActionType.OpenUpsell,
-            ),
-        )
-    }
-
-    @Test
-    fun `showing the feed reports it`() = runTest {
-        createViewModel().onScreenShown()
-
-        verify(eventHorizon).track(WhatsNewFeedShownEvent)
-    }
-
-    @Test
-    fun `read all reports the tap`() = runTest {
-        manager.publish(listOf(message("a")))
-
-        createViewModel().onReadAllClick()
-
-        verify(eventHorizon).track(WhatsNewReadAllTappedEvent)
     }
 
     @Test

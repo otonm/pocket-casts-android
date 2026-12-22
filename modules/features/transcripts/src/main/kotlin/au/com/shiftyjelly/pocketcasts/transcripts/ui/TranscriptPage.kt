@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.transcripts.ui
 
-import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -30,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.KeepScreenOnEffect
 import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
 import au.com.shiftyjelly.pocketcasts.deeplink.ChangeBookmarkTitleDeepLink
@@ -42,6 +40,7 @@ import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptMessage
 import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptState
 import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptViewModel
 import au.com.shiftyjelly.pocketcasts.transcripts.UiState
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
@@ -75,7 +74,6 @@ fun TranscriptPage(
     paywallPadding: PaddingValues = PaddingValues(0.dp),
     isBackHandlerEnabled: Boolean = true,
     toolbarTrailingContent: (@Composable (ToolbarColors) -> Unit)? = null,
-    onHighlightText: (() -> Unit)? = null,
 ) {
     val theme = rememberTranscriptTheme()
     val listState = rememberLazyListState()
@@ -188,7 +186,6 @@ fun TranscriptPage(
                     onClickReload = onClickReload,
                     highlightState = highlightState,
                     onEntryClick = tapToSeekHandler,
-                    onHighlightText = onHighlightText,
                     onBookmarkText = onBookmarkText,
                     modifier = Modifier
                         .padding(top = 16.dp)
@@ -256,12 +253,7 @@ fun TranscriptPage(
     UserScrollDetectionEffect(
         listState = listState,
         onSuppressScroll = { isAutoScrollSuppressed = true },
-        onResumeScroll = { manualScrollDurationMs ->
-            isAutoScrollSuppressed = false
-            if (uiState.isSyncedActive) {
-                viewModel?.trackAutoScrollResumed(manualScrollDurationMs)
-            }
-        },
+        onResumeScroll = { isAutoScrollSuppressed = false },
     )
 
     KeepScreenOnEffect(keepOn = uiState.isSyncedActive)
@@ -307,7 +299,6 @@ private fun TranscriptContent(
     listState: LazyListState,
     theme: TranscriptTheme,
     onClickReload: () -> Unit,
-    onHighlightText: (() -> Unit)?,
     modifier: Modifier = Modifier,
     highlightState: HighlightState = HighlightState(),
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
@@ -331,7 +322,6 @@ private fun TranscriptContent(
                     onEntryClick = onEntryClick,
                     state = listState,
                     theme = theme,
-                    onHighlightText = onHighlightText,
                     onBookmarkText = onBookmarkText,
                     modifier = modifier,
                 )
@@ -555,28 +545,24 @@ private fun AutoScrollEffect(
 private fun UserScrollDetectionEffect(
     listState: LazyListState,
     onSuppressScroll: () -> Unit,
-    onResumeScroll: (manualScrollDurationMs: Long?) -> Unit,
+    onResumeScroll: () -> Unit,
 ) {
     val latestOnSuppressScroll by rememberUpdatedState(onSuppressScroll)
     val latestOnResumeScroll by rememberUpdatedState(onResumeScroll)
     LaunchedEffect(listState) {
         var resumeJob: Job? = null
-        var dragStartMs: Long? = null
         listState.interactionSource.interactions.collect { interaction ->
             when (interaction) {
                 is DragInteraction.Start -> {
                     resumeJob?.cancel()
-                    dragStartMs = SystemClock.elapsedRealtime()
                     latestOnSuppressScroll()
                 }
 
                 is DragInteraction.Stop, is DragInteraction.Cancel -> {
-                    val manualScrollDurationMs = dragStartMs?.let { SystemClock.elapsedRealtime() - it }
-                    dragStartMs = null
                     resumeJob?.cancel()
                     resumeJob = launch {
                         delay(AUTO_SCROLL_BACK_DELAY_MS.milliseconds)
-                        latestOnResumeScroll(manualScrollDurationMs)
+                        latestOnResumeScroll()
                     }
                 }
             }

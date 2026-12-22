@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
 import androidx.fragment.app.Fragment
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -15,10 +14,9 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.utils.Network
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BatteryRestrictionsSettingsFragment
-import com.automattic.eventhorizon.EpisodeUploadQueuedEvent
-import com.automattic.eventhorizon.EventHorizon
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.qualifiers.ActivityContext
 import java.util.Locale
@@ -35,7 +33,6 @@ class WarningsHelper @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val playbackManager: PlaybackManager,
     private val userEpisodeManager: UserEpisodeManager,
-    private val eventHorizon: EventHorizon,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
 
@@ -81,7 +78,7 @@ class WarningsHelper @Inject constructor(
             .setOnSecondary { download(episodeUuid, waitForWifi = true, source = source) }
     }
 
-    fun uploadWarning(episodeUuid: String, source: SourceView): ConfirmationDialog {
+    fun uploadWarning(episodeUuid: String): ConfirmationDialog {
         val titleRes =
             if (Network.isWifiConnection(activity)) LR.string.profile_cloud_upload_warning_title_metered_wifi else LR.string.profile_cloud_upload_warning_title_on_wifi
         return ConfirmationDialog()
@@ -89,24 +86,18 @@ class WarningsHelper @Inject constructor(
             .setTitle(activity.getString(titleRes))
             .setSummary(activity.getString(LR.string.profile_cloud_upload_warning_summary))
             .setButtonType(ConfirmationDialog.ButtonType.Normal(activity.getString(LR.string.profile_cloud_upload_warning_button)))
-            .setOnConfirm { upload(episodeUuid, waitForWifi = false, source = source) }
+            .setOnConfirm { upload(episodeUuid, waitForWifi = false) }
             .setSecondaryButtonType(ConfirmationDialog.ButtonType.Normal(activity.getString(LR.string.profile_cloud_upload_warning_later)))
-            .setOnSecondary { upload(episodeUuid, waitForWifi = true, source = source) }
+            .setOnSecondary { upload(episodeUuid, waitForWifi = true) }
     }
 
-    private fun upload(episodeUuid: String, waitForWifi: Boolean, source: SourceView) {
+    private fun upload(episodeUuid: String, waitForWifi: Boolean) {
         applicationScope.launch {
             episodeManager.findEpisodeByUuid(episodeUuid)?.let {
                 if (it !is UserEpisode) return@let
 
                 if (!it.isUploaded && !it.isQueuedForUpload && !it.isUploading) {
                     userEpisodeManager.uploadToServer(it, waitForWifi)
-                    eventHorizon.track(
-                        EpisodeUploadQueuedEvent(
-                            episodeUuid = it.uuid,
-                            source = source.analyticsValue,
-                        ),
-                    )
                 }
             }
         }

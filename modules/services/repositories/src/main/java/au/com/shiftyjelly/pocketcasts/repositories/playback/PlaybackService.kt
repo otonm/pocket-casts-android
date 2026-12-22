@@ -11,12 +11,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationDrawer
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.PlaybackServiceType
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -60,8 +59,6 @@ open class PlaybackService :
     @Inject lateinit var settings: Settings
 
     @Inject lateinit var sleepTimer: SleepTimer
-
-    @Inject lateinit var errorReporter: PlaybackServiceErrorReporter
 
     @Inject lateinit var notificationDrawer: NotificationDrawer
 
@@ -119,19 +116,8 @@ open class PlaybackService :
         try {
             super.onUpdateNotification(session, requireForeground)
             playbackManager.mediaSessionManager.setServiceForeground(requireForeground)
-            if (requireForeground) {
-                errorReporter.resetFailureCount()
-            }
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, "onUpdateNotification failed: $e")
-            if (requireForeground) {
-                errorReporter.trackForegroundStartFailed(
-                    service = PlaybackServiceType.Media3,
-                    error = e,
-                    source = playbackManager.lastPlaybackSource,
-                    playbackContinued = session.player.isPlaying,
-                )
-            }
         }
     }
 
@@ -173,16 +159,9 @@ open class PlaybackService :
             val notification = notificationDrawer.buildPreparingNotification(session, playbackManager.getCurrentEpisode()?.title)
             ServiceCompat.startForeground(this, Settings.NotificationId.PLAYING.value, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             playbackManager.mediaSessionManager.setServiceForeground(true)
-            errorReporter.resetFailureCount()
             LogBuffer.i(LogBuffer.TAG_PLAYBACK, "startForeground early (preparing, media3)")
         } catch (e: Exception) {
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, "startForeground early failed (media3): $e")
-            errorReporter.trackForegroundStartFailed(
-                service = PlaybackServiceType.Media3,
-                error = e,
-                source = playbackManager.lastPlaybackSource,
-                playbackContinued = session?.player?.isPlaying == true,
-            )
             if (session?.connectedControllers.isNullOrEmpty()) {
                 stopSelf()
             }

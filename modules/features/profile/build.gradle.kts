@@ -29,7 +29,6 @@ dependencies {
     api(libs.androidx.constraintlayout)
     api(libs.androidx.recyclerview)
     api(libs.androidx.swiperefreshlayout)
-    api(libs.automattic.crashlogging)
     api(libs.dagger.hilt.android)
     api(libs.material)
     api(libs.media3.exoplayer)
@@ -37,7 +36,6 @@ dependencies {
     api(projects.modules.features.account)
     api(projects.modules.features.podcasts)
     api(projects.modules.features.settings)
-    api(projects.modules.services.analytics)
     api(projects.modules.services.coroutines)
     api(projects.modules.services.model)
     api(projects.modules.services.preferences)
@@ -47,7 +45,6 @@ dependencies {
     api(projects.modules.services.views)
 
     implementation(platform(libs.compose.bom))
-    implementation(platform(libs.firebase.bom))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.preference.ktx)
@@ -59,8 +56,6 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.reactive)
-    implementation(libs.firebase.analytics)
-    implementation(libs.firebase.config)
     implementation(libs.fragment.compose)
     implementation(libs.fragment.ktx)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
@@ -93,5 +88,4 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 }

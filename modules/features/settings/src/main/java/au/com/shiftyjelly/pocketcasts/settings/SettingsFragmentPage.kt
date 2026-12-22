@@ -31,7 +31,7 @@ import au.com.shiftyjelly.pocketcasts.settings.notifications.NotificationsSettin
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
-import au.com.shiftyjelly.pocketcasts.settings.privacy.PrivacyFragment
+import au.com.shiftyjelly.pocketcasts.settings.update.UpdateSettingsFragment
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.extensions.getActivity
 import au.com.shiftyjelly.pocketcasts.views.fragments.BatteryRestrictionsSettingsFragment
@@ -126,10 +126,10 @@ fun SettingsFragmentPage(
                 RestoreFromLocalHistoryRow(onClick = { openFragment(HistoryFragment()) })
             }
             item {
-                AdvancedRow(onClick = { openFragment(AdvancedSettingsFragment()) })
+                UpdateRow(onClick = { openFragment(UpdateSettingsFragment()) })
             }
             item {
-                PrivacyRow(onClick = { openFragment(PrivacyFragment()) })
+                AdvancedRow(onClick = { openFragment(AdvancedSettingsFragment()) })
             }
             item {
                 AboutRow(onClick = { openFragment(AboutFragment()) })
@@ -273,15 +273,6 @@ private fun ImportAndExportOpmlRow(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PrivacyRow(onClick: () -> Unit) {
-    SettingRow(
-        primaryText = stringResource(LR.string.settings_title_privacy),
-        icon = painterResource(SR.drawable.whatsnew_privacy),
-        modifier = Modifier.rowModifier(onClick),
-    )
-}
-
-@Composable
 private fun AboutRow(onClick: () -> Unit) {
     SettingRow(
         primaryText = stringResource(LR.string.settings_title_about),
@@ -295,6 +286,15 @@ private fun RestoreFromLocalHistoryRow(onClick: () -> Unit) {
     SettingRow(
         primaryText = stringResource(LR.string.restore_from_local_history),
         icon = painterResource(IR.drawable.ic_history),
+        modifier = Modifier.rowModifier(onClick),
+    )
+}
+
+@Composable
+private fun UpdateRow(onClick: () -> Unit) {
+    SettingRow(
+        primaryText = stringResource(LR.string.settings_title_update),
+        icon = painterResource(SR.drawable.settings_update),
         modifier = Modifier.rowModifier(onClick),
     )
 }

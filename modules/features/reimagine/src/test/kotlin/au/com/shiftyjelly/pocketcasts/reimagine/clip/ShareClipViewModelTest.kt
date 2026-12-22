@@ -1,8 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.reimagine.clip
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -17,15 +15,6 @@ import au.com.shiftyjelly.pocketcasts.sharing.CardType
 import au.com.shiftyjelly.pocketcasts.sharing.Clip
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ShareActionCardType
-import com.automattic.eventhorizon.ShareActionClipType
-import com.automattic.eventhorizon.ShareActionMediaType
-import com.automattic.eventhorizon.ShareScreenClipSharedEvent
-import com.automattic.eventhorizon.ShareScreenPauseTappedEvent
-import com.automattic.eventhorizon.ShareScreenPlayTappedEvent
-import com.automattic.eventhorizon.ShareScreenShownEvent
-import com.automattic.eventhorizon.SourceViewType
 import java.util.Date
 import junit.framework.TestCase.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -49,7 +38,6 @@ class ShareClipViewModelTest {
 
     private val clipPlayer = FakeClipPlayer()
     private val sharingClient = FakeClipSharingClient()
-    private val eventSink = TestEventSink()
     private val episodeManager = mock<EpisodeManager>()
     private val podcastManager = mock<PodcastManager>()
     private val settings = mock<Settings>()
@@ -73,14 +61,6 @@ class ShareClipViewModelTest {
             clipRange,
             clipPlayer,
             sharingClient,
-            ClipAnalytics(
-                episodeId = episode.uuid,
-                podcastId = podcast.uuid,
-                clipId = "clip-id",
-                source = SourceView.PLAYER,
-                initialClipRange = clipRange,
-                EventHorizon(eventSink),
-            ),
             episodeManager,
             podcastManager,
             settings,
@@ -176,254 +156,6 @@ class ShareClipViewModelTest {
     }
 
     @Test
-    fun `playing clip tracks analytics event`() = runTest {
-        viewModel.uiState.test {
-            viewModel.playClip()
-
-            val event = eventSink.pollEvent()
-
-            assertEquals(
-                ShareScreenPlayTappedEvent(
-                    podcastUuid = "podcast-id",
-                    episodeUuid = "episode-id",
-                    clipUuid = "clip-id",
-                    source = SourceViewType.Player,
-                ),
-                event,
-            )
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `pausing clip tracks analytics event`() = runTest {
-        viewModel.uiState.test {
-            viewModel.playClip()
-            eventSink.skipEvent()
-
-            viewModel.pauseClip()
-            val event = eventSink.pollEvent()
-
-            assertEquals(
-                ShareScreenPauseTappedEvent(
-                    podcastUuid = "podcast-id",
-                    episodeUuid = "episode-id",
-                    clipUuid = "clip-id",
-                    source = SourceViewType.Player,
-                ),
-                event,
-            )
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `track screen show event`() = runTest {
-        viewModel.onScreenShown()
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenShownEvent(
-                type = ShareActionMediaType.Clip,
-                podcastUuid = "podcast-id",
-                episodeUuid = "episode-id",
-                clipUuid = "clip-id",
-                source = SourceViewType.Player,
-            ),
-            event,
-        )
-    }
-
-    @Test
-    fun `track sharing clip link`() = runTest {
-        viewModel.shareClip(
-            podcast,
-            episode,
-            clipRange,
-            SocialPlatform.PocketCasts,
-            CardType.Vertical,
-            SourceView.PLAYER,
-            createBackgroundAsset = { error("Unexpected operation") },
-        )
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenClipSharedEvent(
-                podcastUuid = "podcast-id",
-                episodeUuid = "episode-id",
-                clipUuid = "clip-id",
-                source = SourceViewType.Player,
-                start = 15,
-                startModified = false,
-                end = 30,
-                endModified = false,
-                type = ShareActionClipType.Link,
-                cardType = ShareActionCardType.Vertical,
-            ),
-            event,
-        )
-    }
-
-    @Test
-    fun `track sharing audio clip`() = runTest {
-        viewModel.shareClip(
-            podcast,
-            episode,
-            clipRange,
-            SocialPlatform.PocketCasts,
-            CardType.Audio,
-            SourceView.PLAYER,
-            createBackgroundAsset = { error("Unexpected operation") },
-        )
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenClipSharedEvent(
-                podcastUuid = "podcast-id",
-                episodeUuid = "episode-id",
-                clipUuid = "clip-id",
-                source = SourceViewType.Player,
-                start = 15,
-                startModified = false,
-                end = 30,
-                endModified = false,
-                type = ShareActionClipType.Audio,
-                cardType = ShareActionCardType.Audio,
-            ),
-            event,
-        )
-    }
-
-    @Test
-    fun `track sharing Instagram clip`() = runTest {
-        viewModel.shareClip(
-            podcast,
-            episode,
-            clipRange,
-            SocialPlatform.Instagram,
-            CardType.Square,
-            SourceView.PLAYER,
-            createBackgroundAsset = { error("Unexpected operation") },
-        )
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenClipSharedEvent(
-                podcastUuid = "podcast-id",
-                episodeUuid = "episode-id",
-                clipUuid = "clip-id",
-                source = SourceViewType.Player,
-                start = 15,
-                startModified = false,
-                end = 30,
-                endModified = false,
-                type = ShareActionClipType.Link,
-                cardType = ShareActionCardType.Square,
-            ),
-            event,
-        )
-    }
-
-    @Test
-    fun `track sharing clip with different start timestamp`() = runTest {
-        viewModel.shareClip(
-            podcast,
-            episode,
-            clipRange.copy(start = 7.seconds),
-            SocialPlatform.PocketCasts,
-            CardType.Vertical,
-            SourceView.PLAYER,
-            createBackgroundAsset = { error("Unexpected operation") },
-        )
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenClipSharedEvent(
-                podcastUuid = "podcast-id",
-                episodeUuid = "episode-id",
-                clipUuid = "clip-id",
-                source = SourceViewType.Player,
-                start = 7,
-                startModified = true,
-                end = 30,
-                endModified = false,
-                type = ShareActionClipType.Link,
-                cardType = ShareActionCardType.Vertical,
-            ),
-            event,
-        )
-    }
-
-    @Test
-    fun `track sharing clip with different end timestamp`() = runTest {
-        viewModel.shareClip(
-            podcast,
-            episode,
-            clipRange.copy(end = 20.seconds),
-            SocialPlatform.PocketCasts,
-            CardType.Vertical,
-            SourceView.PLAYER,
-            createBackgroundAsset = { error("Unexpected operation") },
-        )
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenClipSharedEvent(
-                podcastUuid = "podcast-id",
-                episodeUuid = "episode-id",
-                clipUuid = "clip-id",
-                source = SourceViewType.Player,
-                start = 15,
-                startModified = false,
-                end = 20,
-                endModified = true,
-                type = ShareActionClipType.Link,
-                cardType = ShareActionCardType.Vertical,
-            ),
-            event,
-        )
-    }
-
-    @Test
-    fun `track sharing clip with different timestamps`() = runTest {
-        viewModel.shareClip(
-            podcast,
-            episode,
-            Clip.Range(17.seconds, 34.seconds),
-            SocialPlatform.PocketCasts,
-            CardType.Vertical,
-            SourceView.PLAYER,
-            createBackgroundAsset = { error("Unexpected operation") },
-        )
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenClipSharedEvent(
-                podcastUuid = "podcast-id",
-                episodeUuid = "episode-id",
-                clipUuid = "clip-id",
-                source = SourceViewType.Player,
-                start = 17,
-                startModified = true,
-                end = 34,
-                endModified = true,
-                type = ShareActionClipType.Link,
-                cardType = ShareActionCardType.Vertical,
-            ),
-            event,
-        )
-    }
-
-    @Test
     fun `too short clip is not shared`() = runTest {
         viewModel.shareClip(
             podcast,
@@ -431,11 +163,10 @@ class ShareClipViewModelTest {
             Clip.Range(start = 10.seconds, end = 10.seconds),
             SocialPlatform.PocketCasts,
             CardType.Vertical,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
 
-        assertTrue(eventSink.isEmpty())
+        assertTrue(sharingClient.request == null)
     }
 
     @Test
@@ -446,11 +177,10 @@ class ShareClipViewModelTest {
             Clip.Range(start = 0.seconds, end = 11.seconds),
             SocialPlatform.PocketCasts,
             CardType.Vertical,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
 
-        assertTrue(eventSink.isEmpty())
+        assertTrue(sharingClient.request == null)
     }
 
     @Test
@@ -464,7 +194,6 @@ class ShareClipViewModelTest {
                 clipRange,
                 SocialPlatform.PocketCasts,
                 CardType.Vertical,
-                SourceView.PLAYER,
                 createBackgroundAsset = { error("Unexpected operation") },
             )
 
@@ -481,7 +210,6 @@ class ShareClipViewModelTest {
             clipRange,
             SocialPlatform.PocketCasts,
             CardType.Vertical,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
         val request = sharingClient.request!!
@@ -497,7 +225,6 @@ class ShareClipViewModelTest {
             clipRange,
             SocialPlatform.PocketCasts,
             CardType.Audio,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
         val request = sharingClient.request!!
@@ -513,7 +240,6 @@ class ShareClipViewModelTest {
             clipRange,
             SocialPlatform.Instagram,
             CardType.Vertical,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
         val request = sharingClient.request!!
@@ -543,7 +269,6 @@ class ShareClipViewModelTest {
                 clipRange,
                 SocialPlatform.PocketCasts,
                 CardType.Vertical,
-                SourceView.PLAYER,
                 createBackgroundAsset = { error("Unexpected operation") },
             )
             skipItems(2)
@@ -580,7 +305,6 @@ class ShareClipViewModelTest {
                 clipRange,
                 SocialPlatform.PocketCasts,
                 CardType.Vertical,
-                SourceView.PLAYER,
                 createBackgroundAsset = { error("Unexpected operation") },
             )
             skipItems(3)

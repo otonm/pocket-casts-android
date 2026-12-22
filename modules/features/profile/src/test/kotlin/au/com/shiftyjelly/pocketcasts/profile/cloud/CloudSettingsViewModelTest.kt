@@ -1,8 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.profile.cloud
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.preferences.ReadWriteSetting
@@ -10,19 +8,9 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsFilesAutoAddUpNextToggledEvent
-import com.automattic.eventhorizon.SettingsFilesAutoDownloadFromCloudToggledEvent
-import com.automattic.eventhorizon.SettingsFilesAutoUploadToCloudToggledEvent
-import com.automattic.eventhorizon.SettingsFilesDeleteCloudFileAfterPlayingToggledEvent
-import com.automattic.eventhorizon.SettingsFilesDeleteLocalFileAfterPlayingToggledEvent
-import com.automattic.eventhorizon.SettingsFilesOnlyOnWifiToggledEvent
-import com.automattic.eventhorizon.SettingsFilesShownEvent
-import com.automattic.eventhorizon.UpgradeBannerDismissedEvent
 import io.reactivex.Flowable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -82,16 +70,12 @@ class CloudSettingsViewModelTest {
 
     private val userManager = mock<UserManager>()
 
-    private lateinit var eventSink: TestEventSink
-
     @Before
     fun setUp() {
-        eventSink = TestEventSink()
         whenever(userManager.getSignInState()).thenReturn(Flowable.just(SignInState.SignedOut))
     }
 
     private fun createViewModel() = CloudSettingsViewModel(
-        eventHorizon = EventHorizon(eventSink),
         settings = settings,
         userManager = userManager,
     )
@@ -206,107 +190,66 @@ class CloudSettingsViewModelTest {
     }
 
     @Test
-    fun `onUpgradeBannerDismissed persists the setting, hides the banner, and tracks the event`() = runTest {
+    fun `onUpgradeBannerDismissed persists the setting and hides the banner`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.uiState.test {
             assertTrue(awaitItem().isUpgradeBannerVisible)
 
-            viewModel.onUpgradeBannerDismissed(SourceView.FILES_SETTINGS)
+            viewModel.onUpgradeBannerDismissed()
 
             assertFalse(awaitItem().isUpgradeBannerVisible)
         }
 
         verify(settings).setUpgradeClosedCloudSettings(true)
-        assertEquals(
-            UpgradeBannerDismissedEvent(source = SourceView.FILES_SETTINGS.analyticsValue),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
-    fun `setAddToUpNext persists the preference with updateModifiedAt and tracks the event`() {
+    fun `setAddToUpNext persists the preference with updateModifiedAt`() {
         createViewModel().setAddToUpNext(true)
 
         verify(cloudAddToUpNextSetting).set(true, updateModifiedAt = true)
-        assertEquals(SettingsFilesAutoAddUpNextToggledEvent(enabled = true), eventSink.pollEvent())
     }
 
     @Test
-    fun `setDeleteLocalFileAfterPlaying persists the preference with updateModifiedAt and tracks the event`() {
+    fun `setDeleteLocalFileAfterPlaying persists the preference with updateModifiedAt`() {
         createViewModel().setDeleteLocalFileAfterPlaying(true)
 
         verify(deleteLocalFileAfterPlayingSetting).set(true, updateModifiedAt = true)
-        assertEquals(SettingsFilesDeleteLocalFileAfterPlayingToggledEvent(enabled = true), eventSink.pollEvent())
     }
 
     @Test
-    fun `setDeleteCloudFileAfterPlaying persists the preference with updateModifiedAt and tracks the event`() {
+    fun `setDeleteCloudFileAfterPlaying persists the preference with updateModifiedAt`() {
         createViewModel().setDeleteCloudFileAfterPlaying(true)
 
         verify(deleteCloudFileAfterPlayingSetting).set(true, updateModifiedAt = true)
-        assertEquals(SettingsFilesDeleteCloudFileAfterPlayingToggledEvent(enabled = true), eventSink.pollEvent())
     }
 
     @Test
-    fun `setCloudAutoUpload persists the preference with updateModifiedAt and tracks the event`() {
+    fun `setCloudAutoUpload persists the preference with updateModifiedAt`() {
         createViewModel().setCloudAutoUpload(true)
 
         verify(cloudAutoUploadSetting).set(true, updateModifiedAt = true)
-        assertEquals(SettingsFilesAutoUploadToCloudToggledEvent(enabled = true), eventSink.pollEvent())
     }
 
     @Test
-    fun `setCloudAutoDownload persists the preference with updateModifiedAt and tracks the event`() {
+    fun `setCloudAutoDownload persists the preference with updateModifiedAt`() {
         createViewModel().setCloudAutoDownload(true)
 
         verify(cloudAutoDownloadSetting).set(true, updateModifiedAt = true)
-        assertEquals(SettingsFilesAutoDownloadFromCloudToggledEvent(enabled = true), eventSink.pollEvent())
     }
 
     @Test
-    fun `setCloudOnlyWifi persists the preference with updateModifiedAt and tracks the event`() {
+    fun `setCloudOnlyWifi persists the preference with updateModifiedAt`() {
         createViewModel().setCloudOnlyWifi(true)
 
         verify(cloudDownloadOnlyOnWifiSetting).set(true, updateModifiedAt = true)
-        assertEquals(SettingsFilesOnlyOnWifiToggledEvent(enabled = true), eventSink.pollEvent())
     }
 
     @Test
-    fun `setters track the disabled state when a preference is turned off`() {
+    fun `setters persist the disabled state when a preference is turned off`() {
         createViewModel().setAddToUpNext(false)
 
         verify(cloudAddToUpNextSetting).set(false, updateModifiedAt = true)
-        assertEquals(SettingsFilesAutoAddUpNextToggledEvent(enabled = false), eventSink.pollEvent())
-    }
-
-    @Test
-    fun `onShown tracks SettingsFilesShownEvent`() {
-        createViewModel().onShown()
-
-        assertEquals(SettingsFilesShownEvent, eventSink.pollEvent())
-    }
-
-    @Test
-    fun `onShown does not track SettingsFilesShownEvent while the fragment is changing configurations`() {
-        val viewModel = createViewModel()
-
-        viewModel.onFragmentPause(true)
-        viewModel.onShown()
-
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `onShown tracks again once the fragment is no longer changing configurations`() {
-        val viewModel = createViewModel()
-
-        viewModel.onFragmentPause(true)
-        viewModel.onShown()
-        viewModel.onFragmentPause(false)
-        viewModel.onShown()
-
-        assertEquals(SettingsFilesShownEvent, eventSink.pollEvent())
-        assertTrue(eventSink.isEmpty())
     }
 }

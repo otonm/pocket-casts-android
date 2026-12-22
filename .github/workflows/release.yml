@@ -1,0 +1,116 @@
+name: Release
+
+# Fork release flow: push a tag v<versionName> matching version.properties (or
+# trigger manually via workflow_dispatch) and CI builds the signed release APK,
+# publishing it to this repository's GitHub Releases with a .sha256 file beside
+# it — which the app's self-update check (modules/services/selfupdate) finds on
+# installed apps. See docs/upstream-sync.md for the full release process.
+#
+# Required repository secrets:
+#   SELFUPDATE_KEYSTORE_BASE64  base64 of the upload keystore (.jks)
+#   SELFUPDATE_STORE_PASSWORD   keystore store password
+#   SELFUPDATE_KEY_ALIAS        key alias
+#   SELFUPDATE_KEY_PASSWORD     key password
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APK_PATH: app/build/outputs/apk/release/app-release.apk
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      # JDK 21 (not 17): some dependencies ship Java 21 class files that JDK 17
+      # cannot read.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK components
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Place build secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SELFUPDATE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SELFUPDATE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SELFUPDATE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SELFUPDATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Signing material for the root build's release signing, read from
+          # ~/.a8c-secrets/<repo-id>/ (see dependencies.gradle.kts). The directory
+          # name comes from the committed .a8c-secrets/repo-id file.
+          SECRETS_DIR="$HOME/.a8c-secrets/$(cat .a8c-secrets/repo-id)"
+          mkdir -p "$SECRETS_DIR"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$SECRETS_DIR/upload.jks"
+          if [ ! -s "$SECRETS_DIR/upload.jks" ]; then
+            echo "::error::SELFUPDATE_KEYSTORE_BASE64 secret is missing or empty"
+            exit 1
+          fi
+          {
+            echo "signingKeyStorePassword=$STORE_PASSWORD"
+            echo "signingKeyAlias=$KEY_ALIAS"
+            echo "signingKeyPassword=$KEY_PASSWORD"
+          } > "$SECRETS_DIR/secrets.properties"
+          # settings.gradle.kts resolves use_remote_build_cache_locally from this file
+          # at configuration time; pinning it off keeps CI from consulting a8c-secrets
+          # for the remote build cache node.
+          echo "use_remote_build_cache_locally=false" > developer.properties
+
+      - name: Verify tag matches version
+        if: github.event_name == 'push'
+        run: |
+          VERSION="$(sed -n 's/^versionName=//p' version.properties)"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version.properties (expected v$VERSION)"
+            exit 1
+          fi
+
+      - name: Build release APK
+        env:
+          # settings.gradle.kts points CI=true builds at Automattic's internal remote
+          # build cache (10.0.2.214), unreachable from GitHub runners. CI=false plus
+          # the developer.properties created above is the known-good configuration.
+          CI: "false"
+        run: |
+          # Cap the heap (the repo's gradle.properties asks for 8g), run Kotlin
+          # in-process, skip configuration cache.
+          sed -i "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m/" gradle.properties
+          ./gradlew :app:assembleRelease --no-daemon --no-configuration-cache -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^versionName=//p' version.properties)"
+          TAG="v$VERSION"
+          test -f "$APK_PATH"
+          # The app's ChecksumVerifier accepts bare hex; UpdateChecker also uses the
+          # digest field GitHub computes for assets, so both paths agree.
+          sha256sum "$APK_PATH" | cut -d' ' -f1 > "$APK_PATH.sha256"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            gh release create "$TAG" "$APK_PATH" "$APK_PATH.sha256" \
+              --title "$TAG" --notes "Pocket Casts $VERSION (fork release build)."
+          else
+            gh release create "$TAG" "$APK_PATH" "$APK_PATH.sha256" \
+              --target "$GITHUB_SHA" --title "$TAG" \
+              --notes "Pocket Casts $VERSION (fork release build, workflow dispatch)."
+          fi

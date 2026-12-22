@@ -12,9 +12,6 @@ import au.com.shiftyjelly.pocketcasts.payment.onFailure
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ReferralPassBannerHideTappedEvent
-import com.automattic.eventhorizon.ReferralPassBannerShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +27,6 @@ class ReferralsViewModel @Inject constructor(
     private val userManager: UserManager,
     private val paymentClient: PaymentClient,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
     private val _state: MutableStateFlow<UiState> = MutableStateFlow(UiState.Loading)
     val state = _state.asStateFlow()
@@ -65,16 +61,9 @@ class ReferralsViewModel @Inject constructor(
         }
     }
 
-    fun onBannerShown() {
-        if ((_state.value as? UiState.Loaded)?.showProfileBanner == true) {
-            eventHorizon.track(ReferralPassBannerShownEvent)
-        }
-    }
-
     fun onHideBannerClick() {
         (_state.value as? UiState.Loaded)?.let { loadedState ->
             settings.referralClaimCode.set("", updateModifiedAt = false)
-            eventHorizon.track(ReferralPassBannerHideTappedEvent)
             _state.update {
                 loadedState.copy(
                     showProfileBanner = false,

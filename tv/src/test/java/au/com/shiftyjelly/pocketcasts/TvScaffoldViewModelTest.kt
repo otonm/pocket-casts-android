@@ -12,8 +12,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ProfileShownEvent
 import com.jakewharton.rxrelay2.BehaviorRelay
 import io.reactivex.subjects.BehaviorSubject
 import java.util.Date
@@ -57,7 +55,6 @@ class TvScaffoldViewModelTest {
     )
 
     private val launchRequests = TvLaunchRequests()
-    private val eventHorizon = mock<EventHorizon>()
 
     private val artworkConfigurationSetting = mock<UserSetting<ArtworkConfiguration>> {
         on { flow } doReturn MutableStateFlow(ArtworkConfiguration(useEpisodeArtwork = false))
@@ -68,7 +65,7 @@ class TvScaffoldViewModelTest {
     }
 
     private val viewModel by lazy {
-        TvScaffoldViewModel(syncManager, signOutManager, eventHorizon, settings, launchRequests, upNextQueue)
+        TvScaffoldViewModel(syncManager, signOutManager, settings, launchRequests, upNextQueue)
     }
 
     @Test
@@ -276,12 +273,5 @@ class TvScaffoldViewModelTest {
         viewModel.signOut()
 
         verify(signOutManager).signOutAndWipeData()
-    }
-
-    @Test
-    fun `trackProfileShown tracks the profile shown event`() = runTest {
-        viewModel.trackProfileShown()
-
-        verify(eventHorizon).track(ProfileShownEvent)
     }
 }

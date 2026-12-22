@@ -28,7 +28,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.chat.ui.ChatScreen
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.LocalPodcastColors
@@ -39,6 +38,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatAnswerRating
 import au.com.shiftyjelly.pocketcasts.repositories.chat.formatChatTimestamp
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.dialog.OptionsDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
@@ -70,7 +70,6 @@ class ChatFragment : BaseDialogFragment() {
             episodeTitle: String,
             episodeDurationMs: Int,
             sourceView: SourceView,
-            entryPoint: ChatEntryPoint,
             isBeta: Boolean,
             podcastColors: PodcastColors,
             requiresSignIn: Boolean = false,
@@ -85,7 +84,6 @@ class ChatFragment : BaseDialogFragment() {
                         episodeTitle,
                         episodeDurationMs,
                         sourceView,
-                        entryPoint,
                         isBeta,
                         podcastColors,
                         requiresSignIn,
@@ -108,7 +106,6 @@ class ChatFragment : BaseDialogFragment() {
             podcastTitle = args.podcastTitle,
             episodeDurationMs = args.episodeDurationMs,
             sourceView = args.sourceView,
-            entryPoint = args.entryPoint,
             isBeta = args.isBeta,
             requiresSignIn = args.requiresSignIn,
         )
@@ -232,16 +229,10 @@ class ChatFragment : BaseDialogFragment() {
 
     private fun rateAnswer(answerUuid: String, rating: ChatAnswerRating) {
         if (viewModel.rateAnswer(answerUuid, rating) != ChatAnswerRating.Negative) return
-        val uiState = viewModel.uiState.value
         ChatFeedbackFragment.show(
             fragmentManager = childFragmentManager,
-            episodeUuid = uiState.episodeUuid,
-            podcastUuid = uiState.podcastUuid,
-            sourceView = args.sourceView,
             podcastColors = viewModel.uiState.value.podcastColors,
             trigger = ChatFeedbackFragment.Trigger.ResponseRating,
-            messageIndex = viewModel.answerMessageIndex(answerUuid),
-            answerUuid = answerUuid,
         )
     }
 
@@ -277,9 +268,6 @@ class ChatFragment : BaseDialogFragment() {
     }
 
     override fun onDismiss(dialog: DialogInterface) {
-        if (activity?.isChangingConfigurations != true) {
-            viewModel.trackDismissed()
-        }
         showSurveyIfEligible()
         super.onDismiss(dialog)
     }
@@ -289,12 +277,8 @@ class ChatFragment : BaseDialogFragment() {
             activity?.isChangingConfigurations == true ||
             activity?.isFinishing == true
         if (isHostGoingAway || parentFragmentManager.isStateSaved || !viewModel.consumeSurveyEligibility()) return
-        val uiState = viewModel.uiState.value
         ChatSurveyFragment.show(
             fragmentManager = parentFragmentManager,
-            episodeUuid = uiState.episodeUuid,
-            podcastUuid = uiState.podcastUuid,
-            sourceView = args.sourceView,
             podcastColors = viewModel.uiState.value.podcastColors,
         )
     }
@@ -345,7 +329,6 @@ class ChatFragment : BaseDialogFragment() {
         val episodeTitle: String,
         val episodeDurationMs: Int,
         val sourceView: SourceView,
-        val entryPoint: ChatEntryPoint,
         val isBeta: Boolean,
         val podcastColors: PodcastColors,
         val requiresSignIn: Boolean,

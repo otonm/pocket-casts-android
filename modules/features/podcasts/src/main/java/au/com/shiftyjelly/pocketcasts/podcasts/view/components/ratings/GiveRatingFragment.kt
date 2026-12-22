@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.view.components.ratings
 
-import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -87,17 +86,6 @@ class GiveRatingFragment : BaseDialogFragment() {
                 },
                 modifier = Modifier.windowInsetsPadding(WindowInsets.verticalNavigationBars),
             )
-        }
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        val state = viewModel.state.value
-
-        if (state is GiveRatingViewModel.State.Loaded) {
-            viewModel.trackRatingDismissedEvent()
-        } else if (state is GiveRatingViewModel.State.NotAllowedToRate) {
-            viewModel.trackNotAllowedDismissedEvent()
         }
     }
 

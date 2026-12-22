@@ -21,17 +21,11 @@ import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedI
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
-import com.automattic.eventhorizon.CreateAccountNextButtonTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.OnboardingFlowType
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @AndroidEntryPoint
 class CreateEmailFragment : BaseFragment() {
-    @Inject lateinit var eventHorizon: EventHorizon
-
     private val viewModel: CreateAccountViewModel by activityViewModels()
     private var form by mutableStateOf(CreateEmailForm())
 
@@ -131,7 +125,6 @@ class CreateEmailFragment : BaseFragment() {
         ) {
             form = form.copy(errorText = "")
             view?.let(UiUtil::hideKeyboard)
-            eventHorizon.track(CreateAccountNextButtonTappedEvent(flow = OnboardingFlowType.Unknown))
             viewModel.sendCreateAccount()
         }
     }

@@ -13,10 +13,8 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,7 +44,6 @@ import au.com.shiftyjelly.pocketcasts.player.R
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.PlayerViewModel
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.PlayerShelfData
-import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.ShelfItemSource
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
@@ -99,59 +96,53 @@ fun PlayerShelf(
         playerShelfData = playerShelfData,
         playerColors = playerColors,
         onEffectsClick = {
-            shelfSharedViewModel.onEffectsClick(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEffectsClick()
         },
         onSleepClick = {
-            shelfSharedViewModel.onSleepClick(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onSleepClick()
         },
         onStarClick = {
-            shelfSharedViewModel.onStarClick(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onStarClick()
         },
         onShareClick = {
             val podcast = playerViewModel.podcast ?: return@PlayerShelfContent
             val episode = playerViewModel.episode as? PodcastEpisode ?: return@PlayerShelfContent
 
             if (podcast.canShare) {
-                shelfSharedViewModel.onShareClick(podcast, episode, ShelfItemSource.Shelf)
+                shelfSharedViewModel.onShareClick(podcast, episode)
             } else {
-                shelfSharedViewModel.onShareNotAvailable(ShelfItemSource.Shelf)
+                shelfSharedViewModel.onShareNotAvailable()
             }
         },
         onShowPodcast = {
-            shelfSharedViewModel.onShowPodcastOrCloudFiles(playerViewModel.podcast, ShelfItemSource.Shelf)
-        },
-        onCastClick = {
-            shelfSharedViewModel.trackShelfAction(ShelfItem.Cast, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onShowPodcastOrCloudFiles(playerViewModel.podcast)
         },
         onPlayedClick = {
             shelfSharedViewModel.onPlayedClick(
                 onMarkAsPlayedConfirmed = { episode, shouldShuffleUpNext ->
                     playerViewModel.markAsPlayedConfirmed(episode, shouldShuffleUpNext)
                 },
-                ShelfItemSource.Shelf,
             )
         },
         onArchiveClick = {
-            shelfSharedViewModel.trackShelfAction(ShelfItem.Archive, ShelfItemSource.Shelf)
             shelfSharedViewModel.onArchiveClick(
                 { playerViewModel.archiveConfirmed(it) },
-                ShelfItemSource.Shelf,
             )
         },
         onDownloadClick = {
             playerViewModel.handleDownloadClickFromPlaybackActions(
-                onDownloadStart = { shelfSharedViewModel.onEpisodeDownloadStart(ShelfItemSource.Shelf) },
-                onDeleteStart = { shelfSharedViewModel.onEpisodeRemoveClick(ShelfItemSource.Shelf) },
+                onDownloadStart = { shelfSharedViewModel.onEpisodeDownloadStart() },
+                onDeleteStart = { shelfSharedViewModel.onEpisodeRemoveClick() },
             )
         },
         onAddBookmarkClick = {
-            shelfSharedViewModel.onAddBookmarkClick(OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onAddBookmarkClick(OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION)
         },
         onTranscriptClick = { isTranscriptAvailable: Boolean ->
-            shelfSharedViewModel.onTranscriptClick(isTranscriptAvailable, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onTranscriptClick(isTranscriptAvailable)
         },
         onVideoToggleClick = {
-            shelfSharedViewModel.onVideoToggleClick(ShelfItemSource.Shelf)
+            shelfSharedViewModel.onVideoToggleClick()
         },
         onMoreClick = {
             shelfSharedViewModel.onMoreClick()
@@ -161,19 +152,17 @@ fun PlayerShelf(
             shelfSharedViewModel.onAddToPlaylistClick(
                 episodeUuid = episode.uuid,
                 podcastUuid = episode.podcastOrSubstituteUuid,
-                source = ShelfItemSource.Shelf,
             )
         },
         onEpisodeChatClick = {
             val podcast = playerViewModel.podcast ?: return@PlayerShelfContent
             val episode = playerViewModel.episode as? PodcastEpisode ?: return@PlayerShelfContent
-            shelfSharedViewModel.onEpisodeChatClick(podcast, episode, shelfItemsState.isEpisodeChatAvailable, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEpisodeChatClick(podcast, episode, shelfItemsState.isEpisodeChatAvailable)
         },
         showBookmarkTooltip = shelfItemsState.showBookmarkTooltip,
         showBookmarkOverflowTooltip = shelfItemsState.showBookmarkOverflowTooltip,
         onBookmarkTooltipDismiss = { shelfSharedViewModel.dismissBookmarkTooltip() },
         showEpisodeChatTooltip = shelfItemsState.showEpisodeChatTooltip,
-        onEpisodeChatTooltipShow = { shelfSharedViewModel.onEpisodeChatTooltipShown() },
         onEpisodeChatTooltipClick = { shelfSharedViewModel.onEpisodeChatTooltipTapped() },
         modifier = modifier,
     )
@@ -191,7 +180,6 @@ private fun PlayerShelfContent(
     onStarClick: () -> Unit,
     onShareClick: () -> Unit,
     onShowPodcast: () -> Unit,
-    onCastClick: () -> Unit,
     onPlayedClick: () -> Unit,
     onArchiveClick: () -> Unit,
     onDownloadClick: () -> Unit,
@@ -206,7 +194,6 @@ private fun PlayerShelfContent(
     showBookmarkOverflowTooltip: Boolean = false,
     onBookmarkTooltipDismiss: () -> Unit = {},
     showEpisodeChatTooltip: Boolean = false,
-    onEpisodeChatTooltipShow: () -> Unit = {},
     onEpisodeChatTooltipClick: () -> Unit = {},
     playerColors: PlayerColors = MaterialTheme.theme.rememberPlayerColorsOrDefault(),
 ) {
@@ -266,7 +253,6 @@ private fun PlayerShelfContent(
 
                 ShelfItem.Cast -> CastButton(
                     playerColors = playerColors,
-                    onClick = onCastClick,
                 )
 
                 ShelfItem.Played -> PlayedButton(
@@ -333,8 +319,6 @@ private fun PlayerShelfContent(
                 )
             }
             if (showEpisodeChatTooltip) {
-                val currentOnEpisodeChatTooltipShow by rememberUpdatedState(onEpisodeChatTooltipShow)
-                LaunchedEffect(Unit) { currentOnEpisodeChatTooltipShow() }
                 AppTheme(Theme.ThemeType.LIGHT) {
                     TooltipPopup(
                         title = stringResource(LR.string.episode_chat_tooltip_ask_anything),
@@ -470,7 +454,6 @@ private fun PodcastButton(
 @Composable
 fun CastButton(
     playerColors: PlayerColors,
-    onClick: () -> Unit,
 ) {
     AndroidView(
         factory = { context ->
@@ -478,7 +461,6 @@ fun CastButton(
                 CastButtonFactory.setUpMediaRouteButton(context, this)
                 visibility = View.VISIBLE
                 updateColor(playerColors.contrast03.toArgb())
-                setOnClickListener { onClick() }
                 CastButtonFactory.setUpMediaRouteButton(context, this)
             }
         },
@@ -634,7 +616,6 @@ private fun PlayerShelfPreview(
             onStarClick = {},
             onShareClick = {},
             onShowPodcast = {},
-            onCastClick = {},
             onPlayedClick = {},
             onArchiveClick = {},
             onDownloadClick = {},

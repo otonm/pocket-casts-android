@@ -21,13 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Card
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,7 +36,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.Devices
 import au.com.shiftyjelly.pocketcasts.compose.adaptive.isAtLeastMediumHeight
 import au.com.shiftyjelly.pocketcasts.compose.buttons.CloseButton
@@ -59,7 +56,6 @@ import au.com.shiftyjelly.pocketcasts.referrals.ReferralPageDefaults.shouldShowF
 import au.com.shiftyjelly.pocketcasts.referrals.ReferralsSendGuestPassViewModel.ReferralSendGuestPassError
 import au.com.shiftyjelly.pocketcasts.referrals.ReferralsSendGuestPassViewModel.UiState
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import au.com.shiftyjelly.pocketcasts.utils.extensions.getActivity
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -70,11 +66,6 @@ fun ReferralsSendGuestPassPage(
 ) {
     AppTheme(Theme.ThemeType.DARK) {
         val state by viewModel.state.collectAsStateWithLifecycle()
-        val activity = LocalContext.current.getActivity()
-
-        CallOnce {
-            viewModel.onShown()
-        }
 
         ReferralsSendGuestPassContent(
             state = state,
@@ -82,14 +73,6 @@ fun ReferralsSendGuestPassPage(
             onDismiss = onDismiss,
             onShare = viewModel::onShareClick,
         )
-
-        DisposableEffect(Unit) {
-            onDispose {
-                // Fragment will remain on orientation changes
-                val fragmentRemoved = activity?.supportFragmentManager?.findFragmentByTag(ReferralsGuestPassFragment::class.java.name) == null
-                if (fragmentRemoved) viewModel.onDispose()
-            }
-        }
     }
 }
 

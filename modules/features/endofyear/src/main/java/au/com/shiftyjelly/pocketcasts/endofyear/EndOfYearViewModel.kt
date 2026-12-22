@@ -1,11 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.endofyear
 
-import android.app.Activity
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.coroutines.CachedAction
-import au.com.shiftyjelly.pocketcasts.endofyear.StoriesActivity.StoriesSource
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.Story
 import au.com.shiftyjelly.pocketcasts.models.to.TopPodcast
@@ -18,19 +16,6 @@ import au.com.shiftyjelly.pocketcasts.servers.list.ListServiceManager
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.utils.accessibility.AccessibilityManager
 import au.com.shiftyjelly.pocketcasts.utils.extensions.padEnd
-import com.automattic.eventhorizon.EndOfYearLearnRatingsShownEvent
-import com.automattic.eventhorizon.EndOfYearPlusContinuedEvent
-import com.automattic.eventhorizon.EndOfYearShareSourceType
-import com.automattic.eventhorizon.EndOfYearStoriesDismissedEvent
-import com.automattic.eventhorizon.EndOfYearStoriesFailedToLoadEvent
-import com.automattic.eventhorizon.EndOfYearStoriesShownEvent
-import com.automattic.eventhorizon.EndOfYearStoryCloseSourceType
-import com.automattic.eventhorizon.EndOfYearStoryReplayButtonTappedEvent
-import com.automattic.eventhorizon.EndOfYearStorySharedEvent
-import com.automattic.eventhorizon.EndOfYearStoryShownEvent
-import com.automattic.eventhorizon.EndOfYearUpsellShownEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.Trackable
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -58,13 +43,11 @@ import timber.log.Timber
 class EndOfYearViewModel @AssistedInject constructor(
     @Assisted private val year: Year,
     @Assisted private val topListTitle: String,
-    @Assisted private val source: StoriesSource,
     private val endOfYearSync: EndOfYearSync,
     private val endOfYearManager: EndOfYearManager,
     settings: Settings,
     private val listServiceManager: ListServiceManager,
     private val sharingClient: StorySharingClient,
-    private val eventHorizon: EventHorizon,
     private val accessibilityManager: AccessibilityManager,
 ) : ViewModel() {
     private val syncState = MutableStateFlow<SyncState>(SyncState.Syncing)
@@ -129,7 +112,6 @@ class EndOfYearViewModel @AssistedInject constructor(
 
             val isSynced = endOfYearSync.sync(year)
             if (!isSynced) {
-                trackFailedToLoad()
                 _syncFailedSignal.complete(Unit)
                 return@launch
             }
@@ -213,7 +195,6 @@ class EndOfYearViewModel @AssistedInject constructor(
     }
 
     internal fun onStoryChanged(story: Story) {
-        trackStoryShown(story)
         viewModelScope.launch {
             progress.value = 0f
             countDownJob?.cancelAndJoin()
@@ -308,95 +289,6 @@ class EndOfYearViewModel @AssistedInject constructor(
         viewModelScope.launch { sharingClient.shareStory(request) }
     }
 
-    internal fun trackFailedToLoad() {
-        trackEvent { year ->
-            EndOfYearStoriesFailedToLoadEvent(
-                currentYear = year,
-            )
-        }
-    }
-
-    internal fun trackStoriesShown() {
-        trackEvent { year ->
-            EndOfYearStoriesShownEvent(
-                currentYear = year,
-                source = source.analyticsValue,
-            )
-        }
-    }
-
-    internal fun trackStoriesClosed(source: EndOfYearStoryCloseSourceType, story: Story?) {
-        trackStoriesDismissed(
-            story = story,
-            source = source,
-        )
-    }
-
-    internal fun trackPlusContinued() {
-        trackEvent { year ->
-            EndOfYearPlusContinuedEvent(
-                currentYear = year,
-            )
-        }
-    }
-
-    internal fun trackStoriesAutoFinished(story: Story) {
-        trackStoriesDismissed(
-            story = story,
-            source = EndOfYearStoryCloseSourceType.AutoProgress,
-        )
-    }
-
-    private fun trackStoriesDismissed(source: EndOfYearStoryCloseSourceType, story: Story?) {
-        trackEvent { year ->
-            EndOfYearStoriesDismissedEvent(
-                source = source,
-                story = story?.analyticsValue,
-                currentYear = year,
-            )
-        }
-    }
-
-    internal fun trackStoryShown(story: Story) {
-        trackEvent { year ->
-            EndOfYearStoryShownEvent(
-                story = story.analyticsValue,
-                currentYear = year,
-            )
-        }
-    }
-
-    internal fun trackReplayStoriesTapped() {
-        trackEvent { year ->
-            EndOfYearStoryReplayButtonTappedEvent(
-                currentYear = year,
-            )
-        }
-    }
-
-    internal fun trackUpsellShown() {
-        trackEvent { year ->
-            EndOfYearUpsellShownEvent(
-                currentYear = year,
-            )
-        }
-    }
-
-    internal fun trackLearnRatingsShown() {
-        trackEvent { year ->
-            EndOfYearLearnRatingsShownEvent(
-                currentYear = year,
-            )
-        }
-    }
-
-    private fun trackEvent(
-        event: (year: Long) -> Trackable,
-    ) {
-        val event = event(year.value.toLong())
-        eventHorizon.track(event)
-    }
-
     private fun getRandomShowIds(stats: EndOfYearStats): RandomShowIds? {
         val showIds = stats.playedPodcastIds
         return if (showIds.isNotEmpty()) {
@@ -413,17 +305,6 @@ class EndOfYearViewModel @AssistedInject constructor(
         }
     }
 
-    fun screenshotDetected(story: Story, activity: Activity) {
-        eventHorizon.track(
-            EndOfYearStorySharedEvent(
-                from = EndOfYearShareSourceType.Screenshot,
-                story = story.analyticsValue,
-                currentYear = year.value.toLong(),
-                activity = activity.javaClass.name,
-            ),
-        )
-    }
-
     private data class RandomShowIds(
         val topShows: List<String>,
         val bottomShows: List<String>,
@@ -434,7 +315,6 @@ class EndOfYearViewModel @AssistedInject constructor(
         fun create(
             year: Year,
             topListTitle: String,
-            source: StoriesSource,
         ): EndOfYearViewModel
     }
 }

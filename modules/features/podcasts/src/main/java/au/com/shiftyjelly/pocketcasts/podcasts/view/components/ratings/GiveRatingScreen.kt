@@ -23,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationIconButton
 import au.com.shiftyjelly.pocketcasts.compose.buttons.RowButton
@@ -38,7 +37,6 @@ fun GiveRatingScreen(
     state: GiveRatingViewModel.State.Loaded,
     onRatingUpdate: (Double) -> Unit,
     submitRating: () -> Unit,
-    onShow: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -50,10 +48,6 @@ fun GiveRatingScreen(
         animationSpec = tween(durationMillis = 300),
         label = "submit-button-alpha-animation",
     )
-
-    CallOnce {
-        onShow()
-    }
 
     Box(
         modifier = modifier.fillMaxSize(),

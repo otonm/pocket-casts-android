@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.toPodcastEpisodes
@@ -8,10 +7,8 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EpisodeArchivedEvent
-import com.automattic.eventhorizon.EpisodeMarkedAsPlayedEvent
-import com.automattic.eventhorizon.EventHorizon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -29,7 +26,6 @@ internal class MediaSessionActions(
     private val episodeManager: EpisodeManager,
     private val playlistManager: PlaylistManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     private val scopeProvider: () -> CoroutineScope,
     private val source: SourceView = SourceView.MEDIA_BUTTON_BROADCAST_ACTION,
     private val onSearchFailed: ((String) -> Unit)? = null,
@@ -42,14 +38,6 @@ internal class MediaSessionActions(
     suspend fun markAsPlayedSuspend() {
         val episode = playbackManager.getCurrentEpisode()
         episodeManager.markAsPlayedBlocking(episode, playbackManager, podcastManager)
-        episode?.let {
-            eventHorizon.track(
-                EpisodeMarkedAsPlayedEvent(
-                    episodeUuid = it.uuid,
-                    source = source.analyticsValue,
-                ),
-            )
-        }
     }
 
     fun starEpisode() {
@@ -122,12 +110,6 @@ internal class MediaSessionActions(
             if (it is PodcastEpisode) {
                 it.isArchived = true
                 episodeManager.archiveBlocking(it, playbackManager)
-                eventHorizon.track(
-                    EpisodeArchivedEvent(
-                        episodeUuid = it.uuid,
-                        source = source.analyticsValue,
-                    ),
-                )
             }
         }
     }

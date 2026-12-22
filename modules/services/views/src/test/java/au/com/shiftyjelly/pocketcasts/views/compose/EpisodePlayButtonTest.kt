@@ -12,16 +12,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButton
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButtonType
-import com.automattic.eventhorizon.DiscoverListEpisodePlayEvent
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,7 +35,6 @@ class EpisodePlayButtonTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val eventSink = TestEventSink()
     private val calls = mutableListOf<String>()
     private val listener = object : PlayButton.OnClickListener {
         override var source = SourceView.UNKNOWN
@@ -58,7 +54,6 @@ class EpisodePlayButtonTest {
     private fun setContent(
         type: PlayButtonType,
         downloadStatus: EpisodeDownloadStatus = EpisodeDownloadStatus.DownloadNotRequested,
-        fromListUuid: String? = null,
         modifier: Modifier = Modifier,
     ) {
         composeTestRule.setContent {
@@ -68,8 +63,6 @@ class EpisodePlayButtonTest {
                     buttonType = type,
                     tint = Color.Red,
                     listener = listener,
-                    eventHorizon = EventHorizon(eventSink),
-                    fromListUuid = fromListUuid,
                     modifier = modifier,
                 )
             }
@@ -108,24 +101,6 @@ class EpisodePlayButtonTest {
             listOf("Download", "Play", "Pause", "Mark unplayed", "Playback failed", "Stop Downloading"),
             PlayButtonType.entries.map { it.label },
         )
-    }
-
-    @Test
-    fun `play click from a discover list tracks the event`() {
-        setContent(PlayButtonType.PLAY, fromListUuid = "list")
-
-        composeTestRule.onNodeWithContentDescription("Play").performClick()
-
-        assertEquals(DiscoverListEpisodePlayEvent(listId = "list", podcastUuid = "podcast"), eventSink.pollEvent())
-    }
-
-    @Test
-    fun `play click outside a discover list does not track`() {
-        setContent(PlayButtonType.PLAY)
-
-        composeTestRule.onNodeWithContentDescription("Play").performClick()
-
-        assertTrue(eventSink.isEmpty())
     }
 
     private fun longPressMenu(contentDescription: String): PopupMenu {

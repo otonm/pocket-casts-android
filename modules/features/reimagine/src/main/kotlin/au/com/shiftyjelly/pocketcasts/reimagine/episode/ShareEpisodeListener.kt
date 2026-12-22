@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.reimagine.episode
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.reimagine.ui.BackgroundAssetController
@@ -17,11 +16,10 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 internal class ShareEpisodeListener @AssistedInject constructor(
     @Assisted private val fragment: ShareEpisodeFragment,
     @Assisted private val assetController: BackgroundAssetController,
-    @Assisted private val sourceView: SourceView,
     private val sharingClient: SharingClient,
 ) : ShareEpisodePageListener {
     override suspend fun onShare(podcast: Podcast, episode: PodcastEpisode, platform: SocialPlatform, cardType: VisualCardType): SharingResponse {
-        val builder = SharingRequest.episode(podcast, episode, sourceView, platform, cardType)
+        val builder = SharingRequest.episode(podcast, episode, platform, cardType)
         val request = if (platform == SocialPlatform.Instagram) {
             assetController.capture(cardType).map { builder.setBackgroundImage(it).build() }
         } else {
@@ -47,7 +45,6 @@ internal class ShareEpisodeListener @AssistedInject constructor(
         fun create(
             fragment: ShareEpisodeFragment,
             assetController: BackgroundAssetController,
-            sourceView: SourceView,
         ): ShareEpisodeListener
     }
 }

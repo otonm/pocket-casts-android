@@ -1,14 +1,10 @@
 package au.com.shiftyjelly.pocketcasts.search
 
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.ImprovedSearchResultItem
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SearchListShownEvent
-import com.automattic.eventhorizon.SearchResultLegacyType
 import java.util.Date
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
@@ -17,7 +13,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +41,6 @@ class SearchViewModelTest {
 
     private lateinit var viewModel: SearchViewModel
 
-    private val eventSink = TestEventSink()
     private val improvedSearchResults = MutableSharedFlow<SearchUiState.SearchOperation<SearchResults.Results>>(replay = 1)
 
     @Before
@@ -57,7 +51,6 @@ class SearchViewModelTest {
             searchHandler = searchHandler,
             searchHistoryManager = searchHistoryManager,
             podcastManager = podcastManager,
-            eventHorizon = EventHorizon(eventSink),
         )
     }
 
@@ -118,7 +111,6 @@ class SearchViewModelTest {
         assertEquals(0, state.selectedFilterIndex)
         assertEquals(ResultsFilters.TOP_RESULTS, state.selectedFilter)
         assertEquals(listOf(podcastItem), filteredResults())
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -130,28 +122,6 @@ class SearchViewModelTest {
         val state = resultsState()
         assertEquals(3, state.selectedFilterIndex)
         assertEquals(ResultsFilters.NETWORKS, state.selectedFilter)
-    }
-
-    @Test
-    fun `given the networks filter is selected, when results are shown, then the shown list reports networks`() {
-        emitResults(networkItem)
-        viewModel.selectFilter(ResultsFilters.NETWORKS)
-        eventSink.skipEvent(eventSink.size)
-
-        viewModel.reportResultsShown()
-
-        val event = eventSink.pollEvent() as SearchListShownEvent
-        assertEquals(SearchResultLegacyType.Networks, event.displaying)
-    }
-
-    @Test
-    fun `given no filter is selected, when results are shown, then the shown list reports no filter`() {
-        emitResults(podcastItem, networkItem)
-
-        viewModel.reportResultsShown()
-
-        val event = eventSink.pollEvent() as SearchListShownEvent
-        assertTrue(event.displaying == null)
     }
 
     private fun emitResults(vararg items: ImprovedSearchResultItem) {

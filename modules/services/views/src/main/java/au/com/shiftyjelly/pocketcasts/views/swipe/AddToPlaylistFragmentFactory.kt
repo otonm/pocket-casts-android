@@ -3,9 +3,6 @@ package au.com.shiftyjelly.pocketcasts.views.swipe
 import au.com.shiftyjelly.pocketcasts.models.to.EpisodeUuidPair
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.AddToPlaylistFlowSourceType
-import com.automattic.eventhorizon.PlaylistAddEpisodeSourceType
-import com.automattic.eventhorizon.PlaylistRemoveEpisodeSourceType
 
 interface AddToPlaylistFragmentFactory {
     fun create(
@@ -30,31 +27,11 @@ interface AddToPlaylistFragmentFactory {
         customTheme = customTheme,
     )
 
-    enum class Source(
-        val analyticsValue: AddToPlaylistFlowSourceType,
-        val episodeAddAnalyticsValue: PlaylistAddEpisodeSourceType,
-        val episodeRemoveAnalyticsValue: PlaylistRemoveEpisodeSourceType,
-    ) {
-        Swipe(
-            analyticsValue = AddToPlaylistFlowSourceType.Swipe,
-            episodeAddAnalyticsValue = PlaylistAddEpisodeSourceType.SwipeEdit,
-            episodeRemoveAnalyticsValue = PlaylistRemoveEpisodeSourceType.SwipeEdit,
-        ),
-        Shelf(
-            analyticsValue = AddToPlaylistFlowSourceType.Shelf,
-            episodeAddAnalyticsValue = PlaylistAddEpisodeSourceType.Shelf,
-            episodeRemoveAnalyticsValue = PlaylistRemoveEpisodeSourceType.Shelf,
-        ),
-        EpisodeDetails(
-            analyticsValue = AddToPlaylistFlowSourceType.EpisodeDetails,
-            episodeAddAnalyticsValue = PlaylistAddEpisodeSourceType.EpisodeDetails,
-            episodeRemoveAnalyticsValue = PlaylistRemoveEpisodeSourceType.EpisodeDetails,
-        ),
-        MultiSelect(
-            analyticsValue = AddToPlaylistFlowSourceType.MultiSelect,
-            episodeAddAnalyticsValue = PlaylistAddEpisodeSourceType.MultiSelect,
-            episodeRemoveAnalyticsValue = PlaylistRemoveEpisodeSourceType.MultiSelect,
-        ),
+    enum class Source {
+        Swipe,
+        Shelf,
+        EpisodeDetails,
+        MultiSelect,
     }
 
     companion object {

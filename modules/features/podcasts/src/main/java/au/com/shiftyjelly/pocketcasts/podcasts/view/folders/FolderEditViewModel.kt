@@ -16,16 +16,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
-import com.automattic.eventhorizon.CreateFolderSourceType
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FolderChooseFolderTappedEvent
-import com.automattic.eventhorizon.FolderChoosePodcastsDismissedEvent
-import com.automattic.eventhorizon.FolderCreateShownEvent
-import com.automattic.eventhorizon.FolderPodcastPickerFilterChangedEvent
-import com.automattic.eventhorizon.FolderPodcastPickerSearchClearedEvent
-import com.automattic.eventhorizon.FolderPodcastPickerSearchPerformedEvent
-import com.automattic.eventhorizon.FolderSavedEvent
-import com.automattic.eventhorizon.Trackable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import java.util.Optional
@@ -45,7 +35,6 @@ class FolderEditViewModel
     private val podcastManager: PodcastManager,
     private val folderManager: FolderManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     private val notificationManager: NotificationManager,
 ) : ViewModel() {
 
@@ -86,9 +75,6 @@ class FolderEditViewModel
 
     // folder color page
     val colorId = MutableStateFlow(0)
-
-    var isNameChanged: Boolean = false
-    var isColorIdChanged: Boolean = false
 
     init {
         viewModelScope.launch {
@@ -176,18 +162,11 @@ class FolderEditViewModel
     }
 
     fun searchPodcasts(newValue: String) {
-        val oldValue = searchText.value
         searchText.value = newValue
-        trackSearchIfNeeded(oldValue, newValue)
     }
 
     fun changeSortOrder(order: PodcastsSortType) {
         settings.setSelectPodcastsSortType(order)
-        eventHorizon.track(
-            FolderPodcastPickerFilterChangedEvent(
-                sortOrder = order.analyticsValue,
-            ),
-        )
     }
 
     fun changeFolderName(name: String) {
@@ -203,7 +182,6 @@ class FolderEditViewModel
         viewModelScope.launch {
             folderManager.updateColor(folderUuid = folder.uuid, color = colorId.value)
         }
-        isColorIdChanged = true
     }
 
     fun saveFolderName(resources: Resources) {
@@ -216,7 +194,6 @@ class FolderEditViewModel
         viewModelScope.launch {
             folderManager.updateName(folderUuid = folder.uuid, name = name)
         }
-        isNameChanged = true
     }
 
     fun saveFolder(resources: Resources, onComplete: (folder: Folder) -> Unit) {
@@ -280,7 +257,6 @@ class FolderEditViewModel
         viewModelScope.launch {
             podcastManager.updateFolderUuid(folderUuid = folder.uuid, listOf(podcastUuid))
             folderUuid.value = Optional.of(folder.uuid)
-            eventHorizon.track(FolderChooseFolderTappedEvent)
         }
     }
 
@@ -297,42 +273,9 @@ class FolderEditViewModel
         }
     }
 
-    private fun trackSearchIfNeeded(oldValue: String, newValue: String) {
-        if (oldValue.isEmpty() && newValue.isNotEmpty()) {
-            eventHorizon.track(FolderPodcastPickerSearchPerformedEvent)
-        } else if (oldValue.isNotEmpty() && newValue.isEmpty()) {
-            eventHorizon.track(FolderPodcastPickerSearchClearedEvent)
-        }
-    }
-
-    fun trackCreateFolderNavigation(createTrackable: (numOfPodcasts: Long) -> Trackable) {
-        if (!state.value.isCreateFolder) {
-            return
-        }
-        val trackable = createTrackable(state.value.selectedCount.toLong())
-        eventHorizon.track(trackable)
+    fun onFolderCreated() {
         viewModelScope.launch {
-            if (trackable is FolderSavedEvent) {
-                notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Filters)
-            }
+            notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Filters)
         }
-    }
-
-    fun trackDismiss() {
-        if (state.value.isEditFolder) {
-            eventHorizon.track(
-                FolderChoosePodcastsDismissedEvent(
-                    changedPodcasts = state.value.selectedCount.toLong(),
-                ),
-            )
-        }
-    }
-
-    fun trackShown(source: CreateFolderSourceType) {
-        eventHorizon.track(
-            FolderCreateShownEvent(
-                source = source,
-            ),
-        )
     }
 }

@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.components.TextC70
 import au.com.shiftyjelly.pocketcasts.compose.components.TextH40
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
@@ -54,13 +53,9 @@ fun ReferralsClaimGuestPassBannerCard(
     state: UiState,
     onClick: () -> Unit,
     onHideBannerClick: () -> Unit,
-    onBannerShow: () -> Unit,
     onShowReferralsSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    CallOnce {
-        onBannerShow()
-    }
     LaunchedEffect(onShowReferralsSheet) {
         onShowReferralsSheet()
     }
@@ -174,7 +169,6 @@ private fun ReferralsClaimGuestPassBannerCardPreview(
             ),
             onClick = {},
             onHideBannerClick = {},
-            onBannerShow = {},
             onShowReferralsSheet = {},
         )
     }

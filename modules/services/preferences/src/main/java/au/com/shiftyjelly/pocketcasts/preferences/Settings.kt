@@ -29,9 +29,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.PodcastGridLayoutType
 import au.com.shiftyjelly.pocketcasts.preferences.model.SelectedPlaylist
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.preferences.model.ThemeSetting
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.RemoteConfigFetchSettings
-import com.automattic.eventhorizon.UpNextSwipeActionType
-import com.automattic.eventhorizon.UploadedFilesSortType
 import java.time.Instant
 import java.util.Date
 import kotlinx.coroutines.flow.Flow
@@ -39,7 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
-interface Settings : RemoteConfigFetchSettings {
+interface Settings {
 
     companion object {
         const val SERVER_MAIN_URL = BuildConfig.SERVER_MAIN_URL
@@ -52,8 +49,6 @@ interface Settings : RemoteConfigFetchSettings {
         const val SERVER_LIST_HOST = BuildConfig.SERVER_LIST_HOST
         const val SEARCH_API_URL = BuildConfig.SEARCH_API_URL
         const val WEB_FEEDS_API_URL = BuildConfig.WEB_FEEDS_API_URL
-
-        const val WP_COM_API_URL = "https://public-api.wordpress.com"
 
         const val SHARING_SERVER_SECRET = BuildConfig.SHARING_SERVER_SECRET
         val SETTINGS_ENCRYPT_SECRET = BuildConfig.SETTINGS_ENCRYPT_SECRET.toCharArray()
@@ -177,15 +172,12 @@ interface Settings : RemoteConfigFetchSettings {
 
     enum class UpNextAction(
         val serverId: Int,
-        val analyticsValue: UpNextSwipeActionType,
     ) {
         PLAY_NEXT(
             serverId = 0,
-            analyticsValue = UpNextSwipeActionType.PlayNext,
         ),
         PLAY_LAST(
             serverId = 1,
-            analyticsValue = UpNextSwipeActionType.PlayLast,
         ),
         ;
 
@@ -196,31 +188,24 @@ interface Settings : RemoteConfigFetchSettings {
 
     enum class CloudSortOrder(
         val serverId: Int,
-        val analyticsValue: UploadedFilesSortType,
     ) {
         NEWEST_OLDEST(
             serverId = 0,
-            analyticsValue = UploadedFilesSortType.NewestToOldest,
         ),
         OLDEST_NEWEST(
             serverId = 1,
-            analyticsValue = UploadedFilesSortType.OldestToNewest,
         ),
         A_TO_Z(
             serverId = 2,
-            analyticsValue = UploadedFilesSortType.TitleAToZ,
         ),
         Z_TO_A(
             serverId = 3,
-            analyticsValue = UploadedFilesSortType.TitleZToA,
         ),
         SHORT_LONG(
             serverId = 4,
-            analyticsValue = UploadedFilesSortType.ShortestToLongest,
         ),
         LONG_SHORT(
             serverId = 5,
-            analyticsValue = UploadedFilesSortType.LongestToShortest,
         ),
         ;
 
@@ -328,7 +313,7 @@ interface Settings : RemoteConfigFetchSettings {
     val upNextShuffle: UserSetting<Boolean>
 
     fun getVersion(): String
-    override fun getVersionCode(): Int
+    fun getVersionCode(): Int
 
     val skipForwardInSecs: UserSetting<Int>
     val skipBackInSecs: UserSetting<Int>
@@ -342,7 +327,6 @@ interface Settings : RemoteConfigFetchSettings {
     val prioritizeSeekAccuracy: UserSetting<Boolean>
     val cacheEntirePlayingEpisode: UserSetting<Boolean>
     val liveAnalyticsUrl: UserSetting<String>
-    val collectListeningStats: ReadWriteSetting<Boolean>
 
     fun setSelectPodcastsSortType(sortType: PodcastsSortType)
     fun getSelectPodcastsSortType(): PodcastsSortType
@@ -481,7 +465,7 @@ interface Settings : RemoteConfigFetchSettings {
     val headphoneControlsPreviousAction: UserSetting<HeadphoneAction>
     val headphoneControlsPlayBookmarkConfirmationSound: UserSetting<Boolean>
 
-    // Firebase remote config
+    // Remote config
     fun getPeriodicSaveTimeMs(): Long
     fun getPlayerReleaseTimeOutMs(): Long
     fun getPodcastSearchDebounceMs(): Long
@@ -547,10 +531,6 @@ interface Settings : RemoteConfigFetchSettings {
 
     fun setTimesToShowBatteryWarning(value: Int)
     fun getTimesToShowBatteryWarning(): Int
-
-    val collectAnalytics: ReadWriteSetting<Boolean>
-    val sendCrashReports: UserSetting<Boolean>
-    val linkCrashReportsToUser: UserSetting<Boolean>
 
     fun setEndOfYearShowBadge2025(value: Boolean)
     fun getEndOfYearShowBadge2025(): Boolean

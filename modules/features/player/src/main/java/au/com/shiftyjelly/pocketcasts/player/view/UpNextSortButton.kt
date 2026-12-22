@@ -21,7 +21,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.components.TipPosition
 import au.com.shiftyjelly.pocketcasts.compose.components.TooltipPopup
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
@@ -35,7 +34,6 @@ fun UpNextSortButton(
     showTooltip: Boolean,
     onClick: () -> Unit,
     onTooltipClick: () -> Unit,
-    onTooltipShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier) {
@@ -59,9 +57,6 @@ fun UpNextSortButton(
         }
 
         if (tooltipComposed) {
-            CallOnce {
-                onTooltipShow()
-            }
             TooltipPopup(
                 title = stringResource(LR.string.up_next_sort_duration_tooltip_title),
                 body = stringResource(LR.string.up_next_sort_duration_tooltip_body),
@@ -85,7 +80,6 @@ private fun UpNextSortButtonPreview(
             showTooltip = false,
             onClick = {},
             onTooltipClick = {},
-            onTooltipShow = {},
         )
     }
 }

@@ -11,21 +11,16 @@ import androidx.core.graphics.drawable.DrawableCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.LifecycleOwner
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.extensions.includeStatusBarPadding
 import au.com.shiftyjelly.pocketcasts.views.extensions.tintIcons
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.MultiSelectViewOverflowMenuShownEvent
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 import au.com.shiftyjelly.pocketcasts.ui.R as UR
 
-@AndroidEntryPoint
 class MultiSelectToolbar @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -33,8 +28,6 @@ class MultiSelectToolbar @JvmOverloads constructor(
 ) : Toolbar(context, attrs, defStyleAttr) {
 
     private var overflowItems: List<MultiSelectAction> = emptyList()
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     fun <T> setup(
         lifecycleOwner: LifecycleOwner,
@@ -103,11 +96,6 @@ class MultiSelectToolbar @JvmOverloads constructor(
         setOnMenuItemClickListener {
             if (it.itemId == R.id.menu_overflow) {
                 if (multiSelectHelper is MultiSelectEpisodesHelper) {
-                    eventHorizon.track(
-                        MultiSelectViewOverflowMenuShownEvent(
-                            source = multiSelectHelper.source.analyticsValue,
-                        ),
-                    )
                     showOverflowBottomSheet(activity.supportFragmentManager, multiSelectHelper, sourceView)
                 }
                 true

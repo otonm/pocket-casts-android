@@ -18,7 +18,6 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -30,6 +29,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
 import au.com.shiftyjelly.pocketcasts.repositories.playback.auto.AutoMediaId
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import com.google.common.util.concurrent.Futures
@@ -147,7 +147,7 @@ internal class Media3SessionCallback(
 
             APP_ACTION_PLAY_NEXT -> launchCommandFuture("Play next") { playbackManager.playNextInQueue() }
 
-            APP_ACTION_ADD_BOOKMARK -> launchCommandFuture("Bookmark") { addBookmark(fromMediaAction = true) }
+            APP_ACTION_ADD_BOOKMARK -> launchCommandFuture("Bookmark") { addBookmark() }
 
             else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
@@ -348,9 +348,9 @@ internal class Media3SessionCallback(
         return future
     }
 
-    private suspend fun addBookmark(fromMediaAction: Boolean) = withContext(Dispatchers.Main) {
+    private suspend fun addBookmark() = withContext(Dispatchers.Main) {
         val isAutoConnected = Util.isAndroidAutoConnectedFlow(contextProvider()).first()
-        bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected, fromMediaAction)
+        bookmarkHelper.handleAddBookmarkAction(contextProvider(), isAutoConnected)
     }
 
     private fun handleMediaButtonAction(action: HeadphoneAction) {
@@ -358,7 +358,7 @@ internal class Media3SessionCallback(
             HeadphoneAction.ADD_BOOKMARK -> {
                 scope.launch {
                     try {
-                        addBookmark(fromMediaAction = false)
+                        addBookmark()
                     } catch (e: Exception) {
                         Timber.e(e, "Add bookmark failed")
                     }

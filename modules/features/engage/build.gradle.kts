@@ -30,7 +30,6 @@ dependencies {
     implementation(libs.timber)
     implementation(libs.work.runtime)
 
-    implementation(projects.modules.services.analytics)
     implementation(projects.modules.services.deeplink)
     implementation(projects.modules.services.localization)
     implementation(projects.modules.services.model)

@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.settings.settings
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.preferences.model.PlayOverNotificationSetting
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationScheduler
@@ -12,8 +11,6 @@ import au.com.shiftyjelly.pocketcasts.settings.notifications.model.NotificationP
 import au.com.shiftyjelly.pocketcasts.settings.notifications.model.NotificationPreferenceType
 import au.com.shiftyjelly.pocketcasts.settings.util.TextResource
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsNotificationsShownEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -33,8 +30,6 @@ internal class NotificationsSettingsViewModelTest {
 
     @get:Rule
     val coroutineRule = MainCoroutineRule()
-
-    private val eventSink = TestEventSink()
 
     @Mock
     private lateinit var repository: NotificationsPreferenceRepository
@@ -79,18 +74,6 @@ internal class NotificationsSettingsViewModelTest {
 
             assertEquals(state.categories, otherCategories)
         }
-    }
-
-    @Test
-    fun `GIVEN vm created WHEN onShow called THEN tracker invoked`() = runTest {
-        val viewModel = createViewModel()
-
-        viewModel.onShown()
-
-        assertEquals(
-            SettingsNotificationsShownEvent,
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
@@ -165,7 +148,6 @@ internal class NotificationsSettingsViewModelTest {
 
     private fun createViewModel() = NotificationsSettingsViewModel(
         preferenceRepository = repository,
-        eventHorizon = EventHorizon(eventSink),
         podcastManager = podcastManager,
         notificationScheduler = notificationScheduler,
         notificationHelper = notificationHelper,

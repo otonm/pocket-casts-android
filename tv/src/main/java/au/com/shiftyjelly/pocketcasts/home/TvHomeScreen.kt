@@ -31,7 +31,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.component.LocalOpenNowPlaying
 import au.com.shiftyjelly.pocketcasts.component.LocalTvToastHostState
 import au.com.shiftyjelly.pocketcasts.component.ScrollToTopEffect
@@ -39,7 +38,6 @@ import au.com.shiftyjelly.pocketcasts.component.TopBarScrollReporter
 import au.com.shiftyjelly.pocketcasts.component.TvDetailOverlay
 import au.com.shiftyjelly.pocketcasts.component.scrollAwayTopBar
 import au.com.shiftyjelly.pocketcasts.component.tvFocusInactiveWhen
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
 import au.com.shiftyjelly.pocketcasts.discover.TvCategoryPodcastsScreen
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverBanner
@@ -71,8 +69,6 @@ fun TvHomeScreen(
     var restoreFocusTrigger by remember { mutableIntStateOf(0) }
     var categoryRestoreTrigger by remember { mutableIntStateOf(0) }
 
-    CallOnce { viewModel.trackHomeShown() }
-
     val category = openedCategory
     val podcastUuid = openedPodcastUuid
     val openNowPlaying = LocalOpenNowPlaying.current
@@ -93,30 +89,24 @@ fun TvHomeScreen(
             uiState = uiState,
             onRetry = viewModel::load,
             onTapBanner = { banner ->
-                viewModel.trackBannerTapped(banner)
                 when (banner) {
                     TvDiscoverBanner.DiscoverMore -> onNavigateToSearch()
                     TvDiscoverBanner.CreateAccount -> onCreateAccount()
                 }
             },
             onPodcastClick = { row, podcast ->
-                viewModel.trackDiscoverPodcastTapped(row, podcast)
                 openedPodcastUuid = podcast.uuid
             },
             onEpisodePlay = { row, episode ->
-                viewModel.trackDiscoverEpisodePlayed(row, episode)
                 viewModel.playEpisode(episode)
             },
-            onPlayLatestEpisode = viewModel::playLatestEpisode,
+            onPlayLatestEpisode = { _, podcast -> viewModel.playLatestEpisode(podcast) },
             onEpisodePodcastClick = { row, episode ->
-                viewModel.trackDiscoverEpisodePodcastTapped(row, episode)
                 openedPodcastUuid = episode.podcastUuid
             },
             onCategoryClick = { category, index ->
-                viewModel.trackCategoryPillTapped(category, index)
                 openedCategory = TvOpenedCategory(category.id, category.name, category.source)
             },
-            onListImpression = viewModel::trackDiscoverListShown,
             onRetryRow = viewModel::retryDiscoverRow,
             loadCategoryCovers = viewModel::categoryCoverUrls,
             isPodcastPlaying = viewModel::isPodcastAudioActive,
@@ -136,7 +126,6 @@ fun TvHomeScreen(
                 categorySource = openCategory.source,
                 getCategoryPodcasts = { source -> viewModel.categoryPodcasts(openCategory.id, source) },
                 onOpenPodcast = { openedPodcastUuid = it },
-                onPodcastClick = { listId, podcast -> viewModel.trackCategoryPodcastTapped(openCategory, listId, podcast) },
                 onClose = { openedCategory = null },
                 restoreFocusTrigger = categoryRestoreTrigger,
             )
@@ -148,7 +137,6 @@ fun TvHomeScreen(
         ) { uuid ->
             TvPodcastDetailsScreen(
                 podcastUuid = uuid,
-                source = SourceView.DISCOVER,
                 onClose = { openedPodcastUuid = null },
             )
         }
@@ -166,7 +154,6 @@ private fun TvHomeContent(
     onPlayLatestEpisode: (TvDiscoverRow, TvDiscoverPodcast) -> Unit = { _, _ -> },
     onEpisodePodcastClick: (TvDiscoverRow, TvDiscoverEpisode) -> Unit = { _, _ -> },
     onCategoryClick: (DiscoverCategory, Int) -> Unit = { _, _ -> },
-    onListImpression: (TvDiscoverRow) -> Unit = {},
     onRetryRow: (TvDiscoverRow) -> Unit = {},
     loadCategoryCovers: (suspend (DiscoverCategory) -> List<String>)? = null,
     isPodcastPlaying: () -> Boolean = { false },
@@ -191,7 +178,6 @@ private fun TvHomeContent(
                 onPlayLatestEpisode = onPlayLatestEpisode,
                 onEpisodePodcastClick = onEpisodePodcastClick,
                 onCategoryClick = onCategoryClick,
-                onListImpression = onListImpression,
                 onRetryRow = onRetryRow,
                 loadCategoryCovers = loadCategoryCovers,
                 isPodcastPlaying = isPodcastPlaying,
@@ -235,7 +221,6 @@ private fun TvHomeRows(
     onPlayLatestEpisode: (TvDiscoverRow, TvDiscoverPodcast) -> Unit = { _, _ -> },
     onEpisodePodcastClick: (TvDiscoverRow, TvDiscoverEpisode) -> Unit = { _, _ -> },
     onCategoryClick: (DiscoverCategory, Int) -> Unit = { _, _ -> },
-    onListImpression: (TvDiscoverRow) -> Unit = {},
     onRetryRow: (TvDiscoverRow) -> Unit = {},
     loadCategoryCovers: (suspend (DiscoverCategory) -> List<String>)? = null,
     isPodcastPlaying: () -> Boolean = { false },
@@ -281,7 +266,6 @@ private fun TvHomeRows(
                 modifier = rowModifier,
                 focusRequester = rowFocusRequester,
                 onTapBanner = onTapBanner,
-                onListImpression = onListImpression,
                 onRetryRow = onRetryRow,
                 loadCategoryCovers = loadCategoryCovers,
                 isPodcastPlaying = isPodcastPlaying,

@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.fragment.app.viewModels
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.reimagine.ui.ShareColors
@@ -39,20 +38,12 @@ class ShareEpisodeFragment : BaseDialogFragment() {
                 factory.create(
                     podcastUuid = args.podcastUuid,
                     episodeUuid = args.episodeUuid,
-                    sourceView = args.source,
                 )
             }
         },
     )
 
     @Inject internal lateinit var shareListenerFactory: ShareEpisodeListener.Factory
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            viewModel.onScreenShown()
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -61,7 +52,7 @@ class ShareEpisodeFragment : BaseDialogFragment() {
     ) = contentWithoutConsumedInsets {
         val platforms = remember { SocialPlatform.getAvailablePlatforms(requireContext()) }
         val assetController = rememberBackgroundAssetControler(shareColors)
-        val listener = remember { shareListenerFactory.create(this@ShareEpisodeFragment, assetController, args.source) }
+        val listener = remember { shareListenerFactory.create(this@ShareEpisodeFragment, assetController) }
 
         val uiState by viewModel.uiState.collectAsState()
         ShareEpisodePage(
@@ -85,7 +76,6 @@ class ShareEpisodeFragment : BaseDialogFragment() {
         val podcastUuid: String,
         val episodeUuid: String,
         @TypeParceler<Color, ColorParceler>() val baseColor: Color,
-        val source: SourceView,
     ) : Parcelable
 
     companion object {
@@ -94,7 +84,6 @@ class ShareEpisodeFragment : BaseDialogFragment() {
         fun newInstance(
             episode: PodcastEpisode,
             @ColorInt baseColor: Int,
-            source: SourceView,
         ) = ShareEpisodeFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
@@ -103,7 +92,6 @@ class ShareEpisodeFragment : BaseDialogFragment() {
                         podcastUuid = episode.podcastUuid,
                         episodeUuid = episode.uuid,
                         baseColor = Color(baseColor),
-                        source = source,
                     ),
                 )
             }

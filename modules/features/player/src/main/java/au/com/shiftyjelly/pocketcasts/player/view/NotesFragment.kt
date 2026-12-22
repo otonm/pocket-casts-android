@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.localization.helper.TimeHelper
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.NotesViewModel
@@ -32,8 +31,6 @@ import au.com.shiftyjelly.pocketcasts.views.extensions.cleanup
 import au.com.shiftyjelly.pocketcasts.views.extensions.copyLinkOnLongPress
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
 import au.com.shiftyjelly.pocketcasts.views.helper.IntentUtil
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerShowNotesLinkTappedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import timber.log.Timber
@@ -45,8 +42,6 @@ class NotesFragment : BaseFragment() {
     @Inject lateinit var settings: Settings
 
     @Inject lateinit var playbackManager: PlaybackManager
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     private val playerViewModel: PlayerViewModel by activityViewModels()
     private val viewModel: NotesViewModel by viewModels()
@@ -148,11 +143,6 @@ class NotesFragment : BaseFragment() {
                             return true
                         }
 
-                        eventHorizon.track(
-                            PlayerShowNotesLinkTappedEvent(
-                                episodeUuid = viewModel.episode.value?.uuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE,
-                            ),
-                        )
                         return IntentUtil.webViewShouldOverrideUrl(url, view.context)
                     }
 

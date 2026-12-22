@@ -72,21 +72,13 @@ fun OnboardingUpgradeFlow(
     )
 
     LaunchedEffect(sheetState.targetValue, onBackPress) {
-        when (sheetState.targetValue) {
-            ModalBottomSheetValue.Hidden -> {
-                // Don't fire event when initially loading the screen and both current and target are "Hidden"
-                if (sheetState.currentValue == ModalBottomSheetValue.Expanded) {
-                    viewModel.onSelectPaymentFrequencyDismissed(flow, source)
-                    if (flow is OnboardingFlow.PlusAccountUpgrade) {
-                        viewModel.onDismiss(flow, source)
-                        onBackPress()
-                    }
-                }
-            }
-
-            ModalBottomSheetValue.Expanded -> viewModel.onSelectPaymentFrequencyShown(flow, source)
-
-            else -> {}
+        // Go back only if the payment frequency sheet was expanded and is now hidden.
+        // This avoids a spurious back press when the screen loads with the sheet already hidden.
+        if (sheetState.targetValue == ModalBottomSheetValue.Hidden &&
+            sheetState.currentValue == ModalBottomSheetValue.Expanded &&
+            flow is OnboardingFlow.PlusAccountUpgrade
+        ) {
+            onBackPress()
         }
     }
 
@@ -103,7 +95,6 @@ fun OnboardingUpgradeFlow(
         if (sheetState.isVisible) {
             coroutineScope.launch { sheetState.hide() }
         } else {
-            viewModel.onDismiss(flow, source)
             onBackPress()
         }
     }
@@ -117,7 +108,6 @@ fun OnboardingUpgradeFlow(
                 OnboardingUpgradeFeaturesPage(
                     viewModel = @Suppress("ktlint:compose:vm-forwarding-check") viewModel,
                     state = state,
-                    flow = flow,
                     source = source,
                     onBackPress = onBackPress,
                     onClickSubscribe = { showUpgradeBottomSheet ->
@@ -152,12 +142,6 @@ fun OnboardingUpgradeFlow(
                     } else {
                         LogBuffer.e(LogBuffer.TAG_SUBSCRIPTIONS, NULL_ACTIVITY_ERROR)
                     }
-                },
-                onPrivacyPolicyClick = {
-                    viewModel.onPrivacyPolicyPressed(source)
-                },
-                onTermsAndConditionsClick = {
-                    viewModel.onTermsAndConditionsPressed(source)
                 },
             )
         },

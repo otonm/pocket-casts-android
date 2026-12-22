@@ -1,7 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.repositories.download
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 

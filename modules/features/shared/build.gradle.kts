@@ -19,19 +19,13 @@ dependencies {
 
     api(libs.dagger.hilt.android)
 
-    api(projects.modules.services.analytics)
     api(projects.modules.services.coroutines)
-    api(projects.modules.services.crashlogging)
     api(projects.modules.services.model)
     api(projects.modules.services.preferences)
     api(projects.modules.services.repositories)
     api(projects.modules.services.utils)
 
-    implementation(platform(libs.firebase.bom))
-
     implementation(libs.coroutines.play.services)
-    implementation(libs.firebase.analytics)
-    implementation(libs.firebase.config)
     implementation(libs.lifecycle.process)
     implementation(libs.play.wearable)
     implementation(libs.timber)
@@ -42,5 +36,4 @@ dependencies {
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.kotlin)
 
-    testImplementation(projects.modules.services.analytics.testing)
 }

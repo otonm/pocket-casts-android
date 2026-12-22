@@ -43,12 +43,6 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.AccountDetailsCancelTappedEvent
-import com.automattic.eventhorizon.AccountDetailsChangeAvatarEvent
-import com.automattic.eventhorizon.AccountDetailsShowPrivacyPolicyEvent
-import com.automattic.eventhorizon.AccountDetailsShowTosEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlusPromotionBannerButtonTappedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -65,8 +59,6 @@ class AccountDetailsFragment : BaseFragment() {
             return AccountDetailsFragment()
         }
     }
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     @Inject lateinit var episodeManager: EpisodeManager
 
@@ -115,7 +107,6 @@ class AccountDetailsFragment : BaseFragment() {
                 }
             },
             onChangeAvatar = { email ->
-                eventHorizon.track(AccountDetailsChangeAvatarEvent)
                 Gravatar.refreshGravatarTimestamp()
                 requireActivity().startActivity(Intent(Intent.ACTION_VIEW, Gravatar.getGravatarChangeAvatarUrl(email).toUri()))
             },
@@ -131,7 +122,6 @@ class AccountDetailsFragment : BaseFragment() {
                 OnboardingLauncher.openOnboardingFlow(requireActivity(), onboardingFlow)
             },
             onCancelSubscription = { winbackParams ->
-                eventHorizon.track(AccountDetailsCancelTappedEvent)
                 WinbackFragment
                     .create(winbackParams)
                     .show(childFragmentManager, "subscription_winback")
@@ -140,23 +130,15 @@ class AccountDetailsFragment : BaseFragment() {
                 accountViewModel.updateNewsletter(isChecked)
             },
             onShowPrivacyPolicy = {
-                eventHorizon.track(AccountDetailsShowPrivacyPolicyEvent)
                 requireActivity().startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Settings.INFO_PRIVACY_URL)))
             },
             onShowTermsOfUse = {
-                eventHorizon.track(AccountDetailsShowTosEvent)
                 requireActivity().startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Settings.INFO_TOS_URL)))
             },
             onSignOut = { signOut() },
             onDeleteAccount = { deleteAccount() },
             onAccountUpgradeClick = {
                 val onboardingFlow = OnboardingFlow.AccountUpgrade
-                eventHorizon.track(
-                    PlusPromotionBannerButtonTappedEvent(
-                        source = OnboardingUpgradeSource.PROFILE.analyticsValue,
-                        flow = onboardingFlow.analyticsValue,
-                    ),
-                )
                 OnboardingLauncher.openOnboardingFlow(requireActivity(), onboardingFlow)
             },
         )

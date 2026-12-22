@@ -40,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import au.com.shiftyjelly.pocketcasts.component.TvArtworkImage
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.onboarding.tvOnboardingBackground
 import au.com.shiftyjelly.pocketcasts.onboarding.welcome.artworkResIds
 import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
@@ -73,8 +72,6 @@ fun TvSyncingScreen(
     viewModel: TvSyncingViewModel = hiltViewModel(),
 ) {
     BackHandler {}
-
-    CallOnce { viewModel.trackShown() }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 

@@ -102,7 +102,6 @@ class PlaylistFragment :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
-            viewModel.trackFilterShown()
             viewModel.setSelectedPlaylist()
         }
     }
@@ -215,7 +214,6 @@ class PlaylistFragment :
                     iconId = IR.drawable.ic_playlist_add_episode,
                     label = getString(LR.string.add_episodes),
                     onClick = {
-                        viewModel.trackAddEpisodesTapped()
                         openEditor()
                     },
                 )
@@ -224,7 +222,6 @@ class PlaylistFragment :
                     iconId = IR.drawable.ic_playlist_smart_rules,
                     label = getString(LR.string.smart_rules),
                     onClick = {
-                        viewModel.trackEditRulesTapped()
                         openEditor()
                     },
                 )
@@ -233,17 +230,14 @@ class PlaylistFragment :
                 iconId = IR.drawable.ic_playlist_play,
                 label = getString(LR.string.play_all),
                 onClick = {
-                    viewModel.trackPlayAllTapped()
                     viewModel.handlePlayAllAction()
                 },
             ),
             searchState = viewModel.searchState.textState,
             onShowArchivedToggle = {
-                viewModel.trackToggleShowArchived()
                 viewModel.toggleShowArchived()
             },
             onClickShowArchivedCta = {
-                viewModel.trackShowArchivedCtaTapped()
                 viewModel.toggleShowArchived()
             },
             onChangeSearchFocus = { hasFocus, searchTopOffset ->
@@ -381,7 +375,6 @@ class PlaylistFragment :
                 primaryButton = NoContentData.Button(
                     text = getString(LR.string.smart_rules),
                     onClick = {
-                        viewModel.trackEditRulesCtaTapped()
                         openEditor()
                     },
                 ),
@@ -396,7 +389,6 @@ class PlaylistFragment :
                         primaryButton = NoContentData.Button(
                             text = getString(LR.string.add_episodes),
                             onClick = {
-                                viewModel.trackAddEpisodeCtaTapped()
                                 openEditor()
                             },
                         ),
@@ -409,7 +401,6 @@ class PlaylistFragment :
                         primaryButton = NoContentData.Button(
                             text = getString(LR.string.browse_podcasts),
                             onClick = {
-                                viewModel.trackBrowseShowsCtaTapped()
                                 val hostListener = (requireActivity() as FragmentHostListener)
                                 hostListener.closeToRoot()
                                 hostListener.openTab(VR.id.navigation_discover)
@@ -438,7 +429,6 @@ class PlaylistFragment :
                     requireActivity().onBackPressedDispatcher.onBackPressed()
                 },
                 onClickOptions = {
-                    viewModel.trackFilterOptionsButtonTapped()
                     openOptionsSheet()
                 },
             )

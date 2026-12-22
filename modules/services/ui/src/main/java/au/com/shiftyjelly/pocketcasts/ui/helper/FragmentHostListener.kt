@@ -2,8 +2,8 @@ package au.com.shiftyjelly.pocketcasts.ui.helper
 
 import android.view.View
 import androidx.fragment.app.Fragment
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import kotlin.time.Duration
 
@@ -51,7 +51,7 @@ interface FragmentHostListener {
     fun overrideNextRefreshTimer()
     fun isUpNextShowing(): Boolean
     fun showStoriesOrAccount(source: String)
-    fun showPlayback2026OrAccount(source: String)
+    fun showPlayback2026OrAccount()
     fun whatsNewDismissed(fromConfirmAction: Boolean = false)
     fun onPlayerBackstackChanged()
 }

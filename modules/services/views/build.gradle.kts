@@ -28,7 +28,6 @@ dependencies {
     api(libs.androidx.mediarouter)
     api(libs.androidx.preference.ktx)
     api(libs.androidx.recyclerview)
-    api(libs.automattic.crashlogging)
     api(libs.compose.material)
     api(libs.dagger.hilt.android)
     api(libs.lottie)
@@ -36,7 +35,6 @@ dependencies {
     api(libs.play.cast)
     api(libs.play.review)
 
-    api(projects.modules.services.analytics)
     api(projects.modules.services.compose)
     api(projects.modules.services.coroutines)
     api(projects.modules.services.model)
@@ -75,5 +73,4 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 }

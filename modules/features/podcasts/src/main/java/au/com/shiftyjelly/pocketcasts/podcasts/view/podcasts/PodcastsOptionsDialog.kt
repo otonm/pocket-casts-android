@@ -13,19 +13,12 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.PodcastGridLayoutType
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.views.dialog.OptionsDialog
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PodcastListModalOptionType
-import com.automattic.eventhorizon.PodcastsListBadgesChangedEvent
-import com.automattic.eventhorizon.PodcastsListLayoutChangedEvent
-import com.automattic.eventhorizon.PodcastsListModalOptionTappedEvent
-import com.automattic.eventhorizon.PodcastsListSortOrderChangedEvent
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 class PodcastsOptionsDialog(
     val fragment: Fragment,
     val settings: Settings,
-    private val eventHorizon: EventHorizon,
 ) {
     private var showDialog: OptionsDialog? = null
     private var sortDialog: OptionsDialog? = null
@@ -42,7 +35,6 @@ class PodcastsOptionsDialog(
                 valueId = settings.podcastsSortType.value.labelId,
                 click = {
                     openSortOptions()
-                    trackTapOnModalOption(ModalOption.SORT_BY)
                 },
             )
             .addToggleOptions(
@@ -54,8 +46,6 @@ class PodcastsOptionsDialog(
                     isOn = { settings.podcastGridLayout.value == PodcastGridLayoutType.LARGE_ARTWORK },
                     click = {
                         settings.podcastGridLayout.set(PodcastGridLayoutType.LARGE_ARTWORK, updateModifiedAt = true)
-                        trackTapOnModalOption(ModalOption.LAYOUT)
-                        trackLayoutChanged(PodcastGridLayoutType.LARGE_ARTWORK)
                     },
                 ),
                 ToggleButtonOption(
@@ -64,8 +54,6 @@ class PodcastsOptionsDialog(
                     isOn = { settings.podcastGridLayout.value == PodcastGridLayoutType.SMALL_ARTWORK },
                     click = {
                         settings.podcastGridLayout.set(PodcastGridLayoutType.SMALL_ARTWORK, updateModifiedAt = true)
-                        trackTapOnModalOption(ModalOption.LAYOUT)
-                        trackLayoutChanged(PodcastGridLayoutType.SMALL_ARTWORK)
                     },
                 ),
                 ToggleButtonOption(
@@ -74,8 +62,6 @@ class PodcastsOptionsDialog(
                     isOn = { settings.podcastGridLayout.value == PodcastGridLayoutType.LIST_VIEW },
                     click = {
                         settings.podcastGridLayout.set(PodcastGridLayoutType.LIST_VIEW, updateModifiedAt = true)
-                        trackTapOnModalOption(ModalOption.LAYOUT)
-                        trackLayoutChanged(PodcastGridLayoutType.LIST_VIEW)
                     },
                 ),
             )
@@ -85,7 +71,6 @@ class PodcastsOptionsDialog(
                 valueId = settings.podcastBadgeType.value.labelId,
                 click = {
                     openBadgeOptions()
-                    trackTapOnModalOption(ModalOption.BADGE)
                 },
             )
             .apply {
@@ -103,7 +88,6 @@ class PodcastsOptionsDialog(
                 imageId = R.drawable.ic_share_option,
                 click = {
                     sharePodcasts()
-                    trackTapOnModalOption(ModalOption.SHARE)
                 },
             )
         fragmentManager?.let {
@@ -127,7 +111,6 @@ class PodcastsOptionsDialog(
                 checked = order.clientId == sortOrder.clientId,
                 click = {
                     settings.podcastsSortType.set(order, updateModifiedAt = true)
-                    trackSortByChanged(order)
                 },
             )
         }
@@ -148,7 +131,6 @@ class PodcastsOptionsDialog(
                 click = {
                     val newBadgeType = BadgeType.OFF
                     settings.podcastBadgeType.set(newBadgeType, updateModifiedAt = true)
-                    trackBadgeChanged(newBadgeType)
                 },
             )
             .addCheckedOption(
@@ -157,7 +139,6 @@ class PodcastsOptionsDialog(
                 click = {
                     val newBadgeType = BadgeType.ALL_UNFINISHED
                     settings.podcastBadgeType.set(newBadgeType, updateModifiedAt = true)
-                    trackBadgeChanged(newBadgeType)
                 },
             )
             .addCheckedOption(
@@ -166,7 +147,6 @@ class PodcastsOptionsDialog(
                 click = {
                     val newBadgeType = BadgeType.LATEST_EPISODE
                     settings.podcastBadgeType.set(newBadgeType, updateModifiedAt = true)
-                    trackBadgeChanged(newBadgeType)
                 },
             )
         fragmentManager?.let {
@@ -204,54 +184,5 @@ class PodcastsOptionsDialog(
         sortDialog?.dismiss()
         badgeDialog?.dismiss()
         playedPodcastsDialog?.dismiss()
-    }
-
-    private fun trackTapOnModalOption(option: ModalOption) {
-        eventHorizon.track(
-            PodcastsListModalOptionTappedEvent(
-                option = option.analyticsValue,
-            ),
-        )
-    }
-
-    private fun trackSortByChanged(order: PodcastsSortType) {
-        eventHorizon.track(
-            PodcastsListSortOrderChangedEvent(
-                sortBy = order.analyticsValue,
-            ),
-        )
-    }
-
-    private fun trackLayoutChanged(layoutType: PodcastGridLayoutType) {
-        eventHorizon.track(
-            PodcastsListLayoutChangedEvent(
-                layout = layoutType.analyticsValue,
-            ),
-        )
-    }
-
-    private fun trackBadgeChanged(badgeType: BadgeType) {
-        eventHorizon.track(
-            PodcastsListBadgesChangedEvent(
-                badge = badgeType.analyticsValue,
-            ),
-        )
-    }
-
-    enum class ModalOption(
-        val analyticsValue: PodcastListModalOptionType,
-    ) {
-        SORT_BY(
-            analyticsValue = PodcastListModalOptionType.SortBy,
-        ),
-        LAYOUT(
-            analyticsValue = PodcastListModalOptionType.Layout,
-        ),
-        BADGE(
-            analyticsValue = PodcastListModalOptionType.Badge,
-        ),
-        SHARE(
-            analyticsValue = PodcastListModalOptionType.Share,
-        ),
     }
 }

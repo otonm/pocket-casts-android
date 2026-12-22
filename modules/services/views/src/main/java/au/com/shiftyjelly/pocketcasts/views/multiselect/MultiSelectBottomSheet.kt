@@ -18,19 +18,16 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.asFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.localization.extensions.getStringPlural
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.compose.MultiSelectBottomSheetPage
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.MultiSelectViewOverflowMenuRearrangeStartedEvent
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -54,8 +51,6 @@ class MultiSelectBottomSheet : BaseDialogFragment() {
             return instance
         }
     }
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     var multiSelectHelper: MultiSelectEpisodesHelper? = null
 
@@ -105,13 +100,8 @@ class MultiSelectBottomSheet : BaseDialogFragment() {
 
             val source = (multiSelectHelper?.source ?: SourceView.UNKNOWN)
 
-            eventHorizon.track(
-                MultiSelectViewOverflowMenuRearrangeStartedEvent(
-                    source = source.analyticsValue,
-                ),
-            )
             (activity as FragmentHostListener).showModal(
-                MultiSelectFragment.newInstance(source, shouldShowRemoveListeningHistory = hasPlayedAnyEpisode && source == SourceView.LISTENING_HISTORY),
+                MultiSelectFragment.newInstance(shouldShowRemoveListeningHistory = hasPlayedAnyEpisode && source == SourceView.LISTENING_HISTORY),
             )
             dismiss()
         }

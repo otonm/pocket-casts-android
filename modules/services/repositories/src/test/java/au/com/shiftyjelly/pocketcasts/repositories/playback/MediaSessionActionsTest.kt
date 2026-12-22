@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -8,10 +7,7 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import com.automattic.eventhorizon.EpisodeArchivedEvent
-import com.automattic.eventhorizon.EpisodeMarkedAsPlayedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.Trackable
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,7 +26,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -48,7 +43,6 @@ class MediaSessionActionsTest {
     private lateinit var episodeManager: EpisodeManager
     private lateinit var playlistManager: PlaylistManager
     private lateinit var settings: Settings
-    private lateinit var eventHorizon: EventHorizon
     private lateinit var testScope: TestScope
     private var searchFailedMessage: String? = null
     private lateinit var actions: MediaSessionActions
@@ -62,7 +56,6 @@ class MediaSessionActionsTest {
         episodeManager = mock()
         playlistManager = mock()
         settings = mock()
-        eventHorizon = mock()
         searchFailedMessage = null
         testScope = TestScope(testDispatcher)
 
@@ -72,7 +65,6 @@ class MediaSessionActionsTest {
             episodeManager = episodeManager,
             playlistManager = playlistManager,
             settings = settings,
-            eventHorizon = eventHorizon,
             scopeProvider = { testScope },
             onSearchFailed = { searchFailedMessage = it },
         )
@@ -201,28 +193,22 @@ class MediaSessionActionsTest {
     // --- markAsPlayed ---
 
     @Test
-    fun `markAsPlayed calls episodeManager and tracks analytics`() = runTest {
+    fun `markAsPlayed calls episodeManager`() = runTest {
         val episode = createPodcastEpisode("ep-1")
         whenever(playbackManager.getCurrentEpisode()).thenReturn(episode)
 
         actions.markAsPlayed()
 
         verify(episodeManager).markAsPlayedBlocking(eq(episode), eq(playbackManager), eq(podcastManager), eq(false))
-        verify(eventHorizon).track(
-            argThat<Trackable> { event ->
-                event is EpisodeMarkedAsPlayedEvent && event.episodeUuid == episode.uuid
-            },
-        )
     }
 
     @Test
-    fun `markAsPlayed with null episode does not track analytics`() = runTest {
+    fun `markAsPlayed with null episode does nothing`() = runTest {
         whenever(playbackManager.getCurrentEpisode()).thenReturn(null)
 
         actions.markAsPlayed()
 
         verify(episodeManager).markAsPlayedBlocking(eq(null), eq(playbackManager), eq(podcastManager), eq(false))
-        verify(eventHorizon, never()).track(any())
     }
 
     // --- starEpisode ---
@@ -273,7 +259,7 @@ class MediaSessionActionsTest {
     // --- archive ---
 
     @Test
-    fun `archive sets isArchived and tracks analytics`() = runTest {
+    fun `archive sets isArchived`() = runTest {
         val episode = createPodcastEpisode("ep-1")
         whenever(playbackManager.getCurrentEpisode()).thenReturn(episode)
 
@@ -281,11 +267,6 @@ class MediaSessionActionsTest {
 
         assertTrue(episode.isArchived)
         verify(episodeManager).archiveBlocking(eq(episode), eq(playbackManager), eq(true), eq(false))
-        verify(eventHorizon).track(
-            argThat<Trackable> { event ->
-                event is EpisodeArchivedEvent && event.episodeUuid == episode.uuid
-            },
-        )
     }
 
     @Test
@@ -296,7 +277,6 @@ class MediaSessionActionsTest {
         actions.archive()
 
         verify(episodeManager, never()).archiveBlocking(any(), any(), any(), any())
-        verify(eventHorizon, never()).track(any())
     }
 
     private fun createPodcastEpisode(uuid: String): PodcastEpisode {

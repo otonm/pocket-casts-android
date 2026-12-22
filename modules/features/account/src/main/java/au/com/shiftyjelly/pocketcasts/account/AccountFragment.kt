@@ -23,12 +23,7 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.observeOnce
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SetupAccountButtonTappedEvent
-import com.automattic.eventhorizon.SetupAccountButtonType
-import com.automattic.eventhorizon.SetupAccountDismissedEvent
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import au.com.shiftyjelly.pocketcasts.cartheme.R as CR
 
 @AndroidEntryPoint
@@ -36,8 +31,6 @@ class AccountFragment : BaseFragment() {
     companion object {
         fun newInstance() = AccountFragment()
     }
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     private val viewModel: AccountFragmentViewModel by viewModels()
     private var isSignedIn by mutableStateOf(false)
@@ -75,11 +68,6 @@ class AccountFragment : BaseFragment() {
     }
 
     private fun onCloseClick() {
-        eventHorizon.track(
-            SetupAccountDismissedEvent(
-                flow = OnboardingFlow.LoggedOut.analyticsValue,
-            ),
-        )
         activity?.finish()
     }
 
@@ -88,24 +76,12 @@ class AccountFragment : BaseFragment() {
             activity?.finish()
             return
         }
-        eventHorizon.track(
-            SetupAccountButtonTappedEvent(
-                flow = OnboardingFlow.LoggedOut.analyticsValue,
-                button = SetupAccountButtonType.CreateAccount,
-            ),
-        )
         if (findNavController().currentDestination?.id == R.id.accountFragment) {
             findNavController().navigate(R.id.action_accountFragment_to_createEmailFragment)
         }
     }
 
     private fun onSignInClick() {
-        eventHorizon.track(
-            SetupAccountButtonTappedEvent(
-                flow = OnboardingFlow.LoggedOut.analyticsValue,
-                button = SetupAccountButtonType.SignIn,
-            ),
-        )
         if (findNavController().currentDestination?.id == R.id.accountFragment) {
             findNavController().navigate(R.id.action_accountFragment_to_signInFragment)
         }

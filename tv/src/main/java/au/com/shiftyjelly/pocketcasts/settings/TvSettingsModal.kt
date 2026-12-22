@@ -72,19 +72,6 @@ fun TvSettingsModal(
         onDispose { backdrop.setActive(backdropKey, false) }
     }
 
-    LaunchedEffect(subScreen) {
-        when (subScreen) {
-            TvSettingsSubScreen.Subscription -> viewModel.trackSubscriptionShown()
-            TvSettingsSubScreen.PrivacyPolicy -> viewModel.trackPrivacyPolicyShown()
-            TvSettingsSubScreen.TermsOfUse -> viewModel.trackTermsOfUseShown()
-            null -> Unit
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.trackSettingsShown()
-    }
-
     when (subScreen) {
         TvSettingsSubScreen.Subscription -> TvSubscriptionInfoModal(
             subscription = uiState.subscription,

@@ -13,7 +13,6 @@ import au.com.shiftyjelly.pocketcasts.models.to.PlaybackEffects
 import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
 import au.com.shiftyjelly.pocketcasts.repositories.extensions.getArtworkUrl
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.stats.PlaybackStatsCollector
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadOptions
 import com.google.android.gms.cast.MediaMetadata
@@ -32,7 +31,6 @@ import org.json.JSONObject
 import timber.log.Timber
 
 class CastPlayer(
-    private val playbackStatsCollector: PlaybackStatsCollector,
     private val userEpisodeManager: UserEpisodeManager,
     override val onPlayerEvent: (Player, PlayerEvent) -> Unit,
 ) : Player {
@@ -48,7 +46,6 @@ class CastPlayer(
     private var remoteEpisodeUuid: String? = null
     private var playbackEffects: PlaybackEffects? = null
     private val remoteMediaClientListener = RemoteMediaClientListener()
-    private val playPauseCallback = PlayPauseCallback(playbackStatsCollector, currentClient = { remoteMediaClient })
 
     private val sessionManager: SessionManager?
         get() = CastContext.getSharedInstance()?.sessionManager
@@ -180,9 +177,7 @@ class CastPlayer(
             remoteListenerAdded = false
             val client = registeredClient ?: remoteMediaClient
             client?.unregisterCallback(remoteMediaClientListener)
-            client?.unregisterCallback(playPauseCallback)
             registeredClient = null
-            playbackStatsCollector.onStop()
         }
     }
 
@@ -262,7 +257,6 @@ class CastPlayer(
         remoteListenerAdded = true
         registeredClient = remoteMediaClient
         registeredClient?.registerCallback(remoteMediaClientListener)
-        registeredClient?.registerCallback(playPauseCallback)
     }
 
     private suspend fun loadEpisode(episodeUuid: String, currentPositionMs: Int, autoPlay: Boolean) {
@@ -461,19 +455,5 @@ class CastPlayer(
 
     companion object {
         private const val CUSTOM_DATA_EPISODE_UUID = "EPISODE_UUID"
-    }
-}
-
-private class PlayPauseCallback(
-    private val statsCollector: PlaybackStatsCollector,
-    private val currentClient: () -> RemoteMediaClient?,
-) : RemoteMediaClient.Callback() {
-    override fun onStatusUpdated() {
-        val playerState = currentClient()?.playerState ?: return
-        if (playerState == MediaStatus.PLAYER_STATE_PLAYING) {
-            statsCollector.onStart()
-        } else {
-            statsCollector.onStop()
-        }
     }
 }

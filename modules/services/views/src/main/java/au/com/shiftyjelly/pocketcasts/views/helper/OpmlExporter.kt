@@ -13,10 +13,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.ServiceManager
 import au.com.shiftyjelly.pocketcasts.utils.FileUtil
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsImportExportFailedEvent
-import com.automattic.eventhorizon.SettingsImportExportFinishedEvent
-import com.automattic.eventhorizon.SettingsImportExportStartedEvent
 import java.io.File
 import java.io.FileWriter
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +29,6 @@ class OpmlExporter(
     private val podcastManager: PodcastManager,
     private val syncManager: SyncManager,
     private val context: Context,
-    private val eventHorizon: EventHorizon,
     private val applicationScope: CoroutineScope,
 ) {
 
@@ -49,7 +44,6 @@ class OpmlExporter(
     }
 
     private fun exportPodcasts(sendAsEmail: Boolean) {
-        eventHorizon.track(SettingsImportExportStartedEvent)
         showProgressDialog()
 
         exportJob?.cancel()
@@ -58,12 +52,10 @@ class OpmlExporter(
             val uuids = uuidToTitle.keys.toList()
 
             val opmlFile = serviceManager.exportFeedUrls(uuids)
-                .onFailure { trackFailure(reason = "server_call_failure") }
                 .getOrNull()
                 ?.let { result ->
                     runCatching { exportOpml(uuidToTitle, result, context) }
                         .onFailure { error ->
-                            trackFailure(reason = "unknown")
                             Timber.e(error)
                         }
                 }
@@ -73,7 +65,6 @@ class OpmlExporter(
             withContext(Dispatchers.Main) {
                 UiUtil.hideProgressDialog(progressDialog)
                 if (opmlFile != null) {
-                    eventHorizon.track(SettingsImportExportFinishedEvent)
                     if (sendAsEmail) {
                         sendIntentEmail(opmlFile)
                     } else {
@@ -82,14 +73,6 @@ class OpmlExporter(
                 }
             }
         }
-    }
-
-    private fun trackFailure(reason: String) {
-        eventHorizon.track(
-            SettingsImportExportFailedEvent(
-                reason = reason,
-            ),
-        )
     }
 
     private fun sendIntentEmail(file: File) {

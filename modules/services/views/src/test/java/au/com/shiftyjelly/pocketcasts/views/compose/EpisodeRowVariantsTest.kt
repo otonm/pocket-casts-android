@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
 import au.com.shiftyjelly.pocketcasts.models.entity.ManualPlaylistEpisode
@@ -23,10 +22,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageReques
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeRowData
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButton
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeAction
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowActions
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -65,7 +64,7 @@ class EpisodeRowVariantsTest {
                     rowData = rowData,
                     imageRequestFactory = PocketCastsImageRequestFactory(context),
                     swipeActions = { SwipeRowActions(rtl1 = SwipeAction.DeleteUserEpisode) },
-                    trailing = EpisodeRowTrailing.PlayButton(listener, EventHorizon {}),
+                    trailing = EpisodeRowTrailing.PlayButton(listener),
                     onClick = { calls += "click" },
                     onLongClick = { calls += "longClick" },
                     onSwipeAction = {},

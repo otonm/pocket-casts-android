@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.reimagine.timestamp
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.reimagine.ui.BackgroundAssetController
@@ -20,13 +19,12 @@ internal class ShareEpisodeTimestampListener @AssistedInject constructor(
     @Assisted private val fragment: ShareEpisodeTimestampFragment,
     @Assisted private val assetController: BackgroundAssetController,
     @Assisted private val type: TimestampType,
-    @Assisted private val sourceView: SourceView,
     private val sharingClient: SharingClient,
 ) : ShareEpisodeTimestampPageListener {
     override suspend fun onShare(podcast: Podcast, episode: PodcastEpisode, timestamp: Duration, platform: SocialPlatform, cardType: VisualCardType): SharingResponse {
         val builder = when (type) {
-            TimestampType.Episode -> SharingRequest.episodePosition(podcast, episode, timestamp, sourceView, platform, cardType)
-            TimestampType.Bookmark -> SharingRequest.bookmark(podcast, episode, timestamp, sourceView, platform, cardType)
+            TimestampType.Episode -> SharingRequest.episodePosition(podcast, episode, timestamp, platform, cardType)
+            TimestampType.Bookmark -> SharingRequest.bookmark(podcast, episode, timestamp, platform, cardType)
         }
 
         val request = if (platform == SocialPlatform.Instagram) {
@@ -55,7 +53,6 @@ internal class ShareEpisodeTimestampListener @AssistedInject constructor(
             fragment: ShareEpisodeTimestampFragment,
             assetController: BackgroundAssetController,
             type: TimestampType,
-            sourceView: SourceView,
         ): ShareEpisodeTimestampListener
     }
 }

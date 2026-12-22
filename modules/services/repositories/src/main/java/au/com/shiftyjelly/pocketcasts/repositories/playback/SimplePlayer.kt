@@ -24,7 +24,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.PlaybackEffects
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintPcmTap
-import au.com.shiftyjelly.pocketcasts.repositories.stats.PlaybackStatsCollector
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
@@ -43,7 +42,6 @@ import timber.log.Timber
 class SimplePlayer(
     private val settings: Settings,
     private val statsManager: StatsManager,
-    private val playbackStatsCollector: PlaybackStatsCollector,
     private val context: Context,
     private val dataSourceFactory: ExoPlayerDataSourceFactory,
     private val fingerprintPcmTap: FingerprintPcmTap? = null,
@@ -249,7 +247,6 @@ class SimplePlayer(
             .setSeekBackIncrementMs(settings.skipBackInSecs.value * 1000L)
             .build()
         player.addListener(WearUnsuitableOutputPlaybackSuppressionResolverListener(context))
-        player.addListener(PlayPauseListener(playbackStatsCollector))
         player.addAnalyticsListener(renderer)
 
         val surfaceToAttach = pendingSurface
@@ -494,18 +491,6 @@ private const val VIDEO_TRACK_DISABLE_GRACE_MS = 10_000L
 
 internal fun shouldDisableVideoTrack(audioOnly: Boolean, hasVideoSurface: Boolean, isHlsStream: Boolean): Boolean {
     return audioOnly || (!hasVideoSurface && !isHlsStream)
-}
-
-private class PlayPauseListener(
-    private val statsCollector: PlaybackStatsCollector,
-) : Player.Listener {
-    override fun onEvents(player: Player, events: Player.Events) {
-        if (player.isPlaying) {
-            statsCollector.onStart()
-        } else {
-            statsCollector.onStop()
-        }
-    }
 }
 
 @OptIn(UnstableApi::class)

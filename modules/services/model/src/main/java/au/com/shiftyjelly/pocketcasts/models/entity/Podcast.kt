@@ -20,7 +20,6 @@ import au.com.shiftyjelly.pocketcasts.models.to.PodcastGrouping
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodesSortType
 import au.com.shiftyjelly.pocketcasts.models.type.TrimMode
 import au.com.shiftyjelly.pocketcasts.utils.extensions.unidecode
-import com.automattic.eventhorizon.AutoAddToUpNextType
 import java.io.Serializable
 import java.net.MalformedURLException
 import java.net.URL
@@ -112,22 +111,18 @@ data class Podcast(
 
     enum class AutoAddUpNext(
         val databaseInt: Int,
-        val analyticsValue: AutoAddToUpNextType,
         val labelId: Int,
     ) {
         OFF(
             databaseInt = 0,
-            analyticsValue = AutoAddToUpNextType.Off,
             labelId = LR.string.off,
         ),
         PLAY_LAST(
             databaseInt = 1,
-            analyticsValue = AutoAddToUpNextType.AddLast,
             labelId = LR.string.play_last,
         ),
         PLAY_NEXT(
             databaseInt = 2,
-            analyticsValue = AutoAddToUpNextType.AddFirst,
             labelId = LR.string.play_next,
         ),
         ;

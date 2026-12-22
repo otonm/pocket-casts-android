@@ -51,9 +51,4 @@ class ChangeDoneFragment : BaseFragment() {
             activity.onBackPressedDispatcher.onBackPressed()
         }
     }
-
-    override fun onBackPressed(): Boolean {
-        viewModel.trackDismissed()
-        return super.onBackPressed()
-    }
 }

@@ -2,12 +2,10 @@ package au.com.shiftyjelly.pocketcasts.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ListeningHistoryShownEvent
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration
@@ -25,7 +23,6 @@ import timber.log.Timber
 class TvListeningHistoryViewModel @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val playbackManager: PlaybackManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     val uiState: StateFlow<TvListeningHistoryUiState> = episodeManager.findPlaybackHistoryEpisodesFlow()
@@ -41,10 +38,6 @@ class TvListeningHistoryViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(stopTimeout = 300.milliseconds, replayExpiration = Duration.ZERO),
             TvListeningHistoryUiState.Loading,
         )
-
-    fun trackShown() {
-        eventHorizon.track(ListeningHistoryShownEvent)
-    }
 
     fun play(episode: PodcastEpisode) {
         viewModelScope.launch {

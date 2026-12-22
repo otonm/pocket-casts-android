@@ -12,26 +12,18 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationOpenReceiverActivity
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SignedOutAlertShownEvent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 open class TokenErrorNotification @Inject constructor(
-    private val eventHorizon: EventHorizon,
     @ApplicationContext private val context: Context,
 ) {
-
-    private var lastSignInErrorNotification: Long? = null
 
     fun show(intent: Intent) {
         if (Util.isTv(context)) {
             return
-        }
-        onShowSignInErrorNotificationDebounced {
-            eventHorizon.track(SignedOutAlertShownEvent)
         }
 
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
@@ -51,18 +43,5 @@ open class TokenErrorNotification @Inject constructor(
                 .build()
             NotificationManagerCompat.from(context).notify(Settings.NotificationId.SIGN_IN_ERROR.value, notification)
         }
-    }
-
-    // Avoid invoking the passed function multiple times in a short period of time
-    @Synchronized
-    private fun onShowSignInErrorNotificationDebounced(onTokenErrorUiShown: () -> Unit) {
-        val now = System.currentTimeMillis()
-        // Do not invoke this method more than once every 2 seconds
-        val shouldInvoke = lastSignInErrorNotification == null ||
-            lastSignInErrorNotification!! < now - (2 * 1000)
-        if (shouldInvoke) {
-            onTokenErrorUiShown()
-        }
-        lastSignInErrorNotification = now
     }
 }

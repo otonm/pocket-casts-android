@@ -12,6 +12,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
 
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
@@ -806,9 +807,6 @@
 
         <!-- Samsung Carmode -->
         <meta-data android:name="com.sec.android.automotive.drivelink.notification.SmallIcon" android:resource="@drawable/notification"/>
-
-        <!-- Disable Sentry exception tracking so we can turn it on based on the user preference -->
-        <meta-data android:name="io.sentry.auto-init" android:value="false" />
 
     </application>
 

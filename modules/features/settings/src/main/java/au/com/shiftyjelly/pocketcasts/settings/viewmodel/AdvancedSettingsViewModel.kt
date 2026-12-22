@@ -4,11 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.refresh.RefreshPodcastsTask
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsAdvancedCacheEntirePlayingEpisodeEvent
-import com.automattic.eventhorizon.SettingsAdvancedPrioritizeSeekAccuracyEvent
-import com.automattic.eventhorizon.SettingsAdvancedShownEvent
-import com.automattic.eventhorizon.SettingsAdvancedSyncOnMeteredEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -18,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 @HiltViewModel
 class AdvancedSettingsViewModel @Inject constructor(
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(initState())
@@ -33,11 +27,6 @@ class AdvancedSettingsViewModel @Inject constructor(
                 // here we disable the functionality
                 if (settings.backgroundRefreshPodcasts.value) {
                     onSyncOnMeteredCheckedChange(it)
-                    eventHorizon.track(
-                        SettingsAdvancedSyncOnMeteredEvent(
-                            enabled = it,
-                        ),
-                    )
                 }
             },
         ),
@@ -46,11 +35,6 @@ class AdvancedSettingsViewModel @Inject constructor(
             onCheckedChange = {
                 settings.prioritizeSeekAccuracy.set(it, updateModifiedAt = false)
                 updatePrioritizeSeekAccuracyState()
-                eventHorizon.track(
-                    SettingsAdvancedPrioritizeSeekAccuracyEvent(
-                        enabled = it,
-                    ),
-                )
             },
         ),
         cacheEntirePlayingEpisodeState = State.CacheEntirePlayingEpisodeState(
@@ -58,11 +42,6 @@ class AdvancedSettingsViewModel @Inject constructor(
             onCheckedChange = {
                 settings.cacheEntirePlayingEpisode.set(it, updateModifiedAt = false)
                 updateCacheEntirePlayingEpisodeState()
-                eventHorizon.track(
-                    SettingsAdvancedCacheEntirePlayingEpisodeEvent(
-                        enabled = it,
-                    ),
-                )
             },
         ),
     )
@@ -97,10 +76,6 @@ class AdvancedSettingsViewModel @Inject constructor(
                 isChecked = settings.cacheEntirePlayingEpisode.value,
             ),
         )
-    }
-
-    fun onShown() {
-        eventHorizon.track(SettingsAdvancedShownEvent)
     }
 
     data class State(

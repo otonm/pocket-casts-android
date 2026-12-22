@@ -10,7 +10,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.wear.tooling.preview.devices.WearDevices
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.wear.theme.WearAppTheme
 import au.com.shiftyjelly.pocketcasts.wear.ui.component.PullToRefresh
@@ -40,10 +39,6 @@ fun WatchListScreen(
     val state by viewModel.state.collectAsState()
     val upNextState = state.upNextQueue
 
-    CallOnce {
-        viewModel.onShown()
-    }
-
     PullToRefresh(
         state = state.refreshState,
         onRefresh = { viewModel.refreshPodcasts() },
@@ -61,7 +56,6 @@ fun WatchListScreen(
             if (upNextState is UpNextQueue.State.Loaded) {
                 item {
                     NowPlayingChip(onClick = {
-                        viewModel.onNowPlayingClicked()
                         toNowPlaying()
                     })
                 }
@@ -72,7 +66,6 @@ fun WatchListScreen(
                     title = stringResource(LR.string.podcasts),
                     iconRes = IR.drawable.ic_podcasts,
                     onClick = {
-                        viewModel.onPodcastsClicked()
                         navigateToRoute(PodcastsScreen.ROUTE_HOME_FOLDER)
                     },
                 )
@@ -83,7 +76,6 @@ fun WatchListScreen(
                     title = stringResource(LR.string.downloads),
                     iconRes = IR.drawable.ic_download,
                     onClick = {
-                        viewModel.onDownloadsClicked()
                         navigateToRoute(DownloadsScreen.ROUTE)
                     },
                 )
@@ -94,7 +86,6 @@ fun WatchListScreen(
                     title = stringResource(LR.string.playlists),
                     iconRes = IR.drawable.ic_playlists,
                     onClick = {
-                        viewModel.onPlaylistsClicked()
                         navigateToRoute(PlaylistsScreen.ROUTE)
                     },
                 )
@@ -105,7 +96,6 @@ fun WatchListScreen(
                     title = stringResource(LR.string.profile_navigation_files),
                     iconRes = IR.drawable.ic_file,
                     onClick = {
-                        viewModel.onFilesClicked()
                         navigateToRoute(FilesScreen.ROUTE)
                     },
                 )
@@ -116,7 +106,6 @@ fun WatchListScreen(
                     title = stringResource(LR.string.profile_navigation_starred),
                     iconRes = IR.drawable.ic_starred,
                     onClick = {
-                        viewModel.onStarredClicked()
                         navigateToRoute(StarredScreen.ROUTE)
                     },
                 )
@@ -127,7 +116,6 @@ fun WatchListScreen(
                     title = stringResource(LR.string.settings),
                     iconRes = IR.drawable.ic_profile_settings,
                     onClick = {
-                        viewModel.onSettingsClicked()
                         navigateToRoute(SettingsScreen.ROUTE)
                     },
                 )

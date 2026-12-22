@@ -7,7 +7,6 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.entity.ChapterIndices
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -25,10 +24,8 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.FilePost
 import au.com.shiftyjelly.pocketcasts.servers.sync.FileUploadData
 import au.com.shiftyjelly.pocketcasts.servers.sync.ServerFile
 import au.com.shiftyjelly.pocketcasts.utils.Optional
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EpisodeUploadFailedEvent
-import com.automattic.eventhorizon.EpisodeUploadFinishedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.net.HttpURLConnection
@@ -119,7 +116,6 @@ class UserEpisodeManagerImpl @Inject constructor(
     val settings: Settings,
     val downloadQueue: DownloadQueue,
     @ApplicationContext val context: Context,
-    val eventHorizon: EventHorizon,
 ) : UserEpisodeManager,
     CoroutineScope {
     override val coroutineContext: CoroutineContext
@@ -430,10 +426,8 @@ class UserEpisodeManagerImpl @Inject constructor(
             false
         }
         if (success) {
-            eventHorizon.track(EpisodeUploadFinishedEvent(episodeUuid = userEpisode.uuid))
             userEpisodeDao.updateServerStatus(userEpisode.uuid, serverStatus = UserEpisodeServerStatus.UPLOADED)
         } else {
-            eventHorizon.track(EpisodeUploadFailedEvent(episodeUuid = userEpisode.uuid))
             userEpisodeDao.updateUploadError(userEpisode.uuid, "Upload failed")
         }
 

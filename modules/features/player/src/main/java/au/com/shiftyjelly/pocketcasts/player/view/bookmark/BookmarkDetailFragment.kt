@@ -14,7 +14,6 @@ import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
@@ -28,6 +27,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.utils.extensions.toLocalizedFormatPattern
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
@@ -159,7 +159,6 @@ class BookmarkDetailFragment : BaseDialogFragment() {
             passageLocation = args.passageLocation,
             timeSecs = args.timeSecs,
             referenceTime = args.referenceTime,
-            source = args.sourceView,
         )
         return contentWithoutConsumedInsets {
             val hasTranscript = args.passage != null && FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS)
@@ -233,18 +232,16 @@ class BookmarkDetailFragment : BaseDialogFragment() {
     }
 
     private fun onShareClick(episode: PodcastEpisode) {
-        viewModel.onShareTapped()
         lifecycleScope.launch {
             val podcast = podcastManager.findPodcastByUuid(args.podcastUuid) ?: return@launch
             ShareEpisodeTimestampFragment
-                .forBookmark(episode, viewModel.uiState.value.timeSecs.seconds, podcast.backgroundColor, args.sourceView)
+                .forBookmark(episode, viewModel.uiState.value.timeSecs.seconds, podcast.backgroundColor)
                 .show(parentFragmentManager, "share_screen")
         }
     }
 
     private fun onDeleteClick() {
         val fragmentManager = activity?.supportFragmentManager ?: return
-        viewModel.onDeleteFormShown()
         ConfirmationDialog()
             .setForceDarkTheme(args.sourceView == SourceView.PLAYER)
             .setTitle(getString(LR.string.bookmarks_delete_singular))
@@ -252,7 +249,6 @@ class BookmarkDetailFragment : BaseDialogFragment() {
             .setIconId(IR.drawable.ic_delete)
             .setButtonType(Danger(getString(LR.string.delete)))
             .setOnConfirm { onDeleteConfirmed() }
-            .setOnDismiss { withoutAction -> if (withoutAction) viewModel.onDeleteFormDismissed() }
             .show(fragmentManager, "bookmark_detail_delete")
     }
 
@@ -289,7 +285,6 @@ class BookmarkDetailFragment : BaseDialogFragment() {
                 dismiss()
                 return@launch
             }
-            viewModel.onPlayTapped()
             val state = viewModel.uiState.value
             val hasReferenceTime = state.referenceTime != null
             val pausedForResolve = hasReferenceTime &&

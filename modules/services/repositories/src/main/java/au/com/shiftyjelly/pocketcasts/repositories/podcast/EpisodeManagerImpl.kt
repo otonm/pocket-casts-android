@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.media3.common.util.UnstableApi
 import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -25,14 +24,12 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlayerEvent
 import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
 import au.com.shiftyjelly.pocketcasts.utils.Network
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.days
 import au.com.shiftyjelly.pocketcasts.utils.extensions.anyMessageContains
 import au.com.shiftyjelly.pocketcasts.utils.extensions.escapeLike
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.utils.timeIntervalSinceNow
-import com.automattic.eventhorizon.EpisodeStarredEvent
-import com.automattic.eventhorizon.EpisodeUnstarredEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.Flowable
 import java.io.File
@@ -64,7 +61,6 @@ class EpisodeManagerImpl @Inject constructor(
     private val podcastCacheServiceManager: PodcastCacheServiceManager,
     private val userEpisodeManager: UserEpisodeManager,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    private val eventHorizon: EventHorizon,
 ) : EpisodeManager,
     CoroutineScope {
 
@@ -373,19 +369,6 @@ class EpisodeManagerImpl @Inject constructor(
             lastStarredDate = modifiedDate,
             uuid = episode.uuid,
         )
-
-        val event = if (starred) {
-            EpisodeStarredEvent(
-                episodeUuid = episode.uuid,
-                source = sourceView.analyticsValue,
-            )
-        } else {
-            EpisodeUnstarredEvent(
-                episodeUuid = episode.uuid,
-                source = sourceView.analyticsValue,
-            )
-        }
-        eventHorizon.track(event)
     }
 
     override suspend fun updateAllStarred(episodes: List<PodcastEpisode>, starred: Boolean) {

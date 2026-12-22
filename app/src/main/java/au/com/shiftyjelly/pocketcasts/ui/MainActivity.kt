@@ -25,7 +25,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -70,7 +69,6 @@ import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivity
 import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivityContract
 import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivityContract.OnboardingFinish
 import au.com.shiftyjelly.pocketcasts.account.watchsync.WatchSync
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.appreview.AppReviewDialogFragment
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.components.AnimatedNonNullVisibility
@@ -168,9 +166,7 @@ import au.com.shiftyjelly.pocketcasts.profile.cloud.CloudFilesFragment
 import au.com.shiftyjelly.pocketcasts.profile.sonos.SonosAppLinkActivity
 import au.com.shiftyjelly.pocketcasts.referrals.ReferralsGuestPassFragment
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
-import au.com.shiftyjelly.pocketcasts.repositories.bumpstats.BumpStatsTask
 import au.com.shiftyjelly.pocketcasts.repositories.di.NotificationPermissionChecker
-import au.com.shiftyjelly.pocketcasts.repositories.endofyear.EndOfYearManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.opml.OpmlImportTask
 import au.com.shiftyjelly.pocketcasts.repositories.payment.PlayInAppMessages
@@ -204,6 +200,7 @@ import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.AccountEncouragement
 import au.com.shiftyjelly.pocketcasts.utils.Network
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
@@ -220,22 +217,6 @@ import au.com.shiftyjelly.pocketcasts.views.helper.HasBackstack
 import au.com.shiftyjelly.pocketcasts.views.helper.OffsettingBottomSheetCallback
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
 import au.com.shiftyjelly.pocketcasts.views.helper.WarningsHelper
-import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.automattic.eventhorizon.DiscoverTabOpenedEvent
-import com.automattic.eventhorizon.EndOfYearModalDismissedEvent
-import com.automattic.eventhorizon.EndOfYearModalShownEvent
-import com.automattic.eventhorizon.EndOfYearModalTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FiltersTabOpenedEvent
-import com.automattic.eventhorizon.PlaybackErrorShownEvent
-import com.automattic.eventhorizon.PlaybackErrorTappedEvent
-import com.automattic.eventhorizon.PlayerErrorBannerSource
-import com.automattic.eventhorizon.PodcastsTabOpenedEvent
-import com.automattic.eventhorizon.ProfileTabOpenedEvent
-import com.automattic.eventhorizon.UpNextDismissedEvent
-import com.automattic.eventhorizon.UpNextShownEvent
-import com.automattic.eventhorizon.UpNextSourceType
-import com.automattic.eventhorizon.UpNextTabOpenedEvent
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
@@ -314,9 +295,6 @@ class MainActivity :
     lateinit var warningsHelper: WarningsHelper
 
     @Inject
-    lateinit var eventHorizon: EventHorizon
-
-    @Inject
     lateinit var syncManager: SyncManager
 
     @Inject
@@ -331,9 +309,6 @@ class MainActivity :
     @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
-
-    @Inject
-    lateinit var crashLogging: CrashLogging
 
     @Inject
     lateinit var paymentClient: PaymentClient
@@ -551,20 +526,12 @@ class MainActivity :
                         enter = slideInVertically(initialOffsetY = { it }) + expandVertically(expandFrom = Alignment.Top),
                         exit = slideOutVertically(targetOffsetY = { it }) + shrinkVertically(shrinkTowards = Alignment.Top),
                     ) { notice ->
-                        LaunchedEffect(notice) {
-                            if (!viewModel.isPlayerOpen) {
-                                eventHorizon.track(PlaybackErrorShownEvent(playerSource = PlayerErrorBannerSource.MiniPlayer))
-                            }
-                        }
                         PlaybackErrorInfoBar(
                             message = notice.message,
                             linkText = notice.linkText,
                             onClick = when (notice.type) {
                                 PlaybackNoticeType.PLAYBACK -> {
                                     {
-                                        if (!viewModel.isPlayerOpen) {
-                                            eventHorizon.track(PlaybackErrorTappedEvent(playerSource = PlayerErrorBannerSource.MiniPlayer))
-                                        }
                                         PlaybackIssuesBottomSheetFragment.show(supportFragmentManager, notice.supportUrl)
                                     }
                                 }
@@ -681,16 +648,12 @@ class MainActivity :
 
         setupBottomSheetTranslation()
 
-        if (savedInstanceState == null) {
-            trackTabOpened(selectedTab, isInitial = true)
-        }
         navigator.infoStream()
             .doOnNext {
                 updateSystemColors()
                 if (it is NavigatorAction.TabSwitched) {
                     val currentTab = navigator.currentTab()
                     if (settings.selectedTab() != currentTab) {
-                        trackTabOpened(currentTab)
                         when (currentTab) {
                             VR.id.navigation_profile -> {
                                 resetEoYBadgeIfNeeded()
@@ -842,7 +805,6 @@ class MainActivity :
         super.onResume()
 
         refreshApp()
-        BumpStatsTask.scheduleToRun(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1081,17 +1043,11 @@ class MainActivity :
             podcastManager = podcastManager,
             episodeManager = episodeManager,
             fragmentManager = supportFragmentManager,
-            eventHorizon = eventHorizon,
             settings = settings,
         ).show(this)
     }
 
     private fun showUpNextFragment(source: UpNextSource) {
-        eventHorizon.track(
-            UpNextShownEvent(
-                source = source.analyticsValue,
-            ),
-        )
         showBottomSheet(UpNextFragment.newInstance(source = source))
     }
 
@@ -1107,27 +1063,10 @@ class MainActivity :
                             parent = viewGroup,
                             shouldShow = shouldShow,
                             onClick = {
-                                eventHorizon.track(
-                                    EndOfYearModalTappedEvent(
-                                        currentYear = EndOfYearManager.YEAR_TO_SYNC.value.toLong(),
-                                    ),
-                                )
                                 showStoriesOrAccount(StoriesSource.MODAL.key)
                             },
                             onExpand = {
-                                eventHorizon.track(
-                                    EndOfYearModalShownEvent(
-                                        currentYear = EndOfYearManager.YEAR_TO_SYNC.value.toLong(),
-                                    ),
-                                )
                                 settings.setEndOfYearShowModal(false)
-                            },
-                            onCollapse = {
-                                eventHorizon.track(
-                                    EndOfYearModalDismissedEvent(
-                                        currentYear = EndOfYearManager.YEAR_TO_SYNC.value.toLong(),
-                                    ),
-                                )
                             },
                         )
                     }
@@ -1151,15 +1090,10 @@ class MainActivity :
                             Playback2026LaunchBottomSheet(
                                 parent = viewGroup,
                                 onClick = {
-                                    eventHorizon.track(EndOfYearModalTappedEvent(currentYear = Playback2026.YEAR.value.toLong()))
-                                    showPlayback2026OrAccount(Playback2026.Source.Modal.name)
+                                    showPlayback2026OrAccount()
                                 },
                                 onExpand = {
-                                    eventHorizon.track(EndOfYearModalShownEvent(currentYear = Playback2026.YEAR.value.toLong()))
                                     settings.playback2026SheetShown.set(true, updateModifiedAt = false)
-                                },
-                                onCollapse = {
-                                    eventHorizon.track(EndOfYearModalDismissedEvent(currentYear = Playback2026.YEAR.value.toLong()))
                                 },
                             )
                         }
@@ -1185,9 +1119,9 @@ class MainActivity :
         }
     }
 
-    override fun showPlayback2026OrAccount(source: String) {
+    override fun showPlayback2026OrAccount() {
         if (viewModel.isSignedIn) {
-            Playback2026.start(this, Playback2026.Source.valueOf(source))
+            Playback2026.start(this)
         } else {
             viewModel.waitingForSignInToShowPlayback2026 = true
             openOnboardingFlow(OnboardingFlow.LoggedOut)
@@ -1285,7 +1219,7 @@ class MainActivity :
                     showStories(StoriesSource.USER_LOGIN)
                     viewModel.waitingForSignInToShowStories = false
                 } else if (viewModel.waitingForSignInToShowPlayback2026) {
-                    Playback2026.start(this@MainActivity, Playback2026.Source.UserLogin)
+                    Playback2026.start(this@MainActivity)
                     viewModel.waitingForSignInToShowPlayback2026 = false
                 } else if (settings.getEndOfYearShowModal()) {
                     if (isWhatsNewShowing()) return@observe
@@ -1378,15 +1312,6 @@ class MainActivity :
                 settings.updatePlayerOrUpNextBottomSheetState(newState)
                 if (newState == BottomSheetBehavior.STATE_COLLAPSED) {
                     val fragment = supportFragmentManager.findFragmentByTag(bottomSheetTag)
-
-                    if (fragment is UpNextFragment) {
-                        val source = fragment.args?.source?.analyticsValue ?: UpNextSourceType.Unknown
-                        eventHorizon.track(
-                            UpNextDismissedEvent(
-                                source = source,
-                            ),
-                        )
-                    }
                     fragment?.let(::removeBottomSheetFragment)
 
                     binding.playerBottomSheet.isDragEnabled = true
@@ -2001,7 +1926,7 @@ class MainActivity :
                     closePlayer()
                     openTab(VR.id.navigation_profile)
                     if (FeatureFlag.isEnabled(Feature.PLAYBACK_2026)) {
-                        showPlayback2026OrAccount(Playback2026.Source.DeepLink.name)
+                        showPlayback2026OrAccount()
                     }
                 }
 
@@ -2016,7 +1941,6 @@ class MainActivity :
             }
         } catch (e: Exception) {
             Timber.e(e)
-            crashLogging.sendReport(e)
         }
     }
 
@@ -2089,7 +2013,7 @@ class MainActivity :
         launch(Dispatchers.Main.immediate) {
             val fragment = when (val localEpisode = withContext(Dispatchers.Default) { episodeManager.findEpisodeByUuid(episodeUuid) }) {
                 is UserEpisode -> {
-                    CloudFileBottomSheetFragment.newInstance(localEpisode.uuid, forceDark = true, source)
+                    CloudFileBottomSheetFragment.newInstance(localEpisode.uuid, forceDark = true)
                 }
 
                 is PodcastEpisode -> {
@@ -2229,36 +2153,6 @@ class MainActivity :
         }
     }
 
-    private fun trackTabOpened(tab: Int, isInitial: Boolean = false) {
-        val event = when (tab) {
-            VR.id.navigation_podcasts -> PodcastsTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            VR.id.navigation_upnext -> UpNextTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            VR.id.navigation_filters -> FiltersTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            VR.id.navigation_discover -> DiscoverTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            VR.id.navigation_profile -> ProfileTabOpenedEvent(
-                initial = isInitial,
-            )
-
-            else -> {
-                Timber.e("Can't open invalid tab")
-                null
-            }
-        }
-        event?.let(eventHorizon::track)
-    }
-
     override fun checkNotificationPermission(onPermissionGranted: () -> Unit) {
         checkForNotificationPermission(onPermissionGranted)
     }
@@ -2309,7 +2203,7 @@ class MainActivity :
                 .collect { signal ->
                     if (canDisplayAppRatingsPrompt(signal.reason)) {
                         AppReviewDialogFragment
-                            .newInstance(signal.reason, signal.reviewInfo)
+                            .newInstance(signal.reviewInfo)
                             .show(supportFragmentManager, "app_review_prompt")
                         signal.consume()
                     } else {

@@ -1,10 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.repositories.bookmark
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
-import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.SyncStatus
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeDefault
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeForPodcast
@@ -14,12 +12,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptWindowEx
 import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.bookmark.BookmarkEnrichRequest
 import au.com.shiftyjelly.pocketcasts.servers.sync.bookmark.BookmarkEnrichResponse
-import com.automattic.eventhorizon.BookmarkCreatedEvent
-import com.automattic.eventhorizon.BookmarkEnrichmentTriggerType
-import com.automattic.eventhorizon.BookmarkSourceType
-import com.automattic.eventhorizon.BookmarkUpdateTitleEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SourceViewType
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.time.Instant
 import java.util.Date
 import java.util.UUID
@@ -38,11 +31,9 @@ import timber.log.Timber
 
 class BookmarkManagerImpl @Inject constructor(
     appDatabase: AppDatabase,
-    private val eventHorizon: EventHorizon,
     private val syncManager: SyncManager,
     private val podcastCacheServiceManager: PodcastCacheServiceManager,
     private val transcriptWindowExtractor: TranscriptWindowExtractor,
-    private val bookmarkGenerationAnalytics: BookmarkGenerationAnalytics,
 ) : BookmarkManager,
     CoroutineScope {
 
@@ -60,7 +51,6 @@ class BookmarkManagerImpl @Inject constructor(
         episode: BaseEpisode,
         timeSecs: Int,
         title: String,
-        creationSource: BookmarkSourceType,
         addedAt: Instant,
         passage: String?,
         passageLocation: Int?,
@@ -91,15 +81,6 @@ class BookmarkManagerImpl @Inject constructor(
             syncStatus = SyncStatus.NOT_SYNCED,
         )
         bookmarkDao.insert(bookmark)
-        val podcastUuid = if (episode is PodcastEpisode) episode.podcastOrSubstituteUuid else "user_file"
-        eventHorizon.track(
-            BookmarkCreatedEvent(
-                source = creationSource,
-                time = timeSecs.toLong(),
-                episodeUuid = episode.uuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
         return bookmark
     }
 
@@ -109,11 +90,6 @@ class BookmarkManagerImpl @Inject constructor(
             title = title,
             titleModified = System.currentTimeMillis(),
             syncStatus = SyncStatus.NOT_SYNCED,
-        )
-        eventHorizon.track(
-            BookmarkUpdateTitleEvent(
-                source = sourceView.analyticsValue,
-            ),
         )
     }
 
@@ -265,17 +241,10 @@ class BookmarkManagerImpl @Inject constructor(
         return bookmarkDao.hasBookmarksFlow(episodeUuid)
     }
 
-    override fun enrichBookmark(bookmark: Bookmark, source: SourceViewType) {
+    override fun enrichBookmark(bookmark: Bookmark) {
         launch(Dispatchers.IO) {
             try {
                 val suggestion = suggestBookmark(bookmark.episodeUuid, bookmark.timeSecs) ?: return@launch
-                bookmarkGenerationAnalytics.report(
-                    generation = suggestion.generation,
-                    episodeUuid = bookmark.episodeUuid,
-                    podcastUuid = bookmark.podcastUuid.takeIf { it.isNotBlank() },
-                    trigger = BookmarkEnrichmentTriggerType.Background,
-                    source = source,
-                )
                 val now = System.currentTimeMillis()
                 val title = suggestion.generation.title?.takeIf { it.isNotBlank() }
                     ?: BookmarkTitleFallback.fromPassage(suggestion.passage)

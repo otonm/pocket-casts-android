@@ -14,8 +14,6 @@ import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.fragment.app.viewModels
 import androidx.fragment.compose.content
 import androidx.lifecycle.lifecycleScope
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
-import au.com.shiftyjelly.pocketcasts.preferences.model.AppReviewReason
 import au.com.shiftyjelly.pocketcasts.settings.HelpFragment
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
@@ -31,7 +29,7 @@ class AppReviewDialogFragment : BaseDialogFragment() {
     private val viewModel by viewModels<AppReviewViewModel>(
         extrasProducer = {
             defaultViewModelCreationExtras.withCreationCallback<AppReviewViewModel.Factory> { factory ->
-                factory.create(args.reason)
+                factory.create()
             }
         },
     )
@@ -45,10 +43,6 @@ class AppReviewDialogFragment : BaseDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = content {
-        CallOnce {
-            viewModel.trackPageShown()
-        }
-
         DialogBox(
             fillMaxHeight = false,
             modifier = Modifier.nestedScroll(rememberNestedScrollInteropConnection()),
@@ -56,12 +50,10 @@ class AppReviewDialogFragment : BaseDialogFragment() {
             AppReviewPage(
                 onClickNotReally = {
                     userReviewResponse = UserReviewResponse.No
-                    viewModel.trackNoResponse()
                     goToHelpAndFeedback()
                 },
                 onClickYes = {
                     userReviewResponse = UserReviewResponse.Yes
-                    viewModel.trackYesResponse()
                     viewLifecycleOwner.lifecycleScope.launch {
                         viewModel.launchReview(requireActivity(), args.reviewInfo)
                         dismiss()
@@ -92,7 +84,6 @@ class AppReviewDialogFragment : BaseDialogFragment() {
                 }
 
                 null -> {
-                    viewModel.trackPageDismissed()
                     viewModel.declineAppReview()
                 }
             }
@@ -102,7 +93,6 @@ class AppReviewDialogFragment : BaseDialogFragment() {
 
     @Parcelize
     private class Args(
-        val reason: AppReviewReason,
         val reviewInfo: ReviewInfo,
     ) : Parcelable
 
@@ -110,11 +100,10 @@ class AppReviewDialogFragment : BaseDialogFragment() {
         const val NEW_INSTANCE_KEY = "new_instance_key"
 
         fun newInstance(
-            reason: AppReviewReason,
             reviewInfo: ReviewInfo,
         ) = AppReviewDialogFragment().apply {
             arguments = Bundle().apply {
-                putParcelable(NEW_INSTANCE_KEY, Args(reason, reviewInfo))
+                putParcelable(NEW_INSTANCE_KEY, Args(reviewInfo))
             }
         }
     }

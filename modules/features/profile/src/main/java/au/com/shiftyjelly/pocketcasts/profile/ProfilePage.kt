@@ -77,13 +77,10 @@ internal fun ProfilePage(
     onShareClick: () -> Unit,
     onCreateFreeAccountBannerClick: () -> Unit,
     onDismissCreateFreeAccountBannerClick: () -> Unit,
-    onEndOfYearCardShow: () -> Unit,
     onPlaybackClick: () -> Unit,
-    onPlayback2026Show: () -> Unit,
     onPlayback2026Click: () -> Unit,
     onClaimReferralsClick: () -> Unit,
     onHideReferralsCardClick: () -> Unit,
-    onReferralsCardShow: () -> Unit,
     onReferralsSheetShow: () -> Unit,
     onSectionClick: (ProfileSection) -> Unit,
     onRefreshClick: () -> Unit,
@@ -128,7 +125,8 @@ internal fun ProfilePage(
                     item {
                         EndOfYearPromptCard(
                             onClick = onPlayback2026Click,
-                            onShow = onPlayback2026Show,
+                            // the card requires an onShow callback; its only consumer was analytics
+                            onShow = {},
                             imageId = R.drawable.playback_2026_banner,
                             title = stringResource(LR.string.playback_2026_banner_title),
                             summary = stringResource(LR.string.playback_2026_banner_description),
@@ -162,7 +160,7 @@ internal fun ProfilePage(
                     item {
                         EndOfYearPromptCard(
                             onClick = onPlaybackClick,
-                            onShow = onEndOfYearCardShow,
+                            onShow = {},
                             modifier = Modifier.padding(horizontal = horizontalPadding),
                         )
                     }
@@ -175,7 +173,6 @@ internal fun ProfilePage(
                         state = state.referralsState,
                         onClick = onClaimReferralsClick,
                         onHideBannerClick = onHideReferralsCardClick,
-                        onBannerShow = onReferralsCardShow,
                         onShowReferralsSheet = onReferralsSheetShow,
                         modifier = Modifier.padding(horizontal = horizontalPadding),
                     )
@@ -472,13 +469,10 @@ private fun ProfilePageStub(
         onShareClick = {},
         onCreateFreeAccountBannerClick = {},
         onDismissCreateFreeAccountBannerClick = {},
-        onEndOfYearCardShow = {},
         onPlaybackClick = {},
-        onPlayback2026Show = {},
         onPlayback2026Click = {},
         onSendReferralsClick = {},
         onHideReferralsCardClick = {},
-        onReferralsCardShow = {},
         onReferralsSheetShow = {},
         onSectionClick = {},
         onRefreshClick = {},

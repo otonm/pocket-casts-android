@@ -8,7 +8,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.MenuRes
 import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.Fragment
-import au.com.shiftyjelly.pocketcasts.repositories.chromecast.ChromeCastAnalytics
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
@@ -37,8 +36,6 @@ open class BaseFragment :
     open var backgroundTransparent: Boolean = false
 
     @Inject lateinit var theme: Theme
-
-    @Inject lateinit var chromeCastAnalytics: ChromeCastAnalytics
 
     override val coroutineContext: CoroutineContext
         get() = Dispatchers.Main

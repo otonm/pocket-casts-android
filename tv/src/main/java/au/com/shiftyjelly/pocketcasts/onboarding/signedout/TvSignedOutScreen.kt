@@ -25,7 +25,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
@@ -38,8 +37,6 @@ fun TvSignedOutScreen(
     modifier: Modifier = Modifier,
     viewModel: TvSignedOutViewModel = hiltViewModel(),
 ) {
-    CallOnce { viewModel.trackShown() }
-
     TvSignedOutContent(
         onLogIn = {
             viewModel.logOut()

@@ -3,11 +3,6 @@ package au.com.shiftyjelly.pocketcasts.repositories.fingerprint
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import au.com.shiftyjelly.pocketcasts.servers.di.NoCache
-import au.com.shiftyjelly.pocketcasts.utils.Network
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
-import com.automattic.eventhorizon.GeneratedChaptersFileDownloadedEvent
-import com.automattic.eventhorizon.GeneratedChaptersFileType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -36,7 +31,6 @@ import timber.log.Timber
 class FingerprintReferenceRetriever @Inject constructor(
     @NoCache private val okHttpClient: OkHttpClient,
     @ApplicationContext private val context: Context,
-    private val eventHorizon: EventHorizon,
 ) {
     @VisibleForTesting
     internal var retryBaseDelayMs = 1000L
@@ -57,7 +51,6 @@ class FingerprintReferenceRetriever @Inject constructor(
         baseUrl: String,
         podcastUuid: String,
         episodeUuid: String,
-        trigger: GeneratedChaptersDownloadTriggerType,
     ): FetchResult {
         val key = "$podcastUuid/$episodeUuid"
 
@@ -69,7 +62,6 @@ class FingerprintReferenceRetriever @Inject constructor(
                 fetchScope.async {
                     try {
                         performFetch(baseUrl, podcastUuid, episodeUuid)
-                            .also { trackDownload(it, podcastUuid, episodeUuid, trigger) }
                     } finally {
                         withContext(NonCancellable) { requestMutex.withLock { inFlightRequests.remove(key) } }
                     }
@@ -132,26 +124,6 @@ class FingerprintReferenceRetriever @Inject constructor(
 
         Timber.w("FingerprintReferenceRetriever: exhausted retries for $episodeUuid")
         FetchResult.Error(hasResponse)
-    }
-
-    private fun trackDownload(
-        result: FetchResult,
-        podcastUuid: String,
-        episodeUuid: String,
-        trigger: GeneratedChaptersDownloadTriggerType,
-    ) {
-        if (result is FetchResult.Error && !result.hasResponse) return
-        eventHorizon.track(
-            GeneratedChaptersFileDownloadedEvent(
-                file = GeneratedChaptersFileType.Fingerprints,
-                bytes = (result as? FetchResult.Success)?.bytesReceived ?: 0L,
-                isMetered = Network.isActiveNetworkMetered(context),
-                trigger = trigger,
-                success = result is FetchResult.Success,
-                episodeUuid = episodeUuid,
-                podcastUuid = podcastUuid,
-            ),
-        )
     }
 
     suspend fun saveReferenceData(data: ByteArray, audioFilePath: String) = withContext(Dispatchers.IO) {

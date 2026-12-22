@@ -29,10 +29,8 @@ dependencies {
 
     api(libs.androidx.appcompat)
     api(libs.androidx.preference.ktx)
-    api(libs.automattic.crashlogging)
     api(libs.dagger.hilt.android)
 
-    api(projects.modules.services.analytics)
     api(projects.modules.services.compose)
     api(projects.modules.services.coroutines)
     api(projects.modules.services.model)
@@ -44,7 +42,6 @@ dependencies {
     api(projects.modules.services.views)
 
     implementation(platform(libs.compose.bom))
-    implementation(platform(libs.firebase.bom))
 
     implementation(libs.aboutlibraries.compose)
     implementation(libs.aboutlibraries.core)
@@ -58,8 +55,6 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.webview)
     implementation(libs.coroutines.core)
-    implementation(libs.firebase.analytics)
-    implementation(libs.firebase.config)
     implementation(libs.fragment.compose)
     implementation(libs.fragment.ktx)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
@@ -76,6 +71,7 @@ dependencies {
 
     implementation(projects.modules.services.images)
     implementation(projects.modules.services.localization)
+    implementation(projects.modules.services.selfupdate)
 
     debugImplementation(libs.compose.ui.tooling)
 
@@ -93,5 +89,4 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 }

@@ -3,16 +3,11 @@ package au.com.shiftyjelly.pocketcasts.home
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.discover.TvCategoryPodcasts
-import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverBanner
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverEpisode
-import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverFeedAnalytics
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverFeedLoader
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverPodcast
-import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverPodcastAttribution
 import au.com.shiftyjelly.pocketcasts.discover.TvDiscoverRow
-import au.com.shiftyjelly.pocketcasts.discover.TvOpenedCategory
 import au.com.shiftyjelly.pocketcasts.discover.TvProgressCardStyle
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PodcastDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextDao
@@ -20,7 +15,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.SmartRules
-import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.SmartPlaylistDraft
@@ -28,8 +22,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.HomeShownEvent
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -66,9 +59,6 @@ class TvHomeViewModel @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val podcastManager: PodcastManager,
     private val playbackManager: PlaybackManager,
-    private val eventHorizon: EventHorizon,
-    private val settings: Settings,
-    private val discoverPodcastAttribution: TvDiscoverPodcastAttribution,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -80,8 +70,6 @@ class TvHomeViewModel @Inject constructor(
 
     private val _playFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val playFailures: SharedFlow<Unit> = _playFailures.asSharedFlow()
-
-    private val discoverFeedAnalytics = TvDiscoverFeedAnalytics(eventHorizon, settings, SOURCE_HOME, LOCAL_ROW_IDS, discoverPodcastAttribution)
 
     private var loadJob: Job? = null
 
@@ -248,24 +236,6 @@ class TvHomeViewModel @Inject constructor(
         return discoverFeedLoader.loadCategoryCoverUrls(category.source)
     }
 
-    fun trackHomeShown() {
-        eventHorizon.track(HomeShownEvent)
-    }
-
-    fun trackDiscoverListShown(row: TvDiscoverRow) = discoverFeedAnalytics.trackListImpression(row)
-
-    fun trackDiscoverPodcastTapped(row: TvDiscoverRow, podcast: TvDiscoverPodcast) = discoverFeedAnalytics.trackPodcastTapped(row, podcast)
-
-    fun trackDiscoverEpisodePlayed(row: TvDiscoverRow, episode: TvDiscoverEpisode) = discoverFeedAnalytics.trackEpisodePlayed(row, episode)
-
-    fun trackDiscoverEpisodePodcastTapped(row: TvDiscoverRow, episode: TvDiscoverEpisode) = discoverFeedAnalytics.trackEpisodePodcastTapped(row, episode)
-
-    fun trackCategoryPodcastTapped(category: TvOpenedCategory, listId: String?, podcast: TvDiscoverPodcast) = discoverFeedAnalytics.trackCategoryPodcastTapped(category, listId, podcast)
-
-    fun trackCategoryPillTapped(category: DiscoverCategory, index: Int) = discoverFeedAnalytics.trackCategoryPillTapped(category, index)
-
-    fun trackBannerTapped(banner: TvDiscoverBanner) = discoverFeedAnalytics.trackBannerTapped(banner)
-
     fun isPodcastAudioActive(): Boolean = playbackManager.playbackStateRelay.blockingFirst().let { it.isPlaying || it.transientLoss }
 
     fun playEpisode(episode: TvDiscoverEpisode) {
@@ -304,14 +274,13 @@ class TvHomeViewModel @Inject constructor(
             episodeManager.findByUuid(episode.episodeUuid)
         }
 
-    fun playLatestEpisode(row: TvDiscoverRow, podcast: TvDiscoverPodcast) {
+    fun playLatestEpisode(podcast: TvDiscoverPodcast) {
         viewModelScope.launch {
             try {
                 val loadedPodcast = podcastManager.findOrDownloadPodcast(podcast.uuid)
                 podcastManager.refreshPodcast(loadedPodcast, playbackManager)
                 val latest = episodeManager.findEpisodesByPodcastOrderedByPublishDate(loadedPodcast).firstOrNull()
                 if (latest != null) {
-                    discoverFeedAnalytics.trackEpisodePlayed(row, latest.toTvDiscoverEpisode(podcast))
                     playbackManager.playNowSuspend(episode = latest, sourceView = SourceView.DISCOVER)
                     _playStarted.tryEmit(Unit)
                 } else {
@@ -342,16 +311,7 @@ class TvHomeViewModel @Inject constructor(
         episode = this,
     )
 
-    private fun PodcastEpisode.toTvDiscoverEpisode(podcast: TvDiscoverPodcast) = TvDiscoverEpisode(
-        episodeUuid = uuid,
-        episodeTitle = title,
-        podcastUuid = podcast.uuid,
-        podcastTitle = podcast.title,
-    )
-
     companion object {
-        private const val SOURCE_HOME = "home"
-
         const val KEEP_LISTENING_ROW_ID = "keep_listening"
         const val UP_NEXT_ROW_ID = "up_next"
         const val NEW_RELEASES_ROW_ID = "new_releases"

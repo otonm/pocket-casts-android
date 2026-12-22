@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.account.deviceapprove
 
-import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -10,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.fragment.app.viewModels
 import androidx.fragment.compose.content
 import androidx.lifecycle.lifecycleScope
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
@@ -36,16 +34,11 @@ class DeviceApproveFragment : BaseDialogFragment() {
     ) = content {
         val state by viewModel.uiState.collectAsState()
 
-        CallOnce {
-            viewModel.onShown()
-        }
-
         DialogBox {
             DeviceApprovePage(
                 state = state,
                 onConnect = viewModel::connect,
                 onSetUpAccount = {
-                    viewModel.onSetupAccountTapped()
                     OnboardingLauncher.openOnboardingFlow(requireActivity(), OnboardingFlow.DeviceApproval)
                 },
                 onSwitchAccount = ::confirmSwitchAccount,
@@ -53,13 +46,6 @@ class DeviceApproveFragment : BaseDialogFragment() {
                 onClose = ::dismiss,
             )
         }
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        if (!requireActivity().isChangingConfigurations) {
-            viewModel.onDismissed()
-        }
-        super.onDismiss(dialog)
     }
 
     override fun onResume() {

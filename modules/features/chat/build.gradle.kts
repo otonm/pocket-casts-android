@@ -38,7 +38,6 @@ dependencies {
     implementation(libs.fragment.ktx)
     implementation(libs.lottie.compose)
 
-    implementation(projects.modules.services.analytics)
     implementation(projects.modules.services.compose)
     implementation(projects.modules.services.coroutines)
     implementation(projects.modules.services.images)
@@ -53,6 +52,5 @@ dependencies {
     testImplementation(libs.mockito.kotlin)
     testImplementation(libs.turbine)
 
-    testImplementation(projects.modules.services.analytics.testing)
     testImplementation(projects.modules.services.sharedtest)
 }

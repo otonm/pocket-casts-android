@@ -13,16 +13,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.view.children
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectEpisodesHelper
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.MultiSelectViewOverflowMenuShownEvent
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -112,8 +109,7 @@ class MultiSelectTopBarTest {
     }
 
     @Test
-    fun `controller bar tracks the overflow and exits multi select`() {
-        val sink = TestEventSink()
+    fun `controller bar shows the overflow and exits multi select`() {
         val helper = MultiSelectEpisodesHelper(
             episodeManager = mock(),
             userEpisodeManager = mock(),
@@ -121,9 +117,7 @@ class MultiSelectTopBarTest {
             playbackManager = mock(),
             downloadQueue = mock(),
             settings = mock<Settings> { on { multiSelectItemsFlow } doReturn MutableStateFlow(emptyList()) },
-            eventHorizon = EventHorizon(sink),
             applicationScope = mock<CoroutineScope>(),
-            crashLogging = mock(),
             shareDialogFactory = mock(),
             addToPlaylistFragmentFactory = mock(),
         ).apply { source = SourceView.FILTERS }
@@ -134,14 +128,13 @@ class MultiSelectTopBarTest {
         val controller = MultiSelectController(helper, CoroutineScope(Dispatchers.Main.immediate))
         composeTestRule.setContent {
             AppTheme(Theme.ThemeType.LIGHT) {
-                MultiSelectTopBar(controller, EventHorizon(sink))
+                MultiSelectTopBar(controller)
             }
         }
 
         composeTestRule.onNodeWithText("1").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Download").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("More options").performClick()
-        assertEquals(MultiSelectViewOverflowMenuShownEvent(source = SourceView.FILTERS.analyticsValue), sink.pollEvent())
 
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         assertFalse(helper.isMultiSelecting)

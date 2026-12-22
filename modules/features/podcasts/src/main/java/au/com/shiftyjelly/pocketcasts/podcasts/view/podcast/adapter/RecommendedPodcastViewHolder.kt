@@ -21,8 +21,8 @@ class RecommendedPodcastViewHolder(
                     title = data.podcast.title ?: "",
                     author = data.podcast.author ?: "",
                     subscribed = data.podcast.isSubscribed,
-                    onRowClick = { data.onRowClick(uuid, data.listDate) },
-                    onSubscribeClick = { data.onSubscribeClick(uuid, data.listDate) },
+                    onRowClick = { data.onRowClick(uuid) },
+                    onSubscribeClick = { data.onSubscribeClick(uuid) },
                 )
             }
         }

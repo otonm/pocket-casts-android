@@ -59,11 +59,7 @@ class AutoDownloadSettingsFragment :
             this.navController = navController
 
             LaunchedEffect(navController) {
-                navController.currentBackStackEntryFlow.collect { entry ->
-                    val route = entry.destination.route?.let(AutoDownloadSettingsRoute::fromValue)
-                    if (route != null) {
-                        viewModel.trackPageShown(route)
-                    }
+                navController.currentBackStackEntryFlow.collect {
                     notifyBackstackChanged()
                 }
             }

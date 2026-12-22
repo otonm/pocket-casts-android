@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.discover.viewmodel
 import android.content.res.Resources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.discover.view.CategoryAdRow
 import au.com.shiftyjelly.pocketcasts.discover.view.ChangeRegionRow
 import au.com.shiftyjelly.pocketcasts.discover.view.MostPopularPodcastsByCategoryRow
@@ -28,9 +27,7 @@ import au.com.shiftyjelly.pocketcasts.servers.model.ListType
 import au.com.shiftyjelly.pocketcasts.servers.model.NetworkLoadableList
 import au.com.shiftyjelly.pocketcasts.servers.model.SponsoredPodcast
 import au.com.shiftyjelly.pocketcasts.servers.model.transformWithRegion
-import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.automattic.eventhorizon.DiscoverShownEvent
-import com.automattic.eventhorizon.EventHorizon
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.reactivex.BackpressureStrategy
 import io.reactivex.Flowable
@@ -42,7 +39,6 @@ import io.reactivex.rxkotlin.addTo
 import io.reactivex.rxkotlin.combineLatest
 import io.reactivex.rxkotlin.subscribeBy
 import io.reactivex.schedulers.Schedulers
-import java.io.InvalidObjectException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,8 +58,6 @@ class DiscoverViewModel @Inject constructor(
     val episodeManager: EpisodeManager,
     val playbackManager: PlaybackManager,
     val categoriesManager: CategoriesManager,
-    val eventHorizon: EventHorizon,
-    val crashLogging: CrashLogging,
     val syncManager: SyncManager,
 ) : ViewModel() {
     private val disposables = CompositeDisposable()
@@ -71,7 +65,6 @@ class DiscoverViewModel @Inject constructor(
     var currentRegionCode: String? = settings.discoverCountryCode.value
     private var replacements = emptyMap<String, String>()
     private var adsForCategoryView = emptyList<DiscoverRow>()
-    private var isFragmentChangingConfigurations: Boolean = false
 
     private val _state = MutableStateFlow(
         DiscoverState(
@@ -82,16 +75,6 @@ class DiscoverViewModel @Inject constructor(
         ),
     )
     internal val state = _state.asStateFlow()
-
-    fun onShown() {
-        if (!isFragmentChangingConfigurations) {
-            eventHorizon.track(DiscoverShownEvent)
-        }
-    }
-
-    fun onFragmentPause(isChangingConfigurations: Boolean?) {
-        isFragmentChangingConfigurations = isChangingConfigurations ?: false
-    }
 
     fun loadFeed(resources: Resources) {
         val loggedInObservable = syncManager.isLoggedInObservable
@@ -236,7 +219,6 @@ class DiscoverViewModel @Inject constructor(
                 if (isInvalidSponsoredSource) {
                     val message = "Invalid sponsored source found."
                     Timber.e(message)
-                    crashLogging.sendReport(InvalidObjectException(message))
                 }
                 !isInvalidSponsoredSource
             }
@@ -343,8 +325,6 @@ class DiscoverViewModel @Inject constructor(
         return adsForCategoryView.firstOrNull { it.categoryId == category.id }?.let { row ->
             CategoryAdRow(
                 categoryId = category.id,
-                categoryName = category.name,
-                region = currentRegionCode,
                 discoverRow = row,
             )
         }

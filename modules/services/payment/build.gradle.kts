@@ -18,7 +18,6 @@ dependencies {
 
     api(libs.coroutines.core)
     api(libs.dagger.hilt.android)
-    api(libs.eventhorizon)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.billing.ktx)

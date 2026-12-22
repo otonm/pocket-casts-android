@@ -1,9 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
 import android.app.Application
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.localization.R
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import kotlin.time.AbstractLongTimeSource
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -40,7 +40,7 @@ class SleepTimerHandlerTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
 
-    private val sleepTimer = SleepTimer(settings = mock(), eventHorizon = mock())
+    private val sleepTimer = SleepTimer(settings = mock())
     private val playbackManager = mock<PlaybackManager>()
     private val context = spy<Application>(RuntimeEnvironment.getApplication()) {
         doReturn("Sleep timer stopped").whenever(it).getString(R.string.player_sleep_timer_stopped_your_podcast)

@@ -51,9 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.components.HorizontalDivider
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
@@ -69,17 +67,6 @@ import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
 import au.com.shiftyjelly.pocketcasts.utils.rateUs
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.LegalAndMoreRowType
-import com.automattic.eventhorizon.RateUsTappedEvent
-import com.automattic.eventhorizon.SettingsAboutAutomatticFamilyTappedEvent
-import com.automattic.eventhorizon.SettingsAboutInstagramTappedEvent
-import com.automattic.eventhorizon.SettingsAboutLegalAndMoreTappedEvent
-import com.automattic.eventhorizon.SettingsAboutShareWithFriendsTappedEvent
-import com.automattic.eventhorizon.SettingsAboutShownEvent
-import com.automattic.eventhorizon.SettingsAboutTwitterTappedEvent
-import com.automattic.eventhorizon.SettingsAboutWebsiteTappedEvent
-import com.automattic.eventhorizon.SettingsAboutWorkWithUsTappedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import timber.log.Timber
@@ -90,8 +77,6 @@ import au.com.shiftyjelly.pocketcasts.ui.R as UR
 @AndroidEntryPoint
 class AboutFragment : BaseFragment() {
 
-    @Inject lateinit var eventHorizon: EventHorizon
-
     @Inject lateinit var settings: Settings
 
     override fun onCreateView(
@@ -100,61 +85,14 @@ class AboutFragment : BaseFragment() {
         savedInstanceState: Bundle?,
     ) = contentWithoutConsumedInsets {
         val bottomInset = settings.bottomInset.collectAsStateWithLifecycle(initialValue = 0)
-        CallOnce {
-            eventHorizon.track(SettingsAboutShownEvent)
-        }
 
         AppThemeWithBackground(theme.activeTheme) {
             AboutPage(
                 openFragment = { fragment ->
-                    eventHorizon.track(
-                        SettingsAboutLegalAndMoreTappedEvent(
-                            row = LegalAndMoreRowType.Acknowledgements,
-                        ),
-                    )
                     (activity as? FragmentHostListener)?.addFragment(fragment)
                 },
                 onBackPress = { closeFragment() },
                 bottomInset = bottomInset.value.pxToDp(LocalContext.current).dp,
-                onRateUsClick = {
-                    eventHorizon.track(
-                        RateUsTappedEvent(
-                            source = SourceView.ABOUT.analyticsValue,
-                        ),
-                    )
-                },
-                onShareWithFriendsClick = {
-                    eventHorizon.track(SettingsAboutShareWithFriendsTappedEvent)
-                },
-                onWebsiteClick = {
-                    eventHorizon.track(SettingsAboutWebsiteTappedEvent)
-                },
-                onInstagramClick = {
-                    eventHorizon.track(SettingsAboutInstagramTappedEvent)
-                },
-                onXClick = {
-                    eventHorizon.track(SettingsAboutTwitterTappedEvent)
-                },
-                onAutomatticFamilyClick = {
-                    eventHorizon.track(SettingsAboutAutomatticFamilyTappedEvent)
-                },
-                onWorkWithUsClick = {
-                    eventHorizon.track(SettingsAboutWorkWithUsTappedEvent)
-                },
-                onTermsOfServiceClick = {
-                    eventHorizon.track(
-                        SettingsAboutLegalAndMoreTappedEvent(
-                            row = LegalAndMoreRowType.TermsOfService,
-                        ),
-                    )
-                },
-                onPrivacyPolicyClick = {
-                    eventHorizon.track(
-                        SettingsAboutLegalAndMoreTappedEvent(
-                            row = LegalAndMoreRowType.PrivacyPolicy,
-                        ),
-                    )
-                },
             )
         }
     }
@@ -225,16 +163,7 @@ private val icons = listOf(
 private fun AboutPage(
     bottomInset: Dp,
     onBackPress: () -> Unit,
-    onRateUsClick: () -> Unit,
-    onShareWithFriendsClick: () -> Unit,
-    onWebsiteClick: () -> Unit,
-    onInstagramClick: () -> Unit,
-    onXClick: () -> Unit,
     openFragment: (Fragment) -> Unit,
-    onAutomatticFamilyClick: () -> Unit = {},
-    onWorkWithUsClick: () -> Unit = {},
-    onTermsOfServiceClick: () -> Unit = {},
-    onPrivacyPolicyClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     Column(
@@ -273,19 +202,13 @@ private fun AboutPage(
             item {
                 RowTextButton(
                     text = stringResource(LR.string.settings_about_rate_us),
-                    onClick = {
-                        onRateUsClick()
-                        rateUs(context)
-                    },
+                    onClick = { rateUs(context) },
                 )
             }
             item {
                 RowTextButton(
                     text = stringResource(LR.string.settings_about_share_with_friends),
-                    onClick = {
-                        onShareWithFriendsClick()
-                        shareWithFriends(context)
-                    },
+                    onClick = { shareWithFriends(context) },
                 )
             }
             item {
@@ -295,43 +218,34 @@ private fun AboutPage(
                 RowTextButton(
                     text = stringResource(LR.string.settings_about_website),
                     secondaryText = "pocketcasts.com",
-                    onClick = {
-                        onWebsiteClick()
-                        openUrl("https://www.pocketcasts.com", context)
-                    },
+                    onClick = { openUrl("https://www.pocketcasts.com", context) },
                 )
             }
             item {
                 RowTextButton(
                     text = stringResource(LR.string.settings_about_instagram),
                     secondaryText = "@pocketcasts",
-                    onClick = {
-                        onInstagramClick()
-                        openUrl("https://www.instagram.com/pocketcasts/", context)
-                    },
+                    onClick = { openUrl("https://www.instagram.com/pocketcasts/", context) },
                 )
             }
             item {
                 RowTextButton(
                     text = stringResource(LR.string.settings_about_x),
                     secondaryText = "@pocketcasts",
-                    onClick = {
-                        onXClick()
-                        openUrl("https://x.com/pocketcasts", context)
-                    },
+                    onClick = { openUrl("https://x.com/pocketcasts", context) },
                 )
             }
             item {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             }
             item {
-                AutomatticFamilyRow(onAutomatticFamilyClick = onAutomatticFamilyClick)
+                AutomatticFamilyRow()
             }
             item {
                 HorizontalDivider(modifier = Modifier.padding(bottom = 8.dp))
             }
             item {
-                LegalAndMoreRow(onTermsOfServiceClick, onPrivacyPolicyClick, openFragment)
+                LegalAndMoreRow(openFragment)
             }
             item {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -339,10 +253,7 @@ private fun AboutPage(
             item {
                 Column(
                     modifier = Modifier
-                        .clickable {
-                            onWorkWithUsClick()
-                            openUrl("https://automattic.com/work-with-us/", context)
-                        }
+                        .clickable { openUrl("https://automattic.com/work-with-us/", context) }
                         .fillMaxWidth()
                         .padding(all = 14.dp),
                 ) {
@@ -363,7 +274,7 @@ private fun AboutPage(
                 Spacer(modifier = Modifier.height(24.dp))
             }
             item {
-                AutomatticLogo(onAutomatticFamilyClick = onAutomatticFamilyClick)
+                AutomatticLogo()
             }
             item {
                 Spacer(modifier = Modifier.height(24.dp))
@@ -375,16 +286,12 @@ private fun AboutPage(
 @Composable
 private fun AutomatticLogo(
     modifier: Modifier = Modifier,
-    onAutomatticFamilyClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clickable {
-                onAutomatticFamilyClick()
-                openUrl("https://automattic.com", context)
-            }
+            .clickable { openUrl("https://automattic.com", context) }
             .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -397,9 +304,7 @@ private fun AutomatticLogo(
 }
 
 @Composable
-private fun AutomatticFamilyRow(
-    onAutomatticFamilyClick: () -> Unit = {},
-) {
+private fun AutomatticFamilyRow() {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     var appIconViewWidth = configuration.screenWidthDp
@@ -408,10 +313,7 @@ private fun AutomatticFamilyRow(
     }
     Box(
         modifier = Modifier
-            .clickable {
-                onAutomatticFamilyClick()
-                openUrl("https://automattic.com", context)
-            }
+            .clickable { openUrl("https://automattic.com", context) }
             .height(180.dp)
             .fillMaxWidth(),
         contentAlignment = Alignment.TopStart,
@@ -443,8 +345,6 @@ private fun AutomatticFamilyRow(
 
 @Composable
 private fun LegalAndMoreRow(
-    termsOfService: () -> Unit,
-    privacyPolicy: () -> Unit,
     openFragment: (Fragment) -> Unit,
 ) {
     val context = LocalContext.current
@@ -474,17 +374,11 @@ private fun LegalAndMoreRow(
         Column {
             RowTextButton(
                 text = stringResource(LR.string.settings_about_terms_of_serivce),
-                onClick = {
-                    termsOfService()
-                    openUrl(Settings.INFO_TOS_URL, context)
-                },
+                onClick = { openUrl(Settings.INFO_TOS_URL, context) },
             )
             RowTextButton(
                 text = stringResource(LR.string.settings_about_privacy_policy),
-                onClick = {
-                    privacyPolicy()
-                    openUrl(Settings.INFO_PRIVACY_URL, context)
-                },
+                onClick = { openUrl(Settings.INFO_PRIVACY_URL, context) },
             )
             RowTextButton(
                 text = stringResource(LR.string.settings_about_acknowledgements),
@@ -550,12 +444,5 @@ private fun AboutPagePreview() {
         onBackPress = {},
         bottomInset = 0.dp,
         openFragment = {},
-        onRateUsClick = {},
-        onShareWithFriendsClick = {},
-        onWebsiteClick = {},
-        onInstagramClick = {},
-        onXClick = {},
-        onAutomatticFamilyClick = {},
-        onWorkWithUsClick = {},
     )
 }

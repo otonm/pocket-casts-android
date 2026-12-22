@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.profile.winback
 import android.app.Activity
 import app.cash.turbine.TurbineTestContext
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.payment.AcknowledgedSubscription
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
@@ -20,20 +19,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.referrals.ReferralManager
 import au.com.shiftyjelly.pocketcasts.repositories.referrals.ReferralManager.ReferralResult
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SubscriptionFrequencyType
-import com.automattic.eventhorizon.SubscriptionTierType
-import com.automattic.eventhorizon.WinbackAvailablePlansBackButtonTappedEvent
-import com.automattic.eventhorizon.WinbackAvailablePlansNewPlanPurchaseSuccessfulEvent
-import com.automattic.eventhorizon.WinbackAvailablePlansSelectPlanEvent
-import com.automattic.eventhorizon.WinbackCancelConfirmationCancelButtonTappedEvent
-import com.automattic.eventhorizon.WinbackCancelConfirmationStayButtonTappedEvent
-import com.automattic.eventhorizon.WinbackContinueButtonTapEvent
-import com.automattic.eventhorizon.WinbackMainScreenRowTapEvent
-import com.automattic.eventhorizon.WinbackOfferClaimedDoneButtonTappedEvent
-import com.automattic.eventhorizon.WinbackRowType
-import com.automattic.eventhorizon.WinbackScreenDismissedEvent
-import com.automattic.eventhorizon.WinbackScreenShownEvent
 import com.pocketcasts.service.api.winbackResponse
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -56,7 +41,6 @@ class WinbackViewModelTest {
     val coroutineRule = MainCoroutineRule()
 
     private val paymentDataSource = FakePaymentDataSource()
-    private val eventSink = TestEventSink()
     private val settings = mock<Settings>()
     private val referralManager = mock<ReferralManager>()
 
@@ -76,7 +60,6 @@ class WinbackViewModelTest {
             paymentClient = PaymentClient.test(paymentDataSource),
             referralManager = referralManager,
             settings = settings,
-            eventHorizon = EventHorizon(eventSink),
         )
     }
 
@@ -588,120 +571,6 @@ class WinbackViewModelTest {
     }
 
     @Test
-    fun `track screen shown`() = runTest {
-        viewModel.trackScreenShown("screen_key")
-
-        assertEquals(
-            WinbackScreenShownEvent(
-                screen = "screen_key",
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track screen dismissed`() = runTest {
-        viewModel.trackScreenDismissed("screen_key")
-
-        assertEquals(
-            WinbackScreenDismissedEvent(
-                screen = "screen_key",
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track continue cancellation tapped`() = runTest {
-        viewModel.trackContinueCancellationTapped()
-
-        assertEquals(
-            WinbackContinueButtonTapEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track claim plus monthly offer tapped`() = runTest {
-        paymentDataSource.loadedPurchases = listOf(
-            createPurchase(productIds = listOf(SubscriptionPlan.PLUS_MONTHLY_PRODUCT_ID)),
-        )
-
-        viewModel.loadWinbackData()
-        viewModel.claimOffer(mock<Activity>())
-
-        assertEquals(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.ClaimOffer,
-                tier = SubscriptionTierType.Plus,
-                frequency = SubscriptionFrequencyType.Monthly,
-                isInstallment = false,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track claim plus yearly offer tapped`() = runTest {
-        paymentDataSource.loadedPurchases = listOf(
-            createPurchase(productIds = listOf(SubscriptionPlan.PLUS_YEARLY_PRODUCT_ID)),
-        )
-
-        viewModel.loadWinbackData()
-        viewModel.claimOffer(mock<Activity>())
-
-        assertEquals(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.ClaimOffer,
-                tier = SubscriptionTierType.Plus,
-                frequency = SubscriptionFrequencyType.Yearly,
-                isInstallment = false,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track claim patron monthly offer tapped`() = runTest {
-        paymentDataSource.loadedPurchases = listOf(
-            createPurchase(productIds = listOf(SubscriptionPlan.PATRON_MONTHLY_PRODUCT_ID)),
-        )
-
-        viewModel.loadWinbackData()
-        viewModel.claimOffer(mock<Activity>())
-
-        assertEquals(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.ClaimOffer,
-                tier = SubscriptionTierType.Patron,
-                frequency = SubscriptionFrequencyType.Monthly,
-                isInstallment = false,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track claim patron yearly offer tapped`() = runTest {
-        paymentDataSource.loadedPurchases = listOf(
-            createPurchase(productIds = listOf(SubscriptionPlan.PATRON_YEARLY_PRODUCT_ID)),
-        )
-
-        viewModel.loadWinbackData()
-        viewModel.claimOffer(mock<Activity>())
-
-        assertEquals(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.ClaimOffer,
-                tier = SubscriptionTierType.Patron,
-                frequency = SubscriptionFrequencyType.Yearly,
-                isInstallment = false,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
     fun `plus yearly installment winback offer`() = runTest {
         paymentDataSource.loadedPurchases = listOf(
             createPurchase(productIds = listOf(SubscriptionPlan.PLUS_YEARLY_INSTALLMENT_PRODUCT_ID)),
@@ -748,29 +617,6 @@ class WinbackViewModelTest {
     }
 
     @Test
-    fun `track claim plus yearly installment offer tapped`() = runTest {
-        paymentDataSource.loadedPurchases = listOf(
-            createPurchase(productIds = listOf(SubscriptionPlan.PLUS_YEARLY_INSTALLMENT_PRODUCT_ID)),
-        )
-        whenever { referralManager.getWinbackResponse() } doReturn createSuccessReferralResult(
-            offerId = SubscriptionOffer.Winback.offerId(SubscriptionTier.Plus, BillingCycle.Yearly, isInstallment = true)!!,
-        )
-
-        viewModel.loadWinbackData()
-        viewModel.claimOffer(mock<Activity>())
-
-        assertEquals(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.ClaimOffer,
-                tier = SubscriptionTierType.Plus,
-                frequency = SubscriptionFrequencyType.Yearly,
-                isInstallment = true,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
     fun `verify installment plan details are loaded`() = runTest {
         paymentDataSource.loadedPurchases = listOf(
             createPurchase(productIds = listOf(SubscriptionPlan.PLUS_YEARLY_INSTALLMENT_PRODUCT_ID)),
@@ -783,96 +629,6 @@ class WinbackViewModelTest {
             assertTrue(state.currentSubscription.isInstallment)
             assertEquals(SubscriptionPlan.PLUS_YEARLY_INSTALLMENT_PRODUCT_ID, state.currentSubscription.productId)
         }
-    }
-
-    @Test
-    fun `track available plans tapped`() = runTest {
-        viewModel.trackAvailablePlansTapped()
-
-        assertEquals(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.AvailablePlans,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track help and feedback tapped`() = runTest {
-        viewModel.trackHelpAndFeedbackTapped()
-
-        assertEquals(
-            WinbackMainScreenRowTapEvent(
-                row = WinbackRowType.HelpAndFeedback,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track offer claimed confirmation tapped`() = runTest {
-        viewModel.trackOfferClaimedConfirmationTapped()
-
-        assertEquals(
-            WinbackOfferClaimedDoneButtonTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track plans back button tapped`() = runTest {
-        viewModel.trackPlansBackButtonTapped()
-
-        assertEquals(
-            WinbackAvailablePlansBackButtonTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track plan change`() = runTest {
-        val newPurchase = createPurchase(
-            orderId = "new-order-id",
-            productIds = listOf(SubscriptionPlan.PLUS_MONTHLY_PRODUCT_ID),
-        )
-
-        viewModel.loadWinbackData()
-        paymentDataSource.loadedPurchases = listOf(newPurchase)
-        viewModel.changePlan(SubscriptionPlan.PlusMonthlyPreview, mock<Activity>())
-
-        assertEquals(
-            WinbackAvailablePlansSelectPlanEvent(
-                product = SubscriptionPlan.PLUS_MONTHLY_PRODUCT_ID,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertEquals(
-            WinbackAvailablePlansNewPlanPurchaseSuccessfulEvent(
-                currentProduct = SubscriptionPlan.PLUS_YEARLY_PRODUCT_ID,
-                newProduct = SubscriptionPlan.PLUS_MONTHLY_PRODUCT_ID,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track keep subscription tapped`() = runTest {
-        viewModel.trackKeepSubscriptionTapped()
-
-        assertEquals(
-            WinbackCancelConfirmationStayButtonTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `track cancel subscription tapped`() = runTest {
-        viewModel.trackCancelSubscriptionTapped()
-
-        assertEquals(
-            WinbackCancelConfirmationCancelButtonTappedEvent,
-            eventSink.pollEvent(),
-        )
     }
 }
 

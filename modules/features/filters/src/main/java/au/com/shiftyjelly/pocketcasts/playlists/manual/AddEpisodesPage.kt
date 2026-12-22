@@ -65,8 +65,6 @@ internal fun AddEpisodesPage(
     episodesFlow: (String) -> StateFlow<PodcastEpisodesUiState?>,
     hasAnyFolders: Boolean,
     useEpisodeArtwork: Boolean,
-    onOpenPodcast: () -> Unit,
-    onOpenFolder: () -> Unit,
     onAddEpisode: (PodcastEpisode) -> Unit,
     onClickNavigationButton: () -> Unit,
     onClickDoneButton: () -> Unit,
@@ -148,12 +146,10 @@ internal fun AddEpisodesPage(
             val navigateToSource = { source: ManualPlaylistEpisodeSource ->
                 val route = when (source) {
                     is ManualPlaylistFolderSource -> {
-                        onOpenFolder()
                         AddEpisodesRoutes.folderRoute(source.uuid, source.title)
                     }
 
                     is ManualPlaylistPodcastSource -> {
-                        onOpenPodcast()
                         AddEpisodesRoutes.podcastRoute(source.uuid)
                     }
                 }

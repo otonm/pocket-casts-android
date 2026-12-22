@@ -31,7 +31,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.bars.singleAuto
@@ -48,7 +47,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @Composable
 fun OnboardingImportStartPage(
     theme: Theme.ThemeType,
-    onShow: () -> Unit,
     onCastboxClick: () -> Unit,
     onOtherAppsClick: () -> Unit,
     onImportFromUrlClick: () -> Unit,
@@ -57,10 +55,6 @@ fun OnboardingImportStartPage(
     modifier: Modifier = Modifier,
 ) {
     val pocketCastsTheme = MaterialTheme.theme
-
-    CallOnce {
-        onShow()
-    }
 
     LaunchedEffect(onUpdateSystemBars) {
         // Use secondaryUI01 so the status bar matches the ThemedTopAppBar
@@ -152,7 +146,6 @@ private fun OnboardingImportStartPagePreview(
     AppThemeWithBackground(themeType) {
         OnboardingImportStartPage(
             theme = themeType,
-            onShow = {},
             onCastboxClick = {},
             onOtherAppsClick = {},
             onImportFromUrlClick = {},

@@ -2,14 +2,11 @@ package au.com.shiftyjelly.pocketcasts.files
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UploadedFilesShownEvent
-import com.automattic.eventhorizon.UploadedFilesSortByChangedEvent
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration
@@ -30,7 +27,6 @@ class TvFilesViewModel @Inject constructor(
     private val userEpisodeManager: UserEpisodeManager,
     private val playbackManager: PlaybackManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,15 +50,10 @@ class TvFilesViewModel @Inject constructor(
         userEpisodeManager.syncFilesInBackground(playbackManager)
     }
 
-    fun trackFilesShown() {
-        eventHorizon.track(UploadedFilesShownEvent)
-    }
-
     fun changeSortOrder(sortOrder: Settings.CloudSortOrder) {
         if (sortOrder == settings.cloudSortOrder.value) {
             return
         }
-        eventHorizon.track(UploadedFilesSortByChangedEvent(sortBy = sortOrder.analyticsValue))
         settings.cloudSortOrder.set(sortOrder, updateModifiedAt = true)
     }
 

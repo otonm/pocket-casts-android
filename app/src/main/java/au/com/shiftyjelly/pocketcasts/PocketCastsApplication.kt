@@ -7,10 +7,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.work.Configuration
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsController
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
-import au.com.shiftyjelly.pocketcasts.crashlogging.InitializeRemoteLogging
 import au.com.shiftyjelly.pocketcasts.discover.worker.CuratedPodcastsSyncWorker
 import au.com.shiftyjelly.pocketcasts.endofyear.playback2026.Playback2026
 import au.com.shiftyjelly.pocketcasts.engage.EngageSdkBridge
@@ -37,13 +34,17 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.shortcuts.DynamicShortcutsSynchronizer
-import au.com.shiftyjelly.pocketcasts.repositories.stats.PlaybackStatsSyncWorker
 import au.com.shiftyjelly.pocketcasts.repositories.support.DatabaseExportHelper
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
+import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
+import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdatePreferences
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateCheckInterval
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateNotifier
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateState
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpstreamUpdateChecker
 import au.com.shiftyjelly.pocketcasts.shared.AppLifecycleObserver
-import au.com.shiftyjelly.pocketcasts.shared.DownloadStatisticsReporter
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
 import au.com.shiftyjelly.pocketcasts.utils.ChainedExceptionHandler
 import au.com.shiftyjelly.pocketcasts.utils.TimberDebugTree
@@ -55,7 +56,6 @@ import au.com.shiftyjelly.pocketcasts.utils.log.RxJavaUncaughtExceptionHandling
 import au.com.shiftyjelly.pocketcasts.widget.PlayerWidgetManager
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
-import com.google.firebase.FirebaseApp
 import com.squareup.moshi.Moshi
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
@@ -122,10 +122,6 @@ class PocketCastsApplication :
 
     @Inject lateinit var defaultPlaylistsInitializer: DefaultPlaylistsInitializer
 
-    @Inject lateinit var analyticsController: AnalyticsController
-
-    @Inject lateinit var downloadStatisticsReporter: DownloadStatisticsReporter
-
     @Inject @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -135,13 +131,9 @@ class PocketCastsApplication :
 
     @Inject lateinit var sleepTimerRestartWhenShakingDevice: SleepTimerRestartWhenShakingDevice
 
-    @Inject lateinit var initializeRemoteLogging: InitializeRemoteLogging
-
     @Inject lateinit var databaseExportHelper: DatabaseExportHelper
 
     @Inject lateinit var engageSdkBridge: EngageSdkBridge
-
-    @Inject lateinit var experimentProvider: ExperimentProvider
 
     @Inject lateinit var endOfYearSync: EndOfYearSync
 
@@ -160,6 +152,14 @@ class PocketCastsApplication :
     @Inject lateinit var lustro: Lustro
 
     @Inject lateinit var lustroWorkTab: WorkDebugTab
+
+    @Inject lateinit var selfUpdateManager: SelfUpdateManager
+
+    @Inject lateinit var updateNotifier: UpdateNotifier
+
+    @Inject lateinit var upstreamUpdateChecker: UpstreamUpdateChecker
+
+    @Inject lateinit var selfUpdatePreferences: SelfUpdatePreferences
 
     override fun onCreate() {
         if (BuildConfig.DEBUG) {
@@ -188,22 +188,14 @@ class PocketCastsApplication :
         PlaybackServiceToggle.ensureCorrectServiceEnabled(this)
 
         RxJavaUncaughtExceptionHandling.setUp()
-        setupCrashLogging()
+        setupExceptionHandler()
         setupLogging()
-        setupAnalytics()
 
         setupApp()
         cleanupDatabaseExportFileIfExists()
     }
 
-    private fun setupAnalytics() {
-        analyticsController.clearAllData()
-        analyticsController.refreshMetadata()
-        downloadStatisticsReporter.setup()
-        experimentProvider.initialize()
-    }
-
-    private fun setupCrashLogging() {
+    private fun setupExceptionHandler() {
         val exceptionHandler = ChainedExceptionHandler(
             listOfNotNull(
                 LogBufferUncaughtExceptionHandler(),
@@ -212,11 +204,6 @@ class PocketCastsApplication :
             ),
         )
         Thread.setDefaultUncaughtExceptionHandler(exceptionHandler)
-
-        initializeRemoteLogging()
-
-        // Setup the Firebase, the documentation says this isn't needed but in production we sometimes get the following error "FirebaseApp is not initialized in this process au.com.shiftyjelly.pocketcasts. Make sure to call FirebaseApp.initializeApp(Context) first."
-        FirebaseApp.initializeApp(this)
     }
 
     override val workManagerConfiguration: Configuration
@@ -267,6 +254,24 @@ class PocketCastsApplication :
                 throw e
             } catch (e: Exception) {
                 LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "Failed to seed the default playlists")
+            }
+        }
+
+        // Silent launch checks: fork self-update (throttled by the configured interval)
+        // and upstream releases (skipped entirely when the interval is NEVER).
+        applicationScope.launch {
+            try {
+                val state = selfUpdateManager.checkIfStale()
+                if (state is UpdateState.Available) {
+                    updateNotifier.showUpdateAvailable(state.update)
+                }
+                if (selfUpdatePreferences.getInterval() != UpdateCheckInterval.NEVER) {
+                    upstreamUpdateChecker.check()?.let { updateNotifier.showUpstreamUpdateAvailable(it) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "Silent update check failed")
             }
         }
 
@@ -375,9 +380,6 @@ class PocketCastsApplication :
             val year = if (FeatureFlag.isEnabled(Feature.PLAYBACK_2026)) Playback2026.YEAR else EndOfYearManager.YEAR_TO_SYNC
             applicationScope.launch { endOfYearSync.sync(year) }
         }
-
-        PlaybackStatsSyncWorker.scheduleOneTimeWork(this)
-        PlaybackStatsSyncWorker.schedulePeriodicWork(this)
 
         Timber.i("Launched ${BuildConfig.APPLICATION_ID}")
     }

@@ -21,7 +21,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.PlayerColors
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
 import au.com.shiftyjelly.pocketcasts.models.to.Chapter
@@ -39,16 +38,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextSource
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.ui.helper.NavigationBarColor
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
 import au.com.shiftyjelly.pocketcasts.views.helper.HasBackstack
 import au.com.shiftyjelly.pocketcasts.views.helper.OffsettingBottomSheetCallback
-import com.automattic.eventhorizon.ChaptersShownSource
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerTabSelectedEvent
-import com.automattic.eventhorizon.PlayerTabType
-import com.automattic.eventhorizon.UpNextDismissedEvent
-import com.automattic.eventhorizon.UpNextShownEvent
-import com.automattic.eventhorizon.UpNextSourceType
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.tabs.TabLayoutMediator
 import dagger.hilt.android.AndroidEntryPoint
@@ -68,14 +61,9 @@ class PlayerContainerFragment :
     @Inject
     lateinit var settings: Settings
 
-    @Inject
-    lateinit var eventHorizon: EventHorizon
-
     private val bookmarksViewModel: BookmarksViewModel by viewModels()
 
     var upNextBottomSheetBehavior: BottomSheetBehavior<View>? = null
-
-    private var upNextExpandedSource: UpNextSource? = null
 
     private lateinit var adapter: ViewPagerAdapter
     private val viewModel: PlayerViewModel by activityViewModels()
@@ -152,12 +140,6 @@ class PlayerContainerFragment :
                 notifyBackstackChangedToHost()
 
                 if (newState == BottomSheetBehavior.STATE_EXPANDED) {
-                    eventHorizon.track(
-                        UpNextShownEvent(
-                            source = upNextExpandedSource?.analyticsValue ?: UpNextSourceType.Unknown,
-                        ),
-                    )
-
                     activity?.let {
                         theme.updateWindowNavigationBarColor(window = it.window, navigationBarColor = NavigationBarColor.UpNext(isFullScreen = true))
                         theme.updateWindowStatusBarIcons(it.window, StatusBarIconColor.UpNext(isFullScreen = true))
@@ -165,12 +147,6 @@ class PlayerContainerFragment :
 
                     upNextFragment.onExpanded()
                 } else if (newState == BottomSheetBehavior.STATE_COLLAPSED) {
-                    eventHorizon.track(
-                        UpNextDismissedEvent(
-                            source = upNextExpandedSource?.analyticsValue ?: UpNextSourceType.Unknown,
-                        ),
-                    )
-
                     (activity as? FragmentHostListener)?.updateSystemColors()
                     upNextFragment.onCollapsed()
                 }
@@ -181,50 +157,9 @@ class PlayerContainerFragment :
         val viewPager = binding.viewPager
 
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            private var previousPosition: Int = INVALID_TAB_POSITION
             override fun onPageScrollStateChanged(state: Int) {
                 super.onPageScrollStateChanged(state)
                 viewPager.isUserInputEnabled = !bookmarksViewModel.multiSelectHelper.isMultiSelecting
-            }
-
-            override fun onPageSelected(position: Int) {
-                super.onPageSelected(position)
-                val tab = when {
-                    adapter.isPlayerTab(position) -> {
-                        if (previousPosition == INVALID_TAB_POSITION) {
-                            return
-                        }
-                        PlayerTabType.NowPlaying
-                    }
-
-                    adapter.isNotesTab(position) -> {
-                        PlayerTabType.ShowNotes
-                    }
-
-                    adapter.isBookmarksTab(position) -> {
-                        PlayerTabType.Bookmarks
-                    }
-
-                    adapter.isChaptersTab(position) -> {
-                        if (previousPosition != INVALID_TAB_POSITION) {
-                            chaptersViewModel.trackChaptersShown(ChaptersShownSource.FullscreenPlayer)
-                        }
-                        PlayerTabType.Chapters
-                    }
-
-                    else -> {
-                        Timber.e("Invalid tab selected")
-                        null
-                    }
-                }
-                tab?.let { tab ->
-                    eventHorizon.track(
-                        PlayerTabSelectedEvent(
-                            tab = tab,
-                        ),
-                    )
-                }
-                previousPosition = position
             }
         })
 
@@ -248,7 +183,7 @@ class PlayerContainerFragment :
             binding.countText.text = if (upNextCount == 0) "" else upNextCount.coerceAtMost(Settings.UP_NEXT_BADGE_MAX_COUNT).toString()
 
             binding.upNextButton.setOnClickListener {
-                openUpNext(UpNextSource.PLAYER)
+                openUpNext()
             }
         }
 
@@ -286,8 +221,7 @@ class PlayerContainerFragment :
         )
     }
 
-    fun openUpNext(source: UpNextSource) {
-        this.upNextExpandedSource = source
+    fun openUpNext() {
         updateUpNextVisibility(true)
         upNextBottomSheetBehavior?.state = BottomSheetBehavior.STATE_EXPANDED
     }
@@ -398,7 +332,6 @@ class PlayerContainerFragment :
     }
 
     companion object {
-        private const val INVALID_TAB_POSITION = -1
         private const val SOURCE_KEY = "source"
         private const val TAB_KEY = "tab"
     }
@@ -475,9 +408,4 @@ private class ViewPagerAdapter(fragmentManager: FragmentManager, lifecycle: Life
     fun pageTitle(position: Int): Int {
         return sections[position].titleRes
     }
-
-    fun isPlayerTab(position: Int) = sections[position] is Section.Player
-    fun isNotesTab(position: Int) = sections[position] is Section.Notes
-    fun isBookmarksTab(position: Int) = sections[position] is Section.Bookmarks
-    fun isChaptersTab(position: Int) = sections[position] is Section.Chapters
 }

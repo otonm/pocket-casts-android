@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.view.folders
 
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortType
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
@@ -10,9 +9,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.notification.OnboardingNotifi
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FolderCreateColorShownEvent
-import com.automattic.eventhorizon.FolderSavedEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -24,7 +20,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -67,7 +62,6 @@ class FolderEditViewModelTest {
             podcastManager = podcastManager,
             folderManager = folderManager,
             settings = settings,
-            eventHorizon = EventHorizon(TestEventSink()),
             notificationManager = notificationManager,
         )
     }
@@ -89,19 +83,10 @@ class FolderEditViewModelTest {
 
     @Test
     fun `should track interacted feature when saving folder`() = runTest {
-        viewModel.trackCreateFolderNavigation { FolderSavedEvent("color", 12) }
+        viewModel.onFolderCreated()
 
         advanceUntilIdle()
 
         verify(notificationManager).updateUserFeatureInteraction(OnboardingNotificationType.Filters)
-    }
-
-    @Test
-    fun `should not track interacted feature when it did not save folder`() = runTest {
-        viewModel.trackCreateFolderNavigation { FolderCreateColorShownEvent(100) }
-
-        advanceUntilIdle()
-
-        verify(notificationManager, never()).updateUserFeatureInteraction(OnboardingNotificationType.Filters)
     }
 }

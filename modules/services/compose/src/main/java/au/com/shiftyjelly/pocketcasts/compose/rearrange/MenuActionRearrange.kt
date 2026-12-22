@@ -65,7 +65,6 @@ fun MenuActionRearrange(
     textColor: Color = MaterialTheme.theme.colors.primaryText01,
     titleTextColor: Color = MaterialTheme.theme.colors.primaryText02,
     iconColor: Color = MaterialTheme.theme.colors.primaryIcon01,
-    onMoveAction: (fromIndex: Int, toIndex: Int, action: MenuAction) -> Unit = { _, _, _ -> },
     header: @Composable (() -> Unit)? = null,
 ) {
     val lazyListState = rememberLazyListState()
@@ -82,7 +81,6 @@ fun MenuActionRearrange(
                 fromIndex -= 1
             }
             val action = removeAt(fromIndex)
-            onMoveAction(fromIndex, toIndex, action)
             add(toIndex, action)
         }
         onChangeOrder(actions)

@@ -32,9 +32,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.components.Banner
 import au.com.shiftyjelly.pocketcasts.compose.components.NoContentBanner
 import au.com.shiftyjelly.pocketcasts.compose.extensions.setContentWithViewCompositionStrategy
@@ -62,6 +60,7 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.ManualCleanupViewModel
 import au.com.shiftyjelly.pocketcasts.ui.extensions.themed
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.dpToPx
 import au.com.shiftyjelly.pocketcasts.utils.isDeviceRunningOnLowStorage
 import au.com.shiftyjelly.pocketcasts.views.buttons.PlayButton
@@ -77,33 +76,6 @@ import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeActionViewModel
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeRowActions
 import au.com.shiftyjelly.pocketcasts.views.swipe.SwipeSource
 import au.com.shiftyjelly.pocketcasts.views.swipe.handleAction
-import com.automattic.eventhorizon.DownloadModalOptionType
-import com.automattic.eventhorizon.DownloadsMultiSelectEnteredEvent
-import com.automattic.eventhorizon.DownloadsMultiSelectExitedEvent
-import com.automattic.eventhorizon.DownloadsOptionsButtonTappedEvent
-import com.automattic.eventhorizon.DownloadsOptionsModalOptionTappedEvent
-import com.automattic.eventhorizon.DownloadsSelectAllAboveTappedEvent
-import com.automattic.eventhorizon.DownloadsSelectAllBelowTappedEvent
-import com.automattic.eventhorizon.DownloadsSelectAllTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FreeUpSpaceBannerShownEvent
-import com.automattic.eventhorizon.FreeUpSpaceManageDownloadsTappedEvent
-import com.automattic.eventhorizon.FreeUpSpaceMaybeLaterTappedEvent
-import com.automattic.eventhorizon.ListeningHistoryClearHistoryButtonTappedEvent
-import com.automattic.eventhorizon.ListeningHistoryDiscoverButtonTappedEvent
-import com.automattic.eventhorizon.ListeningHistoryModalOptionType
-import com.automattic.eventhorizon.ListeningHistoryMultiSelectEnteredEvent
-import com.automattic.eventhorizon.ListeningHistoryMultiSelectExitedEvent
-import com.automattic.eventhorizon.ListeningHistoryOptionsButtonTappedEvent
-import com.automattic.eventhorizon.ListeningHistoryOptionsModalOptionTappedEvent
-import com.automattic.eventhorizon.ListeningHistorySelectAllAboveTappedEvent
-import com.automattic.eventhorizon.ListeningHistorySelectAllBelowTappedEvent
-import com.automattic.eventhorizon.ListeningHistorySelectAllTappedEvent
-import com.automattic.eventhorizon.StarredMultiSelectEnteredEvent
-import com.automattic.eventhorizon.StarredMultiSelectExitedEvent
-import com.automattic.eventhorizon.StarredSelectAllAboveTappedEvent
-import com.automattic.eventhorizon.StarredSelectAllBelowTappedEvent
-import com.automattic.eventhorizon.StarredSelectAllTappedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import javax.inject.Inject
@@ -157,9 +129,6 @@ class ProfileEpisodeListFragment :
 
     @Inject
     lateinit var multiSelectHelper: MultiSelectEpisodesHelper
-
-    @Inject
-    lateinit var eventHorizon: EventHorizon
 
     @Inject
     lateinit var swipeRowActionsFactory: SwipeRowActions.Factory
@@ -335,7 +304,6 @@ class ProfileEpisodeListFragment :
                         actionLabel = stringResource(LR.string.encourage_account_banner_action_label),
                         icon = painterResource(IR.drawable.ic_filters_clock),
                         onActionClick = {
-                            viewModel.onCreateFreeAccountClick()
                             OnboardingLauncher.openOnboardingFlow(
                                 activity = requireActivity(),
                                 onboardingFlow = OnboardingFlow.LoggedOut,
@@ -388,14 +356,6 @@ class ProfileEpisodeListFragment :
             binding?.toolbar?.isVisible = !isMultiSelecting
             binding?.multiSelectToolbar?.setNavigationIcon(R.drawable.ic_arrow_back)
 
-            if ((activity as? FragmentHostListener)?.isUpNextShowing() == false) {
-                if (isMultiSelecting) {
-                    trackMultiSelectEntered()
-                } else {
-                    trackMultiSelectExited()
-                }
-            }
-
             adapter.notifyItemRangeChanged(0, adapter.itemCount, MULTI_SELECT_TOGGLE_PAYLOAD)
         }
         multiSelectHelper.listener = object : MultiSelectHelper.Listener<BaseEpisode> {
@@ -404,7 +364,6 @@ class ProfileEpisodeListFragment :
                 if (episodes != null) {
                     multiSelectHelper.selectAllInList(episodes)
                     adapter.notifyDataSetChanged()
-                    trackSelectAll(true)
                 }
             }
 
@@ -413,7 +372,6 @@ class ProfileEpisodeListFragment :
                 if (episodes != null) {
                     multiSelectHelper.deselectAllInList(episodes)
                     adapter.notifyDataSetChanged()
-                    trackSelectAll(false)
                 }
             }
 
@@ -423,7 +381,6 @@ class ProfileEpisodeListFragment :
                     val startIndex = episodes.indexOf(multiSelectable)
                     if (startIndex > -1) {
                         multiSelectHelper.selectAllInList(episodes.subList(0, startIndex + 1))
-                        trackSelectAllAbove()
                     }
 
                     adapter.notifyDataSetChanged()
@@ -436,7 +393,6 @@ class ProfileEpisodeListFragment :
                     val startIndex = episodes.indexOf(multiSelectable)
                     if (startIndex > -1) {
                         multiSelectHelper.selectAllInList(episodes.subList(startIndex, episodes.size))
-                        trackSelectAllBelow()
                     }
 
                     adapter.notifyDataSetChanged()
@@ -515,7 +471,6 @@ class ProfileEpisodeListFragment :
                             iconResourceId = state.iconRes,
                             primaryButtonText = buttonText,
                             onPrimaryButtonClick = {
-                                eventHorizon.track(ListeningHistoryDiscoverButtonTappedEvent)
                                 (activity as FragmentHostListener).openTab(VR.id.navigation_discover)
                             },
                         )
@@ -548,9 +503,6 @@ class ProfileEpisodeListFragment :
             if (isVisible) {
                 setContent {
                     AppTheme(theme.activeTheme) {
-                        CallOnce {
-                            eventHorizon.track(FreeUpSpaceBannerShownEvent)
-                        }
                         Box(
                             modifier = Modifier
                                 .background(color = MaterialTheme.theme.colors.primaryUi02)
@@ -559,11 +511,6 @@ class ProfileEpisodeListFragment :
                             ManageDownloadsCard(
                                 totalDownloadSize = downloadedEpisodesSize,
                                 onManageDownloadsClick = {
-                                    eventHorizon.track(
-                                        FreeUpSpaceManageDownloadsTappedEvent(
-                                            source = SourceView.DOWNLOADS.analyticsValue,
-                                        ),
-                                    )
                                     showFragment(ManualCleanupFragment.newInstance())
                                 },
                                 onDismissClick = {
@@ -578,11 +525,6 @@ class ProfileEpisodeListFragment :
     }
 
     private fun onDismissManageDownloadTapped() {
-        eventHorizon.track(
-            FreeUpSpaceMaybeLaterTappedEvent(
-                source = SourceView.DOWNLOADS.analyticsValue,
-            ),
-        )
         settings.setDismissLowStorageBannerTime(System.currentTimeMillis())
         binding?.manageDownloadsCard?.isVisible = false
     }
@@ -591,14 +533,12 @@ class ProfileEpisodeListFragment :
         return if (item.itemId == R.id.more_options) {
             val dialog = OptionsDialog()
             if (mode is Mode.Downloaded) {
-                eventHorizon.track(DownloadsOptionsButtonTappedEvent)
                 dialog.addTextOption(LR.string.profile_auto_download_settings, imageId = R.drawable.ic_settings_small, click = this::showAutodownloadSettings)
                 if (downloadQueue.size > 0) {
                     dialog.addTextOption(LR.string.settings_auto_download_stop_all, imageId = IR.drawable.ic_stop, click = this::stopAllDownloads)
                 }
                 dialog.addTextOption(LR.string.profile_clean_up, imageId = VR.drawable.ic_delete, click = this::showCleanupSettings)
             } else if (mode is Mode.History) {
-                eventHorizon.track(ListeningHistoryOptionsButtonTappedEvent)
                 dialog.addTextOption(LR.string.profile_clear_listening_history, imageId = R.drawable.ic_history, click = this::clearListeningHistory)
             }
             dialog.show(parentFragmentManager, "more_options")
@@ -611,46 +551,25 @@ class ProfileEpisodeListFragment :
     private fun showAutodownloadSettings() {
         val fragment = AutoDownloadSettingsFragment()
         showFragment(fragment)
-        eventHorizon.track(
-            DownloadsOptionsModalOptionTappedEvent(
-                option = DownloadModalOptionType.AutoDownloadSettings,
-            ),
-        )
         (activity as AppCompatActivity).supportActionBar?.setTitle(LR.string.profile_auto_download_settings)
     }
 
     private fun stopAllDownloads() {
-        eventHorizon.track(
-            DownloadsOptionsModalOptionTappedEvent(
-                option = DownloadModalOptionType.StopAllDownloads,
-            ),
-        )
         viewModel.cancelAllDownloads()
     }
 
     private fun showCleanupSettings() {
-        eventHorizon.track(
-            DownloadsOptionsModalOptionTappedEvent(
-                option = DownloadModalOptionType.CleanUp,
-            ),
-        )
         val fragment = ManualCleanupFragment.newInstance()
         showFragment(fragment)
     }
 
     private fun clearListeningHistory() {
-        eventHorizon.track(
-            ListeningHistoryOptionsModalOptionTappedEvent(
-                option = ListeningHistoryModalOptionType.ClearHistory,
-            ),
-        )
         val dialog = ConfirmationDialog()
             .setIconId(R.drawable.ic_history)
             .setTitle(resources.getString(LR.string.profile_clear_listening_history_title))
             .setSummary(resources.getString(LR.string.profile_clear_cannot_be_undone))
             .setButtonType(ConfirmationDialog.ButtonType.Danger(resources.getString(LR.string.profile_clear_all)))
             .setOnConfirm {
-                eventHorizon.track(ListeningHistoryClearHistoryButtonTappedEvent)
                 viewModel.clearAllEpisodeHistory()
             }
         dialog.show(parentFragmentManager, "clear_history")
@@ -675,50 +594,5 @@ class ProfileEpisodeListFragment :
 
     override fun getBackstackCount(): Int {
         return super.getBackstackCount() + if (multiSelectHelper.isMultiSelecting) 1 else 0
-    }
-
-    private fun trackSelectAll(selectAll: Boolean) {
-        val event = when (mode) {
-            Mode.Downloaded -> DownloadsSelectAllTappedEvent(selectAll = selectAll)
-            Mode.History -> ListeningHistorySelectAllTappedEvent(selectAll = selectAll)
-            Mode.Starred -> StarredSelectAllTappedEvent(selectAll = selectAll)
-        }
-        eventHorizon.track(event)
-    }
-
-    private fun trackSelectAllAbove() {
-        val event = when (mode) {
-            Mode.Downloaded -> DownloadsSelectAllAboveTappedEvent
-            Mode.History -> ListeningHistorySelectAllAboveTappedEvent
-            Mode.Starred -> StarredSelectAllAboveTappedEvent
-        }
-        eventHorizon.track(event)
-    }
-
-    private fun trackSelectAllBelow() {
-        val event = when (mode) {
-            Mode.Downloaded -> DownloadsSelectAllBelowTappedEvent
-            Mode.History -> ListeningHistorySelectAllBelowTappedEvent
-            Mode.Starred -> StarredSelectAllBelowTappedEvent
-        }
-        eventHorizon.track(event)
-    }
-
-    private fun trackMultiSelectEntered() {
-        val event = when (mode) {
-            Mode.Downloaded -> DownloadsMultiSelectEnteredEvent
-            Mode.History -> ListeningHistoryMultiSelectEnteredEvent
-            Mode.Starred -> StarredMultiSelectEnteredEvent
-        }
-        eventHorizon.track(event)
-    }
-
-    private fun trackMultiSelectExited() {
-        val event = when (mode) {
-            Mode.Downloaded -> DownloadsMultiSelectExitedEvent
-            Mode.History -> ListeningHistoryMultiSelectExitedEvent
-            Mode.Starred -> StarredMultiSelectExitedEvent
-        }
-        eventHorizon.track(event)
     }
 }

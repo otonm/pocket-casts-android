@@ -24,7 +24,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnLayout
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.dialogs.OptionsDialogComponent
 import au.com.shiftyjelly.pocketcasts.compose.dialogs.OptionsDialogOption
@@ -157,7 +156,7 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
                     textColor = textColor,
                     onClick = {
                         SharePodcastFragment
-                            .newInstance(podcast, args.source)
+                            .newInstance(podcast)
                             .show(parentFragmentManager, "share_screen")
                     },
                 ),
@@ -170,7 +169,7 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
                     textColor = textColor,
                     onClick = {
                         ShareEpisodeFragment
-                            .newInstance(episode, podcast.backgroundColor, args.source)
+                            .newInstance(episode, podcast.backgroundColor)
                             .show(parentFragmentManager, "share_screen")
                     },
                 ),
@@ -181,7 +180,7 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
                     textColor = textColor,
                     onClick = {
                         ShareEpisodeTimestampFragment
-                            .forEpisodePosition(episode, podcast.backgroundColor, args.source)
+                            .forEpisodePosition(episode, podcast.backgroundColor)
                             .show(parentFragmentManager, "share_screen")
                     },
                 ),
@@ -192,7 +191,7 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
                     textColor = textColor,
                     onClick = {
                         ShareClipFragment
-                            .newInstance(episode, podcast.backgroundColor, args.source)
+                            .newInstance(episode, podcast.backgroundColor)
                             .show(parentFragmentManager, "share_screen")
                     },
                 ),
@@ -207,7 +206,7 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
                             lifecycleScope.launch {
                                 withContext(NonCancellable) {
                                     val request = SharingRequest
-                                        .episodeFile(podcast, episode, args.source)
+                                        .episodeFile(podcast, episode)
                                         .build()
                                     val response = sharingClient.share(request)
                                     if (!response.isSuccessful && response.feedbackMessage != null) {
@@ -264,7 +263,6 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
         val episodeFilePath: String?,
         @TypeParceler<Color?, ColorParceler>() val backgroundColor: Color?,
         val options: List<ShareDialogFragment.Options>,
-        val source: SourceView,
         val observePlayback: Boolean,
     ) : Parcelable {
         val podcast
@@ -292,7 +290,6 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
         fun newInstance(
             podcast: Podcast,
             episode: PodcastEpisode,
-            source: SourceView,
             options: List<ShareDialogFragment.Options> = ShareDialogFragment.Options.entries,
             observePlayback: Boolean = false,
         ) = ShareDialogFragment().apply {
@@ -310,7 +307,6 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
                         episodeFilePath = episode.downloadedFilePath,
                         backgroundColor = null,
                         options = options,
-                        source = source,
                         observePlayback = observePlayback,
                     ),
                 )
@@ -321,7 +317,6 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
             podcast: Podcast,
             episode: PodcastEpisode,
             theme: Theme,
-            source: SourceView,
             options: List<ShareDialogFragment.Options> = ShareDialogFragment.Options.entries,
             observePlayback: Boolean = true,
         ) = ShareDialogFragment().apply {
@@ -339,7 +334,6 @@ class ShareDialogFragment : BottomSheetDialogFragment() {
                         episodeFilePath = episode.downloadedFilePath,
                         backgroundColor = Color(theme.playerBackgroundColor(podcast)),
                         options = options,
-                        source = source,
                         observePlayback = observePlayback,
                     ),
                 )

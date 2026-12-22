@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.podcasts.view.share
 
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,7 +13,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.asFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -22,6 +20,7 @@ import au.com.shiftyjelly.pocketcasts.podcasts.view.podcast.PodcastFragment
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.dialog.OptionsDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
 import dagger.hilt.android.AndroidEntryPoint
@@ -56,8 +55,6 @@ class ShareListIncomingFragment :
         }
     }
 
-    val source get() = SourceView.fromString(arguments?.getString(EXTRA_SOURCE))
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -84,13 +81,6 @@ class ShareListIncomingFragment :
         }
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        if (!viewModel.isFragmentChangingConfigurations) {
-            viewModel.trackIncomingShareListShown(source)
-        }
-    }
-
     override fun onCloseClick() {
         requireActivity().onBackPressedDispatcher.onBackPressed()
     }
@@ -102,7 +92,6 @@ class ShareListIncomingFragment :
 
     override fun onSubscribeClick(podcast: Podcast) {
         viewModel.subscribeToPodcast(podcast.uuid)
-        viewModel.trackPodcastSubscribed(podcast.uuid)
     }
 
     override fun onUnsubscribeClick(podcast: Podcast) {
@@ -113,7 +102,6 @@ class ShareListIncomingFragment :
                 titleId = LR.string.unsubscribe,
                 click = {
                     viewModel.unsubscribeFromPodcast(uuid)
-                    viewModel.trackPodcastUnsubscribed(uuid)
                 },
             )
         activity?.supportFragmentManager?.let {
@@ -122,16 +110,9 @@ class ShareListIncomingFragment :
     }
 
     override fun onSubscribeToAllClick(podcasts: List<Podcast>) {
-        viewModel.trackIncomingShareListSubscribeAll(podcasts.size)
         for (podcastHeader in podcasts) {
             val uuid = podcastHeader.uuid
             viewModel.subscribeToPodcast(uuid)
-            viewModel.trackPodcastSubscribed(uuid)
         }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        viewModel.onFragmentPause(activity?.isChangingConfigurations)
     }
 }

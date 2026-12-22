@@ -52,7 +52,6 @@ internal class SettingsFragment : BaseFragment() {
                     onChangeAutoDownloadValue = viewModel::updateAutoDownload,
                     onClickEpisodeLimit = ::openDownloadLimit,
                     onClickDeletePlaylist = {
-                        viewModel.trackDeleteTriggered()
                         openDeleteConfirmation()
                     },
                     onClickBack = {
@@ -78,13 +77,6 @@ internal class SettingsFragment : BaseFragment() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        if (!requireActivity().isChangingConfigurations) {
-            viewModel.trackEditDismissed()
-        }
-    }
-
     private fun openDownloadLimit() {
         if (parentFragmentManager.findFragmentByTag("auto_download_limit") != null) {
             return
@@ -104,11 +96,6 @@ internal class SettingsFragment : BaseFragment() {
             .setOnConfirm {
                 viewModel.deletePlaylist()
                 (requireActivity() as FragmentHostListener).closeFiltersToRoot()
-            }
-            .setOnDismiss { isDismissedWithoutAction ->
-                if (isDismissedWithoutAction) {
-                    viewModel.trackDeleteDismissed()
-                }
             }
         dialog.show(parentFragmentManager, "delete_playlist_confirmation")
     }

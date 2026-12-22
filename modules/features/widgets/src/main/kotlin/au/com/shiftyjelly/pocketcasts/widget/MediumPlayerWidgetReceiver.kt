@@ -1,8 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.widget
 
-import com.automattic.eventhorizon.WidgetType
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
 
-internal class MediumPlayerWidgetReceiver : PlayerWidgetReceiver() {
+internal class MediumPlayerWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = MediumPlayerWidget()
-    override val widgetTypeAnalyticsValue = WidgetType.PlayerMedium
 }

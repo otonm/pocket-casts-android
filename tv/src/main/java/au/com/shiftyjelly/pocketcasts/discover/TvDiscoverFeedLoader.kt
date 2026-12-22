@@ -67,7 +67,6 @@ class TvDiscoverFeedLoader @Inject constructor(
             .distinctBy(DiscoverPodcast::uuid)
             .map { it.toTvDiscoverPodcast(isSponsored = false) }
         TvCategoryPodcasts(
-            listId = feed.listId,
             podcasts = mergeCategorySponsored(podcasts, sponsoredDeferred.await()),
         )
     }
@@ -205,17 +204,15 @@ class TvDiscoverFeedLoader @Inject constructor(
         val podcasts = insertSponsored(basePodcasts, insertionsDeferred.await())
         if (podcasts.isEmpty()) return@coroutineScope null
         val feedTitle = feed.displayTitle(fallbackTitle = row.title)
-        val listId = row.analyticsListId(feed)
-        val listDatetime = feed.date
         when (row.displayStyle) {
-            is DisplayStyle.Carousel -> TvDiscoverRow.FeaturedPodcasts(id = row.rowId(), title = feedTitle, podcasts = podcasts, listId = listId, listDatetime = listDatetime)
+            is DisplayStyle.Carousel -> TvDiscoverRow.FeaturedPodcasts(id = row.rowId(), title = feedTitle, podcasts = podcasts)
 
             is DisplayStyle.SinglePodcast -> {
                 val title = if (row.sponsored) context.getString(LR.string.tv_sponsored_podcast_section_title) else feedTitle
-                TvDiscoverRow.SinglePodcast(id = row.rowId(), title = title, podcasts = podcasts, listId = listId, listDatetime = listDatetime)
+                TvDiscoverRow.SinglePodcast(id = row.rowId(), title = title, podcasts = podcasts)
             }
 
-            else -> TvDiscoverRow.Podcasts(id = row.rowId(), title = feedTitle, podcasts = podcasts, listId = listId, listDatetime = listDatetime)
+            else -> TvDiscoverRow.Podcasts(id = row.rowId(), title = feedTitle, podcasts = podcasts)
         }
     }
 
@@ -269,7 +266,7 @@ class TvDiscoverFeedLoader @Inject constructor(
             }
         if (episodes.isEmpty()) return null
         val title = feed.title?.takeIf { it.isNotBlank() } ?: row.title
-        return TvDiscoverRow.Episodes(id = row.rowId(), title = title, episodes = episodes, listId = row.analyticsListId(feed), listDatetime = feed.date)
+        return TvDiscoverRow.Episodes(id = row.rowId(), title = title, episodes = episodes)
     }
 
     private suspend fun loadCategoriesRow(row: DiscoverRow, replacements: Map<String, String>): TvDiscoverRow? {
@@ -326,8 +323,6 @@ class TvDiscoverFeedLoader @Inject constructor(
     }
 
     private fun DiscoverRow.rowId() = listUuid ?: id ?: title
-
-    private fun DiscoverRow.analyticsListId(feed: ListFeed): String? = listUuid ?: feed.listId ?: id
 
     private fun DiscoverPodcast.toTvDiscoverPodcast(isSponsored: Boolean) = TvDiscoverPodcast(
         uuid = uuid,

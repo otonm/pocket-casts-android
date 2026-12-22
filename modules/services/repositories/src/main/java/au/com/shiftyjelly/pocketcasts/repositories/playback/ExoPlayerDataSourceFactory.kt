@@ -26,7 +26,6 @@ import au.com.shiftyjelly.pocketcasts.servers.di.Player
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.android.tracks.crashlogging.CrashLogging
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -44,7 +43,6 @@ class ExoPlayerDataSourceFactory @Inject constructor(
     @ApplicationContext private val context: Context,
     @Player private val httpClient: Lazy<OkHttpClient>,
     private val settings: Settings,
-    private val crashLogging: CrashLogging,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     private val maxCacheSizeBytes = settings.getExoPlayerCacheEntirePlayingEpisodeSizeInMB() * 1024 * 1024L
@@ -57,7 +55,6 @@ class ExoPlayerDataSourceFactory @Inject constructor(
         SimpleCache(cacheDir, evictor, databaseProvider)
     }.onFailure { e ->
         val errorMessage = "Failed to instantiate ExoPlayer cache ${e.message}"
-        crashLogging.sendReport(Exception(errorMessage))
         LogBuffer.e(LogBuffer.TAG_PLAYBACK, errorMessage)
     }.getOrNull()
 
@@ -186,7 +183,6 @@ class ExoPlayerDataSourceFactory @Inject constructor(
         } catch (e: Exception) {
             val errorMessage = "Failed to reset episode caching for episode $episodeUuid"
             Timber.e(e, errorMessage)
-            crashLogging.sendReport(e, message = errorMessage)
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, errorMessage)
         }
     }

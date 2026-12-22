@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import au.com.shiftyjelly.pocketcasts.analytics.AppLifecycleAnalytics
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
@@ -16,7 +15,6 @@ import kotlin.time.Duration.Companion.minutes
 
 class TvAppLifecycleObserver(
     private val appContext: Context,
-    private val appLifecycleAnalytics: AppLifecycleAnalytics,
     private val settings: Settings,
     private val syncManager: SyncManager,
     private val podcastManager: PodcastManager,
@@ -27,14 +25,12 @@ class TvAppLifecycleObserver(
     @Inject
     constructor(
         @ApplicationContext appContext: Context,
-        appLifecycleAnalytics: AppLifecycleAnalytics,
         settings: Settings,
         syncManager: SyncManager,
         podcastManager: PodcastManager,
         clock: Clock,
     ) : this(
         appContext = appContext,
-        appLifecycleAnalytics = appLifecycleAnalytics,
         settings = settings,
         syncManager = syncManager,
         podcastManager = podcastManager,
@@ -51,16 +47,10 @@ class TvAppLifecycleObserver(
 
     override fun onResume(owner: LifecycleOwner) {
         super.onResume(owner)
-        appLifecycleAnalytics.onApplicationEnterForeground()
         if (wasInBackground) {
             wasInBackground = false
             refreshPodcastsIfRequired()
         }
-    }
-
-    override fun onPause(owner: LifecycleOwner) {
-        super.onPause(owner)
-        appLifecycleAnalytics.onApplicationEnterBackground()
     }
 
     override fun onStop(owner: LifecycleOwner) {
@@ -82,11 +72,6 @@ class TvAppLifecycleObserver(
     private fun handleNewInstallOrUpgrade() {
         val versionCode = appContext.getVersionCode()
         val previousVersionCode = settings.getMigratedVersionCode()
-        if (previousVersionCode == 0) {
-            appLifecycleAnalytics.onNewApplicationInstall()
-        } else if (previousVersionCode < versionCode) {
-            appLifecycleAnalytics.onApplicationUpgrade(previousVersionCode)
-        }
         if (previousVersionCode != versionCode) {
             settings.setMigratedVersionCode(versionCode)
         }

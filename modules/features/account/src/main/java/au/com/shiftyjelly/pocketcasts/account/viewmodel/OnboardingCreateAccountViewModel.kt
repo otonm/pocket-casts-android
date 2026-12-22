@@ -4,24 +4,14 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsController
-import au.com.shiftyjelly.pocketcasts.analytics.experiments.ExperimentProvider
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.LoginResult
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SignInSource
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.extensions.isGooglePlayServicesAvailableSuccess
-import com.automattic.eventhorizon.CreateAccountDismissedEvent
-import com.automattic.eventhorizon.CreateAccountShownEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SetupAccountButtonTappedEvent
-import com.automattic.eventhorizon.SetupAccountButtonType
-import com.automattic.eventhorizon.SetupAccountDismissedEvent
-import com.automattic.eventhorizon.SetupAccountShownEvent
 import com.google.android.gms.common.GoogleApiAvailability
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,11 +28,8 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @HiltViewModel
 class OnboardingCreateAccountViewModel @Inject constructor(
     private val syncManager: SyncManager,
-    private val eventHorizon: EventHorizon,
-    private val analyticsController: AnalyticsController,
     private val subscriptionManager: SubscriptionManager,
     private val podcastManager: PodcastManager,
-    private val experimentProvider: ExperimentProvider,
     @ApplicationContext context: Context,
 ) : AndroidViewModel(context as Application),
     CoroutineScope {
@@ -60,56 +47,6 @@ class OnboardingCreateAccountViewModel @Inject constructor(
     )
     val stateFlow: StateFlow<OnboardingCreateAccountState> = _stateFlow
 
-    fun onSetupAccountShown(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SetupAccountShownEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onCreateAccountShown(flow: OnboardingFlow) {
-        eventHorizon.track(
-            CreateAccountShownEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onSetupAccountDismissed(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SetupAccountDismissedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onCreateAccountDismissed(flow: OnboardingFlow) {
-        eventHorizon.track(
-            CreateAccountDismissedEvent(
-                flow = flow.analyticsValue,
-            ),
-        )
-    }
-
-    fun onSignUpEmailPressed(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SetupAccountButtonTappedEvent(
-                flow = flow.analyticsValue,
-                button = SetupAccountButtonType.CreateAccount,
-            ),
-        )
-    }
-
-    fun onLogInPressed(flow: OnboardingFlow) {
-        eventHorizon.track(
-            SetupAccountButtonTappedEvent(
-                flow = flow.analyticsValue,
-                button = SetupAccountButtonType.SignIn,
-            ),
-        )
-    }
-
     fun updateEmail(email: String) {
         _stateFlow.update { it.copy(email = email.trim()) }
     }
@@ -118,7 +55,7 @@ class OnboardingCreateAccountViewModel @Inject constructor(
         _stateFlow.update { it.copy(password = password) }
     }
 
-    fun createAccount(flow: OnboardingFlow, onAccountCreated: () -> Unit) {
+    fun createAccount(onAccountCreated: () -> Unit) {
         _stateFlow.update { it.copy(hasAttemptedLogIn = true, isNetworkAvailable = Network.isConnected(getApplication())) }
 
         val state = stateFlow.value
@@ -140,13 +77,10 @@ class OnboardingCreateAccountViewModel @Inject constructor(
                 email = state.email,
                 password = state.password,
                 signInSource = SignInSource.UserInitiated.Onboarding,
-                flow = flow.analyticsValue,
             )
             when (result) {
                 is LoginResult.Success -> {
                     podcastManager.refreshPodcastsAfterSignIn()
-                    analyticsController.refreshMetadata()
-                    experimentProvider.refreshExperiments()
                     onAccountCreated()
                 }
 

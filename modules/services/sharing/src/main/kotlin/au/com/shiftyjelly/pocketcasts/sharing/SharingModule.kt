@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.sharing
 
 import android.content.Context
-import com.automattic.eventhorizon.EventHorizon
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,12 +21,6 @@ object SharingModule {
         mediaService,
         listeners,
     )
-
-    @Provides
-    @IntoSet
-    fun provideAnalyticsListener(
-        eventHorizon: EventHorizon,
-    ): SharingClient.Listener = SharingAnalytics(eventHorizon)
 
     @Provides
     @IntoSet

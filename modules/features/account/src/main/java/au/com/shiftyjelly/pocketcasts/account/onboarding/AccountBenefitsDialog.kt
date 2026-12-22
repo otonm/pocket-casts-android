@@ -18,8 +18,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -49,7 +47,6 @@ internal fun AccountBenefitsDialog(
     onGetStartedClick: () -> Unit,
     onLogIn: () -> Unit,
     onDismiss: () -> Unit,
-    onShowBenefit: (AccountBenefit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Dialog(
@@ -74,9 +71,7 @@ internal fun AccountBenefitsDialog(
                 modifier = Modifier.height(20.dp),
             )
 
-            BenefitsPager(
-                onShowBenefit = onShowBenefit,
-            )
+            BenefitsPager()
 
             Spacer(
                 modifier = Modifier.height(32.dp),
@@ -152,17 +147,10 @@ private fun HeaderTexts(
 
 @Composable
 private fun BenefitsPager(
-    onShowBenefit: (AccountBenefit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val benefits = AccountBenefit.entries
     val pagerState = PagerState { benefits.size }
-
-    LaunchedEffect(pagerState, onShowBenefit) {
-        snapshotFlow { pagerState.currentPage }.collect { page ->
-            onShowBenefit(benefits[page])
-        }
-    }
 
     HorizontalPager(
         state = pagerState,
@@ -256,7 +244,6 @@ private fun AccountBenefitsDialogPreview(
             onGetStartedClick = {},
             onLogIn = {},
             onDismiss = {},
-            onShowBenefit = {},
         )
     }
 }

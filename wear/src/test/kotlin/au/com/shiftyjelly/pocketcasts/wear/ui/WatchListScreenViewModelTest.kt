@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.wear.ui
 
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
@@ -8,14 +7,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.WearMainListDownloadsTappedEvent
-import com.automattic.eventhorizon.WearMainListFilesTappedEvent
-import com.automattic.eventhorizon.WearMainListFiltersTappedEvent
-import com.automattic.eventhorizon.WearMainListNowPlayingTappedEvent
-import com.automattic.eventhorizon.WearMainListPodcastsTappedEvent
-import com.automattic.eventhorizon.WearMainListSettingsTappedEvent
-import com.automattic.eventhorizon.WearMainListStarredTappedEvent
 import io.reactivex.Observable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,8 +26,6 @@ import org.mockito.kotlin.whenever
 class WatchListScreenViewModelTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
-
-    private val eventSink = TestEventSink()
 
     @Mock
     private lateinit var settings: Settings
@@ -65,7 +54,6 @@ class WatchListScreenViewModelTest {
         whenever(upNextQueue.getChangesObservableWithLiveCurrentEpisode(episodeManager, podcastManager))
             .thenReturn(Observable.never())
         viewModel = WatchListScreenViewModel(
-            eventHorizon = EventHorizon(eventSink),
             settings = settings,
             episodeManager = episodeManager,
             playbackManager = playbackManager,
@@ -76,76 +64,6 @@ class WatchListScreenViewModelTest {
     @After
     fun tearDown() = runTest {
         testScheduler.advanceUntilIdle()
-    }
-
-    @Test
-    fun `test onNowPlayingClicked tapped`() {
-        viewModel.onNowPlayingClicked()
-
-        assertEquals(
-            WearMainListNowPlayingTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `test onPodcastsClicked tapped`() {
-        viewModel.onPodcastsClicked()
-
-        assertEquals(
-            WearMainListPodcastsTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `test onDownloadsClicked tapped`() {
-        viewModel.onDownloadsClicked()
-
-        assertEquals(
-            WearMainListDownloadsTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `test onPlaylistsClicked tapped`() {
-        viewModel.onPlaylistsClicked()
-
-        assertEquals(
-            WearMainListFiltersTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `test onFilesClicked tapped`() {
-        viewModel.onFilesClicked()
-
-        assertEquals(
-            WearMainListFilesTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `test onStarredClicked tapped`() {
-        viewModel.onStarredClicked()
-
-        assertEquals(
-            WearMainListStarredTappedEvent,
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `test onSettingsClicked tapped`() {
-        viewModel.onSettingsClicked()
-
-        assertEquals(
-            WearMainListSettingsTappedEvent,
-            eventSink.pollEvent(),
-        )
     }
 
     @Test

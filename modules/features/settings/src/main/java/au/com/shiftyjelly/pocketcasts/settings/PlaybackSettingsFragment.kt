@@ -54,32 +54,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
-import com.automattic.eventhorizon.ArchivedEpisodeBehaviorType
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.GeneratedChaptersToggleSourceType
-import com.automattic.eventhorizon.RowActionType
-import com.automattic.eventhorizon.SettingsGeneralArchivedEpisodesApplyToExistingEvent
-import com.automattic.eventhorizon.SettingsGeneralArchivedEpisodesChangedEvent
-import com.automattic.eventhorizon.SettingsGeneralArchivedEpisodesDoNotApplyToExistingEvent
-import com.automattic.eventhorizon.SettingsGeneralAudioOnlyToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralAutoSleepTimerRestartToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralAutoplayToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralEpisodeGroupingApplyToExistingEvent
-import com.automattic.eventhorizon.SettingsGeneralEpisodeGroupingChangedEvent
-import com.automattic.eventhorizon.SettingsGeneralEpisodeGroupingDoNotApplyToExistingEvent
-import com.automattic.eventhorizon.SettingsGeneralGeneratedChaptersToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralIntelligentPlaybackToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralKeepScreenAwakeToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralOpenPlayerAutomaticallyToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralPlayUpNextOnTapToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralRowActionChangedEvent
-import com.automattic.eventhorizon.SettingsGeneralShakeToResetSleepTimerToggledEvent
-import com.automattic.eventhorizon.SettingsGeneralShownEvent
-import com.automattic.eventhorizon.SettingsGeneralSkipBackChangedEvent
-import com.automattic.eventhorizon.SettingsGeneralSkipForwardChangedEvent
-import com.automattic.eventhorizon.SettingsGeneralUpNextSwipeChangedEvent
-import com.automattic.eventhorizon.SettingsGeneralWhatsNewUnreadDotToggledEvent
-import com.automattic.eventhorizon.SettingsUseRealTimeForPlaybackRemainingTimeEvent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -96,8 +70,6 @@ class PlaybackSettingsFragment : BaseFragment() {
     @Inject lateinit var settings: Settings
 
     @Inject lateinit var podcastManager: PodcastManager
-
-    @Inject lateinit var eventHorizon: EventHorizon
 
     @Inject lateinit var generatedChaptersAvailability: GeneratedChaptersAvailability
 
@@ -141,10 +113,6 @@ class PlaybackSettingsFragment : BaseFragment() {
             }
         }
 
-        LaunchedEffect(Unit) {
-            eventHorizon.track(SettingsGeneralShownEvent)
-        }
-
         Column {
             ThemedTopAppBar(
                 title = stringResource(LR.string.settings_title_playback),
@@ -173,15 +141,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             RowAction(
                                 saved = settings.streamingMode.flow.collectAsState().value,
                                 onSave = { isPlayActionUsed ->
-                                    eventHorizon.track(
-                                        SettingsGeneralRowActionChangedEvent(
-                                            value = if (isPlayActionUsed) {
-                                                RowActionType.Play
-                                            } else {
-                                                RowActionType.Download
-                                            },
-                                        ),
-                                    )
                                     settings.streamingMode.set(isPlayActionUsed, updateModifiedAt = true)
                                 },
                             )
@@ -191,11 +150,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             UpNextSwipe(
                                 saved = settings.upNextSwipe.flow.collectAsState().value,
                                 onSave = { swipeAction ->
-                                    eventHorizon.track(
-                                        SettingsGeneralUpNextSwipeChangedEvent(
-                                            value = swipeAction.analyticsValue,
-                                        ),
-                                    )
                                     settings.upNextSwipe.set(swipeAction, updateModifiedAt = true)
                                 },
                             )
@@ -205,11 +159,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             PodcastEpisodeGrouping(
                                 saved = settings.podcastGroupingDefault.flow.collectAsState().value,
                                 onSave = { grouping ->
-                                    eventHorizon.track(
-                                        SettingsGeneralEpisodeGroupingChangedEvent(
-                                            value = grouping.analyticsValue,
-                                        ),
-                                    )
                                     settings.podcastGroupingDefault.set(grouping, updateModifiedAt = true)
                                     showSetAllGroupingDialog(grouping)
                                 },
@@ -220,15 +169,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             ShowArchived(
                                 saved = settings.showArchivedDefault.flow.collectAsState().value,
                                 onSave = { isShowArchivedUsed ->
-                                    eventHorizon.track(
-                                        SettingsGeneralArchivedEpisodesChangedEvent(
-                                            value = if (isShowArchivedUsed) {
-                                                ArchivedEpisodeBehaviorType.Show
-                                            } else {
-                                                ArchivedEpisodeBehaviorType.Hide
-                                            },
-                                        ),
-                                    )
                                     settings.showArchivedDefault.set(isShowArchivedUsed, updateModifiedAt = true)
                                     showSetAllArchiveDialog(isShowArchivedUsed)
                                 },
@@ -261,11 +201,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                                 primaryText = stringResource(LR.string.settings_skip_forward_time),
                                 saved = settings.skipForwardInSecs.flow.collectAsState().value,
                                 onSave = { seconds ->
-                                    eventHorizon.track(
-                                        SettingsGeneralSkipForwardChangedEvent(
-                                            value = seconds.toLong(),
-                                        ),
-                                    )
                                     settings.skipForwardInSecs.set(seconds, updateModifiedAt = true)
                                 },
                             )
@@ -276,11 +211,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                                 primaryText = stringResource(LR.string.settings_skip_back_time),
                                 saved = settings.skipBackInSecs.flow.collectAsState().value,
                                 onSave = { seconds ->
-                                    eventHorizon.track(
-                                        SettingsGeneralSkipBackChangedEvent(
-                                            value = seconds.toLong(),
-                                        ),
-                                    )
                                     settings.skipBackInSecs.set(seconds, updateModifiedAt = true)
                                 },
                             )
@@ -290,11 +220,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             KeepScreenAwake(
                                 saved = settings.keepScreenAwake.flow.collectAsState().value,
                                 onSave = { isKeepAwakeEnabled ->
-                                    eventHorizon.track(
-                                        SettingsGeneralKeepScreenAwakeToggledEvent(
-                                            enabled = isKeepAwakeEnabled,
-                                        ),
-                                    )
                                     settings.keepScreenAwake.set(isKeepAwakeEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -304,11 +229,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             OpenPlayerAutomatically(
                                 saved = settings.openPlayerAutomatically.flow.collectAsState().value,
                                 onSave = { isOpenPlayerEnabled ->
-                                    eventHorizon.track(
-                                        SettingsGeneralOpenPlayerAutomaticallyToggledEvent(
-                                            enabled = isOpenPlayerEnabled,
-                                        ),
-                                    )
                                     settings.openPlayerAutomatically.set(isOpenPlayerEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -321,12 +241,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                                 GeneratedChapters(
                                     saved = settings.showGeneratedChapters.flow.collectAsState().value,
                                     onSave = { isGeneratedChaptersEnabled ->
-                                        eventHorizon.track(
-                                            SettingsGeneralGeneratedChaptersToggledEvent(
-                                                enabled = isGeneratedChaptersEnabled,
-                                                source = GeneratedChaptersToggleSourceType.Settings,
-                                            ),
-                                        )
                                         settings.showGeneratedChapters.set(isGeneratedChaptersEnabled, updateModifiedAt = true)
                                     },
                                 )
@@ -337,11 +251,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             IntelligentPlaybackResumption(
                                 saved = settings.intelligentPlaybackResumption.flow.collectAsState().value,
                                 onSave = { isIntelligentPlaybackEnabled ->
-                                    eventHorizon.track(
-                                        SettingsGeneralIntelligentPlaybackToggledEvent(
-                                            enabled = isIntelligentPlaybackEnabled,
-                                        ),
-                                    )
                                     settings.intelligentPlaybackResumption.set(isIntelligentPlaybackEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -351,11 +260,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             PlayUpNextOnTap(
                                 saved = settings.tapOnUpNextShouldPlay.flow.collectAsState().value,
                                 onSave = { isPlayOnTapEnabled ->
-                                    eventHorizon.track(
-                                        SettingsGeneralPlayUpNextOnTapToggledEvent(
-                                            enabled = isPlayOnTapEnabled,
-                                        ),
-                                    )
                                     settings.tapOnUpNextShouldPlay.set(isPlayOnTapEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -365,11 +269,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             UseRealTimeForPlaybackRemainingTime(
                                 saved = settings.useRealTimeForPlaybackRemaingTime.flow.collectAsState().value,
                                 onSave = { isUseRealTimeEnabled ->
-                                    eventHorizon.track(
-                                        SettingsUseRealTimeForPlaybackRemainingTimeEvent(
-                                            enabled = isUseRealTimeEnabled,
-                                        ),
-                                    )
                                     settings.useRealTimeForPlaybackRemaingTime.set(isUseRealTimeEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -379,11 +278,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             AutoPlayNextOnEmpty(
                                 saved = settings.autoPlayNextEpisodeOnEmpty.flow.collectAsState().value,
                                 onSave = { isAutoplayEnabled ->
-                                    eventHorizon.track(
-                                        SettingsGeneralAutoplayToggledEvent(
-                                            enabled = isAutoplayEnabled,
-                                        ),
-                                    )
                                     settings.autoPlayNextEpisodeOnEmpty.set(isAutoplayEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -393,11 +287,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             AudioOnly(
                                 saved = settings.audioOnly.flow.collectAsState().value,
                                 onSave = { isAudioOnlyEnabled ->
-                                    eventHorizon.track(
-                                        SettingsGeneralAudioOnlyToggledEvent(
-                                            enabled = isAudioOnlyEnabled,
-                                        ),
-                                    )
                                     settings.audioOnly.set(isAudioOnlyEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -431,11 +320,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             AutoSleepTimerRestart(
                                 saved = settings.autoSleepTimerRestart.flow.collectAsState().value,
                                 onSave = { isRestartEnabled ->
-                                    eventHorizon.track(
-                                        SettingsGeneralAutoSleepTimerRestartToggledEvent(
-                                            enabled = isRestartEnabled,
-                                        ),
-                                    )
                                     settings.autoSleepTimerRestart.set(isRestartEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -445,11 +329,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             ShakeToResetSleepTimer(
                                 saved = settings.shakeToResetSleepTimer.flow.collectAsState().value,
                                 onSave = { isShakeEnabled ->
-                                    eventHorizon.track(
-                                        SettingsGeneralShakeToResetSleepTimerToggledEvent(
-                                            enabled = isShakeEnabled,
-                                        ),
-                                    )
                                     settings.shakeToResetSleepTimer.set(isShakeEnabled, updateModifiedAt = true)
                                 },
                             )
@@ -472,11 +351,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                                 WhatsNewUnreadDot(
                                     saved = settings.showWhatsNewDot.flow.collectAsState().value,
                                     onSave = { isDotEnabled ->
-                                        eventHorizon.track(
-                                            SettingsGeneralWhatsNewUnreadDotToggledEvent(
-                                                enabled = isDotEnabled,
-                                            ),
-                                        )
                                         settings.showWhatsNewDot.set(isDotEnabled, updateModifiedAt = true)
                                     },
                                 )
@@ -741,11 +615,7 @@ class PlaybackSettingsFragment : BaseFragment() {
                 ),
             )
             .setIconId(R.drawable.ic_podcasts)
-            .setOnSecondary {
-                eventHorizon.track(SettingsGeneralEpisodeGroupingDoNotApplyToExistingEvent)
-            }
             .setOnConfirm {
-                eventHorizon.track(SettingsGeneralEpisodeGroupingApplyToExistingEvent)
                 applicationScope.launch {
                     podcastManager.updateGroupingForAllBlocking(grouping)
                 }
@@ -760,11 +630,7 @@ class PlaybackSettingsFragment : BaseFragment() {
             .setTitle(getString(LR.string.settings_apply_to_existing_podcasts))
             .setSummary(getString(if (shouldShow) LR.string.settings_apply_archived_show else LR.string.settings_apply_archived_hide))
             .setIconId(R.drawable.ic_podcasts)
-            .setOnSecondary {
-                eventHorizon.track(SettingsGeneralArchivedEpisodesDoNotApplyToExistingEvent)
-            }
             .setOnConfirm {
-                eventHorizon.track(SettingsGeneralArchivedEpisodesApplyToExistingEvent)
                 applicationScope.launch {
                     podcastManager.updateAllShowArchived(shouldShow)
                 }

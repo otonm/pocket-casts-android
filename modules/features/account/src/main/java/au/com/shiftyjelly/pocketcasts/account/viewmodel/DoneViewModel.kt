@@ -3,11 +3,7 @@ package au.com.shiftyjelly.pocketcasts.account.viewmodel
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
-import au.com.shiftyjelly.pocketcasts.account.AccountActivity.AccountUpdatedSource
 import au.com.shiftyjelly.pocketcasts.localization.R
-import com.automattic.eventhorizon.AccountUpdatedDismissedEvent
-import com.automattic.eventhorizon.AccountUpdatedShownEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,9 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import au.com.shiftyjelly.pocketcasts.account.R as LR
 
 @HiltViewModel
-class DoneViewModel @Inject constructor(
-    private val eventHorizon: EventHorizon,
-) : ViewModel() {
+class DoneViewModel @Inject constructor() : ViewModel() {
 
     private val mutableState = MutableStateFlow<State>(State.Empty)
     val state: StateFlow<State> = mutableState
@@ -28,18 +22,6 @@ class DoneViewModel @Inject constructor(
 
     fun setChangedPasswordState(detail: String) {
         mutableState.value = State.SuccessFullChangedPassword(detail = detail)
-    }
-
-    fun trackShown(source: AccountUpdatedSource) {
-        eventHorizon.track(
-            AccountUpdatedShownEvent(
-                source = source.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackDismissed() {
-        eventHorizon.track(AccountUpdatedDismissedEvent)
     }
 
     sealed class State {

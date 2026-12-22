@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.profile.whatsnew
 
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
-import au.com.shiftyjelly.pocketcasts.endofyear.playback2026.Playback2026
 import au.com.shiftyjelly.pocketcasts.settings.SettingsFragment
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
@@ -39,7 +38,7 @@ internal fun Fragment.performWhatsNewAction(event: WhatsNewActionEvent, url: Str
 
         WhatsNewActionEvent.OpenFiles -> host.openCloudFiles()
 
-        WhatsNewActionEvent.OpenPlayback -> host.showPlayback2026OrAccount(Playback2026.Source.WhatsNew.name)
+        WhatsNewActionEvent.OpenPlayback -> host.showPlayback2026OrAccount()
     }
 }
 

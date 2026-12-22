@@ -11,9 +11,6 @@ import com.automattic.android.measure.reporters.SlowSlowTasksMetricsReporter
 import com.diffplug.gradle.spotless.SpotlessTask
 import com.google.devtools.ksp.gradle.KspExtension
 import com.google.devtools.ksp.gradle.KspGradleSubplugin
-import com.google.gms.googleservices.GoogleServicesTask
-import io.sentry.android.gradle.extensions.SentryPluginExtension
-import io.sentry.android.gradle.tasks.SentryCliExecTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.plugin.KotlinBasePlugin
@@ -25,10 +22,8 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hilt) apply false
-    alias(libs.plugins.google.services) apply false
     alias(libs.plugins.aboutlibraries) apply false
     alias(libs.plugins.spotless)
-    alias(libs.plugins.sentry) apply false
     alias(libs.plugins.kotlin.parcelize) apply false
     alias(libs.plugins.measure.builds)
     alias(libs.plugins.protobuf) apply false
@@ -231,14 +226,7 @@ subprojects {
         dependencies.constraints.add("ksp", "org.jetbrains.kotlin:kotlin-metadata-jvm:$kotlinVersion")
     }
 
-    plugins.withId(rootProject.libs.plugins.sentry.get().pluginId) {
-        applyCommonSentryConfiguration()
-    }
-
     configurations.configureEach {
-        // Exclude the NDK from the Sentry Android SDK as we don't use it.
-        exclude("io.sentry", "sentry-android-ndk")
-
         // https://github.com/android/android-test/issues/999
         if (name == "androidTestImplementation") {
             exclude("com.google.protobuf", "protobuf-lite")
@@ -293,7 +281,6 @@ subprojects {
                 buildConfigField("String", "SETTINGS_ENCRYPT_SECRET", "\"${project.property("settingsEncryptSecret")}\"")
                 buildConfigField("String", "SHARING_SERVER_SECRET", "\"${project.property("sharingServerSecret")}\"")
                 buildConfigField("String", "GOOGLE_SIGN_IN_SERVER_CLIENT_ID", "\"${project.property("googleSignInServerClientId")}\"")
-                buildConfigField("String", "SENTRY_DSN", "\"${project.property("pocketcastsSentryDsn")}\"")
                 buildConfigField("String", "BUILD_PLATFORM", "\"${project.property("buildPlatform")}\"")
                 buildConfigField("String", "ENCRYPTION_KEY", "\"${project.property("encryptionKey")}\"")
                 buildConfigField("String", "APP_SECRET", "\"${project.property("appSecret")}\"")
@@ -488,77 +475,6 @@ subprojects {
             val lintChecks by configurations
             lintChecks(libs.security.lint)
             lintChecks(libs.wordpress.lint)
-        }
-    }
-
-    plugins.withId(rootProject.libs.plugins.google.services.get().pluginId) {
-        applyReleaseGoogleServicesJson()
-    }
-}
-
-fun Project.applyReleaseGoogleServicesJson() {
-    val decryptedGoogleServicesJson = File(gradle.extra["a8cSecretsDir"] as File, "google-services.json")
-    val staleGoogleServicesJson = file("google-services.json")
-
-    if (staleGoogleServicesJson.exists()) {
-        val message = "$staleGoogleServicesJson predates the move out of the checkout. It is no longer read; delete it."
-        // CI checkouts grow one of their own whenever a job builds a base revision that predates this
-        // change, and nobody is there to delete it. Drop this branch once no supported base copies it.
-        if (gradle.extra["isCi"] == true) {
-            logger.warn(message)
-        } else {
-            throw GradleException(message)
-        }
-    }
-
-    // The google-services plugin registers the task from an `onVariants` callback that AGP fires during
-    // its own `afterEvaluate`. Configuration actions run in attachment order, so a rule attached while
-    // this script evaluates runs before the plugin's and has its value overwritten; `afterEvaluate` puts
-    // ours last.
-    afterEvaluate {
-        // `debug` and `debugProd` keep reading the files tracked under `src/`, which point at a separate Firebase project.
-        tasks.withType<GoogleServicesTask>()
-            .matching { it.name.matches(Regex("process(Release|Prototype)GoogleServices")) }
-            .configureEach {
-                googleServicesJsonFiles.set(listOf(decryptedGoogleServicesJson))
-                doFirst {
-                    if (!decryptedGoogleServicesJson.exists()) {
-                        throw GradleException(
-                            "$decryptedGoogleServicesJson is missing. " +
-                                "Please run `a8c-secrets decrypt` to apply secrets.",
-                        )
-                    }
-                }
-            }
-    }
-}
-
-fun Project.applyCommonSentryConfiguration() {
-    val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").orNull?.trim()?.ifEmpty { null }
-
-    extensions.getByType(SentryPluginExtension::class.java).apply {
-        authToken = sentryAuthToken
-        org = "a8c"
-
-        val shouldUploadDebugFiles = System.getenv()["CI"].toBoolean() &&
-            !project.properties["skipSentryProguardMappingUpload"]?.toString().toBoolean()
-        includeProguardMapping = shouldUploadDebugFiles
-        includeSourceContext = shouldUploadDebugFiles
-
-        tracingInstrumentation.enabled = false
-        autoInstallation.enabled = false
-        includeDependenciesReport = false
-        ignoredBuildTypes = setOf("debug", "debugProd", "prototype")
-    }
-
-    tasks.withType<SentryCliExecTask>().configureEach {
-        doFirst {
-            if (sentryAuthToken == null) {
-                throw GradleException(
-                    "SENTRY_AUTH_TOKEN is not set (or is blank). Export it to upload debug files to Sentry, " +
-                        "or pass -PskipSentryProguardMappingUpload=true to skip the upload.",
-                )
-            }
         }
     }
 }

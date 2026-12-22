@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.reimagine.di
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.reimagine.ShareDialogFragment
@@ -15,10 +14,9 @@ import dagger.hilt.components.SingletonComponent
 object SharingModule {
     @Provides
     fun provideShareDialogFactory(): ShareDialogFactory = object : ShareDialogFactory {
-        override fun shareEpisode(podcast: Podcast, episode: PodcastEpisode, source: SourceView) = ShareDialogFragment.newInstance(
+        override fun shareEpisode(podcast: Podcast, episode: PodcastEpisode) = ShareDialogFragment.newInstance(
             podcast,
             episode,
-            source,
             options = listOf(ShareDialogFragment.Options.Episode),
         )
     }

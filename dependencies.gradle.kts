@@ -59,7 +59,7 @@ val getBuildPlatform = {
 project.apply {
     extra.apply {
         // Application
-        set("applicationId", "au.com.shiftyjelly.pocketcasts")
+        set("applicationId", "com.otonm.pocketcasts")
 
         set("versionName", getVersionName())
         set("versionCode", getVersionCode())
@@ -95,14 +95,6 @@ project.apply {
         // Secrets
         set("settingsEncryptSecret", secretProperties.getProperty("pocketcastsSettingsEncryptSecret", ""))
         set("sharingServerSecret", secretProperties.getProperty("pocketcastsSharingServerSecret", ""))
-        val sentryAndroidDsn = secretProperties.getProperty("sentryAndroidDsn", "")
-        val sentryDsn = when {
-            isAutomotiveBuild -> secretProperties.getProperty("sentryAutomotiveDsn", "").ifBlank { sentryAndroidDsn }
-            isWearBuild -> secretProperties.getProperty("sentryWearDsn", "").ifBlank { sentryAndroidDsn }
-            isTvBuild -> secretProperties.getProperty("sentryTvDsn", "").ifBlank { sentryAndroidDsn }
-            else -> sentryAndroidDsn
-        }
-        set("pocketcastsSentryDsn", sentryDsn)
         set("googleSignInServerClientId", secretProperties.getProperty("googleSignInServerClientId", ""))
         set("measureBuildsEnabled", secretProperties.getProperty("measureBuildsEnabled", ""))
         set("appsMetricsToken", secretProperties.getProperty("appsMetricsToken", ""))

@@ -22,7 +22,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.asFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.LocalPodcastColors
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
@@ -39,6 +38,7 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
 import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.dialog.OptionsDialog
@@ -180,12 +180,6 @@ class BookmarksFragment : BaseFragment() {
                                 autoPlay = false,
                             )
                         },
-                        onSearchBarClearButtonClick = {
-                            bookmarksViewModel.searchBarClearButtonTapped()
-                        },
-                        onHeadphoneControlsButtonClick = {
-                            bookmarksViewModel.onHeadphoneControlsButtonTapped()
-                        },
                         bottomInset = when {
                             sourceView == SourceView.PROFILE -> {
                                 bottomInset.value.pxToDp(LocalContext.current).dp
@@ -239,10 +233,9 @@ class BookmarksFragment : BaseFragment() {
     private fun onShareBookmarkClick() {
         lifecycleScope.launch {
             val (podcast, episode, bookmark) = bookmarksViewModel.getSharedBookmark() ?: return@launch
-            bookmarksViewModel.onShare(podcast.uuid, episode.uuid, sourceView)
             val timestamp = bookmark.timeSecs.seconds
             ShareEpisodeTimestampFragment
-                .forBookmark(episode, timestamp, podcast.backgroundColor, sourceView)
+                .forBookmark(episode, timestamp, podcast.backgroundColor)
                 .show(parentFragmentManager, "share_screen")
         }
     }
@@ -252,9 +245,8 @@ class BookmarksFragment : BaseFragment() {
             val shared = bookmarksViewModel.getSharedBookmark(bookmark)
             settleRow()
             val (podcast, episode, sharedBookmark) = shared ?: return@launch
-            bookmarksViewModel.onShare(podcast.uuid, episode.uuid, sourceView)
             ShareEpisodeTimestampFragment
-                .forBookmark(episode, sharedBookmark.timeSecs.seconds, podcast.backgroundColor, sourceView)
+                .forBookmark(episode, sharedBookmark.timeSecs.seconds, podcast.backgroundColor)
                 .show(parentFragmentManager, "share_screen")
         }
     }
@@ -279,7 +271,6 @@ class BookmarksFragment : BaseFragment() {
     }
 
     private fun onUpgradeClicked() {
-        bookmarksViewModel.onGetBookmarksButtonTapped()
         val onboardingFlow = OnboardingFlow.Upsell(
             source = OnboardingUpgradeSource.BOOKMARKS,
         )

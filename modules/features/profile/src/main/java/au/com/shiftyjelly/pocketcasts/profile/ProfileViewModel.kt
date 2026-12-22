@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.endofyear.playback2026.Playback2026
 import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
@@ -15,24 +14,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.utils.Gravatar
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.BlogsShownEvent
-import com.automattic.eventhorizon.DownloadsShownEvent
-import com.automattic.eventhorizon.EndOfYearProfileCardShownEvent
-import com.automattic.eventhorizon.EndOfYearProfileCardTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.InformationalBannerViewCreateAccountTapEvent
-import com.automattic.eventhorizon.InformationalBannerViewDismissedEvent
-import com.automattic.eventhorizon.ListeningHistoryShownEvent
-import com.automattic.eventhorizon.ProfileAccountButtonTappedEvent
-import com.automattic.eventhorizon.ProfileBookmarksShowEvent
-import com.automattic.eventhorizon.ProfileRefreshButtonTappedEvent
-import com.automattic.eventhorizon.ProfileSettingsButtonTappedEvent
-import com.automattic.eventhorizon.ProfileShownEvent
-import com.automattic.eventhorizon.SettingsHelpShownEvent
-import com.automattic.eventhorizon.StarredShownEvent
-import com.automattic.eventhorizon.StatsShownEvent
-import com.automattic.eventhorizon.UpgradeBannerDismissedEvent
-import com.automattic.eventhorizon.UploadedFilesShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration
@@ -54,7 +35,6 @@ class ProfileViewModel @Inject constructor(
     private val statsManager: StatsManager,
     private val userManager: UserManager,
     private val endOfYearManager: EndOfYearManager,
-    private val eventHorizon: EventHorizon,
     whatsNewManager: WhatsNewManager,
 ) : ViewModel() {
     private val refreshStatsTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -169,18 +149,6 @@ class ProfileViewModel @Inject constructor(
         initialValue = 0,
     )
 
-    internal fun onScreenShown() {
-        eventHorizon.track(ProfileShownEvent)
-    }
-
-    internal fun onSettingsClick() {
-        eventHorizon.track(ProfileSettingsButtonTappedEvent)
-    }
-
-    internal fun onHeaderClick() {
-        eventHorizon.track(ProfileAccountButtonTappedEvent)
-    }
-
     internal fun onShareClick() {
         // Placeholder for share action
     }
@@ -189,50 +157,14 @@ class ProfileViewModel @Inject constructor(
         refreshStatsTrigger.tryEmit(Unit)
     }
 
-    internal fun onEndOfYearCardShown() {
-        eventHorizon.track(
-            EndOfYearProfileCardShownEvent(
-                currentYear = EndOfYearManager.YEAR_TO_SYNC.value.toLong(),
-            ),
-        )
-    }
-
-    internal fun onPlayback2026BannerShown() {
-        eventHorizon.track(EndOfYearProfileCardShownEvent(currentYear = Playback2026.YEAR.value.toLong()))
-    }
-
-    internal fun onPlayback2026BannerClick() {
-        eventHorizon.track(EndOfYearProfileCardTappedEvent(currentYear = Playback2026.YEAR.value.toLong()))
-    }
-
     internal fun onPlaybackClick() {
-        eventHorizon.track(
-            EndOfYearProfileCardTappedEvent(
-                currentYear = EndOfYearManager.YEAR_TO_SYNC.value.toLong(),
-            ),
-        )
         // once stories prompt card is tapped, we don't want to show stories launch modal if not already shown
         if (settings.getEndOfYearShowModal()) {
             settings.setEndOfYearShowModal(false)
         }
     }
 
-    internal fun onSectionClick(section: ProfileSection) {
-        val event = when (section) {
-            ProfileSection.Stats -> StatsShownEvent
-            ProfileSection.Downloads -> DownloadsShownEvent
-            ProfileSection.CloudFiles -> UploadedFilesShownEvent
-            ProfileSection.Starred -> StarredShownEvent
-            ProfileSection.Bookmarks -> ProfileBookmarksShowEvent
-            ProfileSection.Blogs -> BlogsShownEvent
-            ProfileSection.ListeningHistory -> ListeningHistoryShownEvent
-            ProfileSection.Help -> SettingsHelpShownEvent
-        }
-        eventHorizon.track(event)
-    }
-
     internal fun refreshProfile() {
-        eventHorizon.track(ProfileRefreshButtonTappedEvent)
         podcastManager.refreshPodcasts("profile")
     }
 
@@ -243,29 +175,11 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    internal fun closeUpgradeProfile(source: SourceView) {
-        eventHorizon.track(
-            UpgradeBannerDismissedEvent(
-                source = source.analyticsValue,
-            ),
-        )
+    internal fun closeUpgradeProfile() {
         settings.upgradeProfileClosed.set(true, updateModifiedAt = false)
     }
 
-    internal fun onCreateFreeAccountClick() {
-        eventHorizon.track(
-            InformationalBannerViewCreateAccountTapEvent(
-                source = SourceView.PROFILE.analyticsValue,
-            ),
-        )
-    }
-
     internal fun dismissFreeAccountBanner() {
-        eventHorizon.track(
-            InformationalBannerViewDismissedEvent(
-                source = SourceView.PROFILE.analyticsValue,
-            ),
-        )
         settings.isFreeAccountProfileBannerDismissed.set(true, updateModifiedAt = true)
     }
 }

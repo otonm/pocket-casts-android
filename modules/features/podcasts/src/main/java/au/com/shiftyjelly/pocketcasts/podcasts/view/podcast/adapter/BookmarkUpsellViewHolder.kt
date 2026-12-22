@@ -21,7 +21,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 class BookmarkUpsellViewHolder(
     private val composeView: ComposeView,
-    private val onGetBookmarksClicked: () -> Unit,
     private val theme: Theme,
 ) : RecyclerView.ViewHolder(composeView) {
     fun bind() {
@@ -39,7 +38,6 @@ class BookmarkUpsellViewHolder(
                     iconResourceId = IR.drawable.ic_bookmark,
                     primaryButtonText = stringResource(LR.string.bookmarks_free_user_empty_state_button),
                     onPrimaryButtonClick = {
-                        onGetBookmarksClicked()
                         val onboardingFlow = OnboardingFlow.Upsell(
                             source = OnboardingUpgradeSource.BOOKMARKS,
                         )

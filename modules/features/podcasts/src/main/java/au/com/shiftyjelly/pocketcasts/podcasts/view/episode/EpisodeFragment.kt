@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.Text
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,8 +38,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.AnalyticsTracker
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.setContentWithViewCompositionStrategy
 import au.com.shiftyjelly.pocketcasts.compose.theme
@@ -69,6 +66,7 @@ import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.ui.theme.ThemeColor
 import au.com.shiftyjelly.pocketcasts.utils.Network
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.utils.extensions.toSecondsFromColonFormattedString
@@ -89,13 +87,6 @@ import au.com.shiftyjelly.pocketcasts.views.helper.ShowNotesFormatter
 import au.com.shiftyjelly.pocketcasts.views.helper.WarningsHelper
 import au.com.shiftyjelly.pocketcasts.views.helper.setLongStyleDate
 import au.com.shiftyjelly.pocketcasts.views.swipe.AddToPlaylistFragmentFactory
-import com.automattic.eventhorizon.EpisodeDetailDismissedEvent
-import com.automattic.eventhorizon.EpisodeDetailPodcastNameTappedEvent
-import com.automattic.eventhorizon.EpisodeDetailShowNotesLinkTappedEvent
-import com.automattic.eventhorizon.EpisodeDetailShownEvent
-import com.automattic.eventhorizon.EpisodeDetailTranscriptCardShownEvent
-import com.automattic.eventhorizon.EpisodeDetailTranscriptCardTappedEvent
-import com.automattic.eventhorizon.EventHorizon
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -119,7 +110,6 @@ class EpisodeFragment : BaseFragment() {
             source: EpisodeViewSource,
             overridePodcastLink: Boolean = false,
             podcastUuid: String? = null,
-            fromListUuid: String? = null,
             forceDark: Boolean = false,
             timestamp: Duration? = null,
             autoPlay: Boolean = false,
@@ -133,7 +123,6 @@ class EpisodeFragment : BaseFragment() {
                             source = source,
                             overridePodcastLink = overridePodcastLink,
                             podcastUuid = podcastUuid,
-                            fromListUuid = fromListUuid,
                             forceDark = forceDark,
                             timestamp = timestamp,
                             autoPlay = autoPlay,
@@ -151,9 +140,6 @@ class EpisodeFragment : BaseFragment() {
 
     @Inject
     lateinit var warningsHelper: WarningsHelper
-
-    @Inject
-    lateinit var eventHorizon: EventHorizon
 
     @Inject
     lateinit var podcastAndEpisodeDetailsCoordinator: PodcastAndEpisodeDetailsCoordinator
@@ -177,17 +163,11 @@ class EpisodeFragment : BaseFragment() {
     private val timestamp: Duration?
         get() = args.timestamp
 
-    private val episodeViewSource: EpisodeViewSource
-        get() = args.source
-
     private val overridePodcastLink: Boolean
         get() = args.overridePodcastLink
 
     val podcastUuid: String?
         get() = args.podcastUuid
-
-    val fromListUuid: String?
-        get() = args.fromListUuid
 
     private val autoPlay: Boolean
         get() = args.autoPlay
@@ -236,27 +216,9 @@ class EpisodeFragment : BaseFragment() {
         imageRequestFactory = PocketCastsImageRequestFactory(context).themed()
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (!viewModel.isFragmentChangingConfigurations) {
-            eventHorizon.track(
-                EpisodeDetailShownEvent(
-                    source = episodeViewSource.analyticsValue,
-                ),
-            )
-        }
-    }
-
     override fun onDestroyView() {
         super.onDestroyView()
-        if (!viewModel.isFragmentChangingConfigurations) {
-            eventHorizon.track(
-                EpisodeDetailDismissedEvent(
-                    source = episodeViewSource.analyticsValue,
-                ),
-            )
-            podcastAndEpisodeDetailsCoordinator.onEpisodeDetailsDismissed?.invoke()
-        }
+        podcastAndEpisodeDetailsCoordinator.onEpisodeDetailsDismissed?.invoke()
         webView.cleanup()
         webView = null
         binding = null
@@ -389,12 +351,6 @@ class EpisodeFragment : BaseFragment() {
 
                         TextViewCompat.setCompoundDrawableTintList(binding.lblAuthor, ColorStateList.valueOf(iconColor))
                         binding.lblAuthor.setOnClickListener {
-                            eventHorizon.track(
-                                EpisodeDetailPodcastNameTappedEvent(
-                                    episodeUuid = state.episode.uuid,
-                                    source = episodeViewSource.analyticsValue,
-                                ),
-                            )
                             (parentFragment as? BaseDialogFragment)?.dismiss()
                             if (!overridePodcastLink) {
                                 (listener as FragmentHostListener).openPodcastPage(state.podcast.uuid, SourceView.EPISODE_DETAILS.key)
@@ -422,7 +378,6 @@ class EpisodeFragment : BaseFragment() {
                                         warningsHelper = warningsHelper,
                                         showedStreamWarning = true,
                                         force = true,
-                                        fromListUuid = fromListUuid,
                                     )
                                     if (shouldCloseAfterWarning) {
                                         (parentFragment as? BaseDialogFragment)?.dismiss()
@@ -433,7 +388,6 @@ class EpisodeFragment : BaseFragment() {
                                 viewModel.playClickedGetShouldClose(
                                     warningsHelper = warningsHelper,
                                     showedStreamWarning = false,
-                                    fromListUuid = fromListUuid,
                                 )
                             }
 
@@ -635,26 +589,9 @@ class EpisodeFragment : BaseFragment() {
                                         TranscriptFragment.newInstance(transcript.episodeUuid, transcript.podcastUuid)
                                             .show(parentFragmentManager, "episode_transcript")
                                     }
-                                    eventHorizon.track(
-                                        EpisodeDetailTranscriptCardTappedEvent(
-                                            episodeUuid = transcript.episodeUuid,
-                                            podcastUuid = transcript.podcastUuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE,
-                                        ),
-                                    )
                                 },
                         )
                     }
-                }
-            }
-
-            if (transcript != null) {
-                LaunchedEffect(transcript.podcastUuid, transcript.episodeUuid) {
-                    eventHorizon.track(
-                        EpisodeDetailTranscriptCardShownEvent(
-                            episodeUuid = transcript.episodeUuid,
-                            podcastUuid = transcript.podcastUuid ?: AnalyticsTracker.INVALID_OR_NULL_VALUE,
-                        ),
-                    )
                 }
             }
         }
@@ -662,11 +599,6 @@ class EpisodeFragment : BaseFragment() {
 
     private fun loadShowNotes(notes: String) {
         webView?.loadDataWithBaseURL("file://android_asset/", notes, "text/html", "UTF-8", null)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        viewModel.isFragmentChangingConfigurations = activity?.isChangingConfigurations ?: false
     }
 
     override fun onStart() {
@@ -699,15 +631,6 @@ class EpisodeFragment : BaseFragment() {
                                 val time = url.split("=").last()
                                 jumpToTime(time)
                                 return true
-                            }
-
-                            viewModel.episode?.uuid?.let { episodeUuid ->
-                                eventHorizon.track(
-                                    EpisodeDetailShowNotesLinkTappedEvent(
-                                        episodeUuid = episodeUuid,
-                                        source = EpisodeViewSource.PODCAST_SCREEN.analyticsValue,
-                                    ),
-                                )
                             }
 
                             return IntentUtil.webViewShouldOverrideUrl(url, view.context)
@@ -772,7 +695,6 @@ class EpisodeFragment : BaseFragment() {
             ShareDialogFragment.newInstance(
                 state.podcast,
                 state.episode,
-                SourceView.EPISODE_DETAILS,
                 options = listOf(ShareDialogFragment.Options.Episode),
             ).show(parentFragmentManager, "share_dialog")
         } else {
@@ -797,7 +719,6 @@ class EpisodeFragment : BaseFragment() {
         val source: EpisodeViewSource,
         val overridePodcastLink: Boolean = false,
         val podcastUuid: String? = null,
-        val fromListUuid: String? = null,
         val forceDark: Boolean = false,
         val autoPlay: Boolean = false,
         @TypeParceler<Duration?, DurationParceler>() val timestamp: Duration? = null,

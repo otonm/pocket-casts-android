@@ -11,13 +11,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryMa
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.DeviceApproveConnectTappedEvent
-import com.automattic.eventhorizon.DeviceApproveDismissedEvent
-import com.automattic.eventhorizon.DeviceApproveFailedEvent
-import com.automattic.eventhorizon.DeviceApproveShownEvent
-import com.automattic.eventhorizon.DeviceApproveSuccessfulEvent
-import com.automattic.eventhorizon.DeviceSetupAccountTappedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -39,7 +32,6 @@ class DeviceApproveViewModel @Inject constructor(
     private val searchHistoryManager: SearchHistoryManager,
     private val episodeManager: EpisodeManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DeviceApproveUiState())
@@ -61,14 +53,6 @@ class DeviceApproveViewModel @Inject constructor(
         _uiState.update { it.copy(isLoggedIn = syncManager.isLoggedIn(), email = syncManager.getEmail()) }
     }
 
-    fun onShown() {
-        eventHorizon.track(DeviceApproveShownEvent())
-    }
-
-    fun onSetupAccountTapped() {
-        eventHorizon.track(DeviceSetupAccountTappedEvent)
-    }
-
     suspend fun switchAccount() {
         LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "User requested to switch accounts while approving a device")
         userManager.signOutAndClearData(
@@ -83,21 +67,13 @@ class DeviceApproveViewModel @Inject constructor(
         refreshAccountState()
     }
 
-    fun onDismissed() {
-        if (_uiState.value.status != DeviceApproveStatus.Approved) {
-            eventHorizon.track(DeviceApproveDismissedEvent)
-        }
-    }
-
     fun connect() {
         val userCode = _uiState.value.userCode
         if (userCode.isBlank() || _uiState.value.status == DeviceApproveStatus.Submitting) {
             return
         }
-        eventHorizon.track(DeviceApproveConnectTappedEvent)
         _uiState.update { it.copy(status = DeviceApproveStatus.Submitting) }
         viewModelScope.launch {
-            var errorCode: String? = null
             val status = try {
                 syncManager.deviceApprove(userCode = userCode, approve = true)
                 DeviceApproveStatus.Approved
@@ -106,21 +82,13 @@ class DeviceApproveViewModel @Inject constructor(
             } catch (ex: HttpException) {
                 Timber.e(ex, "Failed to approve TV device")
                 if (ex.code() in EXPIRED_CODES) {
-                    errorCode = INVALID_GRANT
                     DeviceApproveStatus.ExpiredError
                 } else {
-                    errorCode = ex.code().toString()
                     DeviceApproveStatus.GenericError
                 }
             } catch (ex: Exception) {
                 Timber.e(ex, "Failed to approve TV device")
-                errorCode = UNKNOWN_ERROR
                 DeviceApproveStatus.GenericError
-            }
-            if (status == DeviceApproveStatus.Approved) {
-                eventHorizon.track(DeviceApproveSuccessfulEvent)
-            } else {
-                eventHorizon.track(DeviceApproveFailedEvent(errorCode = errorCode ?: UNKNOWN_ERROR))
             }
             _uiState.update { it.copy(status = status) }
         }
@@ -128,8 +96,6 @@ class DeviceApproveViewModel @Inject constructor(
 
     private companion object {
         val EXPIRED_CODES = setOf(400, 410)
-        const val INVALID_GRANT = "invalid_grant"
-        const val UNKNOWN_ERROR = "unknown"
     }
 }
 

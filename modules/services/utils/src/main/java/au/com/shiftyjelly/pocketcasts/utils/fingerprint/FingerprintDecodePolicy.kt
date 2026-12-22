@@ -2,22 +2,18 @@ package au.com.shiftyjelly.pocketcasts.utils.fingerprint
 
 import android.os.Build
 import androidx.annotation.VisibleForTesting
-import au.com.shiftyjelly.pocketcasts.utils.config.FirebaseConfig
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class FingerprintDecodePolicy @Inject constructor(
-    private val remoteConfig: FirebaseRemoteConfig,
-) {
+class FingerprintDecodePolicy @Inject constructor() {
     fun current(): FingerprintPolicy = resolve(
         sdkInt = Build.VERSION.SDK_INT,
         manufacturer = Build.MANUFACTURER,
         brand = Build.BRAND,
         hardware = Build.HARDWARE,
         board = Build.BOARD,
-        override = { remoteConfig.getString(FirebaseConfig.FINGERPRINT_POLICY_OVERRIDE) },
+        override = { "" },
     )
 
     companion object {

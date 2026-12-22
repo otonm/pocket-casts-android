@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.fragment.app.viewModels
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.reimagine.ui.ShareColors
@@ -43,7 +42,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
                 factory.create(
                     podcastUuid = args.podcastUuid,
                     episodeUuid = args.episodeUuid,
-                    sourceView = args.source,
                 )
             }
         },
@@ -52,13 +50,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
     @Inject
     internal lateinit var shareListenerFactory: ShareEpisodeTimestampListener.Factory
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            viewModel.onScreenShown()
-        }
-    }
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -66,7 +57,7 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
     ) = contentWithoutConsumedInsets {
         val platforms = remember { SocialPlatform.getAvailablePlatforms(requireContext()) }
         val assetController = rememberBackgroundAssetControler(shareColors)
-        val listener = remember { shareListenerFactory.create(this@ShareEpisodeTimestampFragment, assetController, args.timestampType, args.source) }
+        val listener = remember { shareListenerFactory.create(this@ShareEpisodeTimestampFragment, assetController, args.timestampType) }
 
         val uiState by viewModel.uiState.collectAsState()
         ShareEpisodeTimestampPage(
@@ -92,7 +83,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
         val episodeUuid: String,
         @TypeParceler<Duration, DurationParceler>() val timestamp: Duration,
         @TypeParceler<Color, ColorParceler>() val baseColor: Color,
-        val source: SourceView,
         val timestampType: TimestampType,
     ) : Parcelable
 
@@ -102,7 +92,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
         fun forEpisodePosition(
             episode: PodcastEpisode,
             @ColorInt baseColor: Int,
-            source: SourceView,
         ) = ShareEpisodeTimestampFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
@@ -112,7 +101,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
                         episodeUuid = episode.uuid,
                         timestamp = episode.playedUpTo.seconds,
                         baseColor = Color(baseColor),
-                        source = source,
                         timestampType = TimestampType.Episode,
                     ),
                 )
@@ -123,7 +111,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
             episode: PodcastEpisode,
             timestamp: Duration,
             @ColorInt baseColor: Int,
-            source: SourceView,
         ) = ShareEpisodeTimestampFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
@@ -133,7 +120,6 @@ class ShareEpisodeTimestampFragment : BaseDialogFragment() {
                         episodeUuid = episode.uuid,
                         timestamp = timestamp,
                         baseColor = Color(baseColor),
-                        source = source,
                         timestampType = TimestampType.Bookmark,
                     ),
                 )

@@ -14,7 +14,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.player.binding.setPlaybackState
 import au.com.shiftyjelly.pocketcasts.player.databinding.FragmentVideoBinding
 import au.com.shiftyjelly.pocketcasts.player.view.PlayerSeekBar
@@ -207,7 +206,6 @@ class VideoFragment :
     override fun onSeekPositionChangeStop(progress: Duration, seekComplete: () -> Unit) {
         val progressMs = progress.inWholeMilliseconds.toInt()
         viewModel.seekToMs(progressMs)
-        playbackManager.trackPlaybackSeek(progressMs, SourceView.FULL_SCREEN_VIDEO)
         seekComplete()
     }
 }

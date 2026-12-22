@@ -1,6 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 
 /**
  * Package name of the Android Auto app, which connects to the media session when a phone is projected to a car.

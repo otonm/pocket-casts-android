@@ -27,15 +27,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import au.com.shiftyjelly.pocketcasts.utils.FileUtil
 import au.com.shiftyjelly.pocketcasts.utils.ScreenshotCaptureDetector
-import com.automattic.eventhorizon.EndOfYearStoriesFailedToLoadEvent
-import com.automattic.eventhorizon.EndOfYearStoriesShownEvent
-import com.automattic.eventhorizon.EndOfYearStoryOpenSourceType
-import com.automattic.eventhorizon.EventHorizon
 import com.automattic.pocketcasts.playback.PlaybackController
 import com.automattic.pocketcasts.playback.PlaybackEvent
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
-import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -44,8 +39,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
- * Hosts the Playback experience full screen and turns its events into app behavior and analytics
- * (the `end_of_year` events; see [Playback2026Event]).
+ * Hosts the Playback experience full screen and turns its events into app behavior.
  *
  * The story opens before its data is there: [Playback2026ViewModel] syncs and reads the listening
  * history while the intro plays, and the payload is handed to the page when it is ready. If the
@@ -58,9 +52,6 @@ import timber.log.Timber
 class Playback2026Activity : ComponentActivity() {
     private val viewModel by viewModels<Playback2026ViewModel>()
 
-    @Inject
-    lateinit var eventHorizon: EventHorizon
-
     private lateinit var container: FrameLayout
     private var controller: PlaybackController? = null
     private var insets: Insets? = null
@@ -68,7 +59,7 @@ class Playback2026Activity : ComponentActivity() {
     // A screenshot of the story counts as sharing it, as in 2025.
     private lateinit var screenshotDetector: ScreenshotCaptureDetector
 
-    // The share sheet reports the app the user picked (`end_of_year_story_shared`'s `activity`).
+    // The share sheet reports the app the user picked to the story engine.
     // Not called for a dismissed sheet.
     private val shareTargetChosen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -90,15 +81,6 @@ class Playback2026Activity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
 
-        if (savedInstanceState == null) {
-            val source = intent.getStringExtra(EXTRA_SOURCE)?.let { name -> Playback2026.Source.entries.firstOrNull { it.name == name } }
-            eventHorizon.track(
-                EndOfYearStoriesShownEvent(
-                    currentYear = Playback2026.YEAR.value.toLong(),
-                    source = source?.analyticsValue ?: EndOfYearStoryOpenSourceType.Unknown,
-                ),
-            )
-        }
         screenshotDetector = ScreenshotCaptureDetector.create(this) { controller?.didTakeScreenshot() }
         ContextCompat.registerReceiver(this, shareTargetChosen, IntentFilter(ACTION_SHARE_TARGET_CHOSEN), ContextCompat.RECEIVER_NOT_EXPORTED)
 
@@ -136,12 +118,10 @@ class Playback2026Activity : ComponentActivity() {
         } catch (e: Exception) {
             // The web view can fail to start, for example while the system WebView is being updated.
             Timber.e(e, "Playback 2026: failed to start")
-            eventHorizon.track(EndOfYearStoriesFailedToLoadEvent(currentYear = Playback2026.YEAR.value.toLong()))
             finish()
             return
         }
         controller.onEvent = ::handle
-        controller.onAnalyticsEvent = { event -> eventHorizon.track(event.toTrackable()) }
         controller.onProcessGone = {
             Timber.w("Playback 2026: web view process gone")
             finish()
@@ -233,10 +213,8 @@ class Playback2026Activity : ComponentActivity() {
         private val BACKGROUND_COLOR = Color.rgb(0x2D, 0x00, 0x04)
         private const val SHARE_DIRECTORY = "playback_2026"
         private const val SHARE_FILE_NAME = "playback-2026.png"
-        private const val EXTRA_SOURCE = "source"
         private const val ACTION_SHARE_TARGET_CHOSEN = "au.com.shiftyjelly.pocketcasts.endofyear.playback2026.SHARE_TARGET_CHOSEN"
 
-        fun newIntent(context: Context, source: Playback2026.Source) = Intent(context, Playback2026Activity::class.java)
-            .putExtra(EXTRA_SOURCE, source.name)
+        fun newIntent(context: Context) = Intent(context, Playback2026Activity::class.java)
     }
 }

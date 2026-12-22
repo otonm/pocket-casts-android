@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
@@ -23,7 +22,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.opml.OpmlImportTask
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.ServiceManager
-import au.com.shiftyjelly.pocketcasts.settings.viewmodel.ExportSettingsViewModel
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.views.helper.OpmlExporter
 import dagger.hilt.android.AndroidEntryPoint
@@ -49,7 +47,6 @@ class ExportSettingsFragment : Fragment() {
     @Inject @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
-    private val viewModel by viewModels<ExportSettingsViewModel>()
     private var exporter: OpmlExporter? = null
 
     private val importOpmlFilePickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -60,11 +57,6 @@ class ExportSettingsFragment : Fragment() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        viewModel.onCreate()
-    }
-
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = contentWithoutConsumedInsets {
         val bottomInsetPx by settings.bottomInset.collectAsStateWithLifecycle(0)
         AppTheme(theme.activeTheme) {
@@ -73,18 +65,14 @@ class ExportSettingsFragment : Fragment() {
                 onNavigationClick = { requireActivity().onBackPressedDispatcher.onBackPressed() },
                 onImportFileClick = {
                     showOpmlFilePicker()
-                    viewModel.onImportSelectFile()
                 },
                 onImportUrlClick = {
-                    viewModel.onImportByUrlClicked()
                     ImportOpmlUrlDialogFragment().show(childFragmentManager, IMPORT_URL_DIALOG_TAG)
                 },
                 onExportEmailClick = {
-                    viewModel.onExportByEmail()
                     exporter = createExporter().apply { sendEmail() }
                 },
                 onExportFileClick = {
-                    viewModel.onExportFile()
                     exporter = createExporter().apply { saveFile() }
                 },
                 toolbarModifier = Modifier.pointerInput(Unit) {
@@ -100,7 +88,6 @@ class ExportSettingsFragment : Fragment() {
         podcastManager = podcastManager,
         syncManager = syncManager,
         context = requireActivity(),
-        eventHorizon = viewModel.eventHorizon,
         applicationScope = applicationScope,
     )
 
@@ -110,10 +97,5 @@ class ExportSettingsFragment : Fragment() {
             action = Intent.ACTION_GET_CONTENT
         }
         importOpmlFilePickerLauncher.launch(Intent.createChooser(intent, getString(LR.string.settings_import_choose_file)))
-    }
-
-    override fun onPause() {
-        super.onPause()
-        viewModel.onFragmentPause(activity?.isChangingConfigurations)
     }
 }

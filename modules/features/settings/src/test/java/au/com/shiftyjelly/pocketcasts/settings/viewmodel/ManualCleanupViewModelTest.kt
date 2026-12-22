@@ -1,10 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.settings.viewmodel
 
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
 import java.util.Date
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
@@ -36,7 +34,7 @@ class ManualCleanupViewModelTest {
     fun setUp() {
         episodeManager = mock()
         whenever(episodeManager.findDownloadedEpisodesFlow()).thenReturn(emptyFlow())
-        viewModel = ManualCleanupViewModel(episodeManager, mock(), EventHorizon(TestEventSink()))
+        viewModel = ManualCleanupViewModel(episodeManager, mock())
     }
 
     @Test
@@ -78,7 +76,7 @@ class ManualCleanupViewModelTest {
     fun `given downloaded episodes, when starred switch toggled, then starred episodes are included`() {
         val starredEpisode = PodcastEpisode(uuid = "2", publishedDate = Date(), isStarred = true)
         whenever(episodeManager.findDownloadedEpisodesFlow()).thenReturn(flowOf(listOf(episode, starredEpisode)))
-        viewModel = ManualCleanupViewModel(episodeManager, mock(), EventHorizon(TestEventSink()))
+        viewModel = ManualCleanupViewModel(episodeManager, mock())
 
         assertEquals(listOf(episode), viewModel.state.value.unplayed?.episodes)
         assertFalse(viewModel.state.value.includeStarred)

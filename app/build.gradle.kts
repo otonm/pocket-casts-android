@@ -3,13 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.sentry)
-    alias(libs.plugins.google.services)
     alias(libs.plugins.compose.compiler)
-}
-
-sentry {
-    projectName = "pocket-casts-android"
 }
 
 android {
@@ -61,13 +55,11 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(platform(libs.compose.bom))
-    implementation(platform(libs.firebase.bom))
 
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.mediarouter)
-    implementation(libs.automattic.crashlogging)
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
     implementation(libs.compose.ui)
@@ -81,8 +73,6 @@ dependencies {
             because("Force using the latest datastore version to stop the app crashing with Glance widgets. Glance and Horologist libraries both include this library. Pull request https://github.com/Automattic/pocket-casts-android/pull/4031.")
         }
     }
-    implementation(libs.encryptedlogging)
-    implementation(libs.firebase.config)
     implementation(libs.fragment.ktx)
     implementation(libs.guava)
     implementation(libs.hilt.work)
@@ -118,10 +108,8 @@ dependencies {
     implementation(projects.modules.features.shared)
     implementation(projects.modules.features.taskerplugin)
     implementation(projects.modules.features.widgets)
-    implementation(projects.modules.services.analytics)
     implementation(projects.modules.services.compose)
     implementation(projects.modules.services.coroutines)
-    implementation(projects.modules.services.crashlogging)
     implementation(projects.modules.services.deeplink)
     implementation(projects.modules.services.localization)
     implementation(projects.modules.services.mediaNoop)
@@ -129,6 +117,7 @@ dependencies {
     implementation(projects.modules.services.preferences)
     implementation(projects.modules.services.repositories)
     implementation(projects.modules.services.servers)
+    implementation(projects.modules.services.selfupdate)
     implementation(projects.modules.services.sharing)
     implementation(projects.modules.services.ui)
     implementation(projects.modules.services.utils)
@@ -172,7 +161,6 @@ dependencies {
     testImplementation(libs.turbine)
 
     testImplementation(projects.modules.services.sharedtest)
-    testImplementation(projects.modules.services.analytics.testing)
 
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.espresso.core)
@@ -198,5 +186,4 @@ dependencies {
     androidTestImplementation(libs.work.test)
 
     androidTestImplementation(projects.modules.services.sharedtest)
-    androidTestImplementation(projects.modules.services.analytics.testing)
 }

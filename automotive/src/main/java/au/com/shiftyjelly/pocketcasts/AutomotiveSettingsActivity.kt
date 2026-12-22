@@ -10,10 +10,10 @@ import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentContainerView
 import au.com.shiftyjelly.pocketcasts.account.CarHeaderView
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import dagger.hilt.android.AndroidEntryPoint
 import kotlin.time.Duration
@@ -189,7 +189,7 @@ class AutomotiveSettingsActivity :
     override fun showStoriesOrAccount(source: String) {
     }
 
-    override fun showPlayback2026OrAccount(source: String) {
+    override fun showPlayback2026OrAccount() {
     }
 
     override fun whatsNewDismissed(fromConfirmAction: Boolean) {

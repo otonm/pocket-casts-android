@@ -61,8 +61,6 @@ class DiscoverViewModelNetworkListTest {
         episodeManager = mock(),
         playbackManager = mock(),
         categoriesManager = mock(),
-        eventHorizon = mock(),
-        crashLogging = mock(),
         syncManager = mock(),
     )
 

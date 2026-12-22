@@ -1,8 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.sync
 
 import android.content.Context
-import android.content.res.Resources
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
 import au.com.shiftyjelly.pocketcasts.preferences.RefreshToken
@@ -16,21 +14,11 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.SyncServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.UserChangeResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceTokenResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenResponse
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.LoginIdentityType
-import com.automattic.eventhorizon.OnboardingFlowType
-import com.automattic.eventhorizon.SignInSourceType
-import com.automattic.eventhorizon.UserAccountCreatedEvent
-import com.automattic.eventhorizon.UserAccountCreationFailedEvent
-import com.automattic.eventhorizon.UserAccountDeletedEvent
-import com.automattic.eventhorizon.UserSignedInEvent
-import com.automattic.eventhorizon.UserSigninFailedEvent
 import com.squareup.moshi.Moshi
 import java.util.Date
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,14 +55,12 @@ class SyncManagerImplTest {
     private lateinit var notificationManager: NotificationManager
 
     private lateinit var syncManager: SyncManagerImpl
-    private val eventSink = TestEventSink()
 
     @Before
     fun setUp() {
         MockitoAnnotations.openMocks(this)
 
         syncManager = SyncManagerImpl(
-            eventHorizon = EventHorizon(eventSink),
             context = context,
             settings = settings,
             syncAccountManager = syncAccountManager,
@@ -101,49 +87,6 @@ class SyncManagerImplTest {
     }
 
     @Test
-    fun `account created with password reports the onboarding flow`() = runTest {
-        whenever(syncServiceManager.register(any(), any())).thenReturn(createMockLoginResponse(isNew = true))
-
-        syncManager.createUserWithEmailAndPassword(
-            email = "test@example.com",
-            password = "password123",
-            signInSource = SignInSource.UserInitiated.Onboarding,
-            flow = OnboardingFlowType.AccountEncouragement,
-        )
-
-        assertEquals(
-            UserAccountCreatedEvent(
-                source = LoginIdentityType.Password,
-                sourceInCode = SignInSourceType.Onboarding,
-                redirectPath = "none",
-                flow = OnboardingFlowType.AccountEncouragement,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `account created with google reports the onboarding flow`() = runTest {
-        whenever(syncServiceManager.loginGoogle(any())).thenReturn(createMockLoginResponse(isNew = true))
-
-        syncManager.loginWithGoogle(
-            idToken = "google_token",
-            signInSource = SignInSource.UserInitiated.Onboarding,
-            flow = OnboardingFlowType.AccountEncouragement,
-        )
-
-        assertEquals(
-            UserAccountCreatedEvent(
-                source = LoginIdentityType.Google,
-                sourceInCode = SignInSourceType.Onboarding,
-                redirectPath = "none",
-                flow = OnboardingFlowType.AccountEncouragement,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
     fun `should not update user interaction when is not user registration`() = runTest {
         val response = createMockLoginResponse(isNew = false)
         whenever(syncServiceManager.loginGoogle(any())).thenReturn(response)
@@ -152,75 +95,37 @@ class SyncManagerImplTest {
     }
 
     @Test
-    fun `device auth login as new account fires account created event`() = runTest {
+    fun `device auth login as new account updates user interaction`() = runTest {
         whenever(syncServiceManager.deviceToken(any())).thenReturn(createDeviceTokenResponse())
         syncManager.loginWithDeviceAuth("device-code", SignInSource.UserInitiated.Onboarding, isNewAccount = true)
-        assertEquals(
-            UserAccountCreatedEvent(
-                source = LoginIdentityType.QrCode,
-                sourceInCode = SignInSourceType.Onboarding,
-                redirectPath = "none",
-                flow = OnboardingFlowType.Unknown,
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.isEmpty())
         verifyNotificationCalled()
     }
 
     @Test
-    fun `device auth login as existing account fires signed in event`() = runTest {
+    fun `device auth login as existing account does not update user interaction`() = runTest {
         whenever(syncServiceManager.deviceToken(any())).thenReturn(createDeviceTokenResponse())
         syncManager.loginWithDeviceAuth("device-code", SignInSource.UserInitiated.Onboarding, isNewAccount = false)
-        assertEquals(
-            UserSignedInEvent(
-                source = LoginIdentityType.QrCode,
-                sourceInCode = SignInSourceType.Onboarding,
-                redirectPath = "none",
-            ),
-            eventSink.pollEvent(),
-        )
-        assertTrue(eventSink.isEmpty())
         verifyNotificationNotCalled()
     }
 
     @Test
-    fun `device auth failure as new account fires account creation failed event`() = runTest {
-        stubResources()
-        whenever(syncServiceManager.deviceToken(any())).thenThrow(RuntimeException("boom"))
-        syncManager.loginWithDeviceAuth("device-code", SignInSource.UserInitiated.Onboarding, isNewAccount = true)
-        assertTrue(eventSink.pollEvent() is UserAccountCreationFailedEvent)
-    }
-
-    @Test
-    fun `device auth failure as existing account fires signin failed event`() = runTest {
-        stubResources()
-        whenever(syncServiceManager.deviceToken(any())).thenThrow(RuntimeException("boom"))
-        syncManager.loginWithDeviceAuth("device-code", SignInSource.UserInitiated.Onboarding, isNewAccount = false)
-        assertTrue(eventSink.pollEvent() is UserSigninFailedEvent)
-    }
-
-    @Test
-    fun `deleting the account fires account deleted event when the server reports success`() = runTest {
+    fun `deleting the account returns the server response on success`() = runTest {
         val response = UserChangeResponse(success = true, message = null)
         whenever(syncAccountManager.isLoggedIn()).thenReturn(true)
         whenever(syncAccountManager.getAccessToken()).thenReturn(AccessToken("access-token"))
         whenever(syncServiceManager.deleteAccount(AccessToken("access-token"))).thenReturn(response)
 
         assertEquals(response, syncManager.deleteAccount())
-        assertEquals(UserAccountDeletedEvent, eventSink.pollEvent())
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
-    fun `deleting the account fires no event when the server reports failure`() = runTest {
+    fun `deleting the account returns the server response on failure`() = runTest {
         val response = UserChangeResponse(success = false, message = "error")
         whenever(syncAccountManager.isLoggedIn()).thenReturn(true)
         whenever(syncAccountManager.getAccessToken()).thenReturn(AccessToken("access-token"))
         whenever(syncServiceManager.deleteAccount(AccessToken("access-token"))).thenReturn(response)
 
         assertEquals(response, syncManager.deleteAccount())
-        assertTrue(eventSink.isEmpty())
     }
 
     @Test
@@ -326,12 +231,6 @@ class SyncManagerImplTest {
 
         assertEquals(usage, syncManager.getFileUsage())
         verify(syncAccountManager).invalidateAccessToken()
-    }
-
-    private fun stubResources() {
-        val resources = mock<Resources>()
-        whenever(context.resources).thenReturn(resources)
-        whenever(resources.getString(any())).thenReturn("error")
     }
 
     private fun createDeviceTokenResponse() = DeviceTokenResponse(

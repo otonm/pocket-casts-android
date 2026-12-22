@@ -1,12 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.account.onboarding.recommendations
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.repositories.categories.CategoriesManager
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -33,7 +30,6 @@ class OnboardingInterestsViewModelTest {
         whenever(categoriesManager.availableInterestCategories).thenReturn(stateFlow)
         viewModel = OnboardingInterestsViewModel(
             categoriesManager = categoriesManager,
-            eventHorizon = EventHorizon(TestEventSink()),
         )
     }
 
@@ -57,7 +53,7 @@ class OnboardingInterestsViewModelTest {
             val item = awaitItem()
             assert(!item.isShowingAllCategories)
 
-            viewModel.showMore(flow = OnboardingFlow.InitialOnboarding)
+            viewModel.showMore()
 
             val nextItem = awaitItem()
             assert(nextItem.isShowingAllCategories)
@@ -72,7 +68,7 @@ class OnboardingInterestsViewModelTest {
             val item = awaitItem()
             assert(item.selectedCategories.isEmpty())
 
-            viewModel.updateSelectedCategory(category = demoCategories[0], isSelected = true, flow = OnboardingFlow.InitialOnboarding)
+            viewModel.updateSelectedCategory(category = demoCategories[0], isSelected = true)
             val nextItem = awaitItem()
             assert(nextItem.selectedCategories.isNotEmpty())
         }

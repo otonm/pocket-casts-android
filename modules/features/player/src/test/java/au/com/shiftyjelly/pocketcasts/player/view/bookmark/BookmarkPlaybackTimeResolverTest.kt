@@ -7,7 +7,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTiming
 import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.GeneratedChaptersDownloadTriggerType
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
@@ -33,7 +32,7 @@ class BookmarkPlaybackTimeResolverTest {
     @Test
     fun `resolves the reference time to a playback position`() = runTest {
         FeatureFlag.setEnabled(Feature.SYNCED_TRANSCRIPTS, true)
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any(), eq(GeneratedChaptersDownloadTriggerType.Bookmark)))
+        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Resolved(42.seconds, usedPrior = false))
 
         val result = resolver.playbackTimeMs(episode, referenceTimeSecs = 25, fallbackTimeSecs = 10)
@@ -44,7 +43,7 @@ class BookmarkPlaybackTimeResolverTest {
     @Test
     fun `falls back to the stored time when the reference time cannot be resolved`() = runTest {
         FeatureFlag.setEnabled(Feature.SYNCED_TRANSCRIPTS, true)
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any(), any()))
+        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
             .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_MATCH))
 
         val result = resolver.playbackTimeMs(episode, referenceTimeSecs = 25, fallbackTimeSecs = 10)
@@ -59,7 +58,7 @@ class BookmarkPlaybackTimeResolverTest {
         val result = resolver.playbackTimeMs(episode, referenceTimeSecs = null, fallbackTimeSecs = 10)
 
         assertEquals(10_000, result)
-        verifyBlocking(fingerprintTimingManager, never()) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(fingerprintTimingManager, never()) { resolvePlaybackTime(any(), any()) }
     }
 
     @Test
@@ -69,6 +68,6 @@ class BookmarkPlaybackTimeResolverTest {
         val result = resolver.playbackTimeMs(episode, referenceTimeSecs = 25, fallbackTimeSecs = 10)
 
         assertEquals(10_000, result)
-        verifyBlocking(fingerprintTimingManager, never()) { resolvePlaybackTime(any(), any(), any()) }
+        verifyBlocking(fingerprintTimingManager, never()) { resolvePlaybackTime(any(), any()) }
     }
 }

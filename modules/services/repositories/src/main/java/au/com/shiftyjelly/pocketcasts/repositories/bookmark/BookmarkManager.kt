@@ -1,13 +1,11 @@
 package au.com.shiftyjelly.pocketcasts.repositories.bookmark
 
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeDefault
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeForPodcast
 import au.com.shiftyjelly.pocketcasts.preferences.model.BookmarksSortTypeForProfile
-import com.automattic.eventhorizon.BookmarkSourceType
-import com.automattic.eventhorizon.SourceViewType
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -16,7 +14,6 @@ interface BookmarkManager {
         episode: BaseEpisode,
         timeSecs: Int,
         title: String,
-        creationSource: BookmarkSourceType,
         addedAt: Instant = Instant.now(),
         passage: String? = null,
         passageLocation: Int? = null,
@@ -44,7 +41,7 @@ interface BookmarkManager {
         sortType: BookmarksSortTypeForProfile,
     ): Flow<List<Bookmark>>
     fun hasBookmarksFlow(episodeUuid: String): Flow<Boolean>
-    fun enrichBookmark(bookmark: Bookmark, source: SourceViewType)
+    fun enrichBookmark(bookmark: Bookmark)
     fun enrichBookmarkPassage(bookmark: Bookmark, useFallbackTitle: Boolean)
     suspend fun suggestBookmark(episodeUuid: String, timeSecs: Int): BookmarkSuggestion?
     suspend fun suggestTitle(passage: String): TitleGeneration

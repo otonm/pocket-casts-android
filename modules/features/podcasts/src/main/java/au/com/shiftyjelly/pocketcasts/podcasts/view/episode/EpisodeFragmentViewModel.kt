@@ -8,7 +8,6 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.distinctUntilChanged
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -26,14 +25,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.servers.shownotes.ShowNotesState
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.Network
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.helper.WarningsHelper
-import com.automattic.eventhorizon.DiscoverListEpisodePlayEvent
-import com.automattic.eventhorizon.EpisodeArchivedEvent
-import com.automattic.eventhorizon.EpisodeMarkedAsPlayedEvent
-import com.automattic.eventhorizon.EpisodeMarkedAsUnplayedEvent
-import com.automattic.eventhorizon.EpisodeRemovedFromUpNextUndoneEvent
-import com.automattic.eventhorizon.EpisodeUnarchivedEvent
-import com.automattic.eventhorizon.EventHorizon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Date
 import javax.inject.Inject
@@ -72,7 +65,6 @@ class EpisodeFragmentViewModel @Inject constructor(
     private val downloadQueue: DownloadQueue,
     private val downloadProgressCache: DownloadProgressCache,
     private val showNotesManager: ShowNotesManager,
-    private val eventHorizon: EventHorizon,
     private val transcriptManager: TranscriptManager,
 ) : ViewModel(),
     CoroutineScope {
@@ -88,7 +80,6 @@ class EpisodeFragmentViewModel @Inject constructor(
 
     var episode: PodcastEpisode? = null
     var podcast: Podcast? = null
-    var isFragmentChangingConfigurations: Boolean = false
 
     private var startPlaybackTimestamp: Duration? = null
     private var autoDispatchPlay = false
@@ -240,20 +231,11 @@ class EpisodeFragmentViewModel @Inject constructor(
     fun markAsPlayedClicked(isOn: Boolean) {
         launch {
             episode?.let { episode ->
-                val event = if (isOn) {
+                if (isOn) {
                     episodeManager.markAsPlayedBlocking(episode, playbackManager, podcastManager)
-                    EpisodeMarkedAsPlayedEvent(
-                        episodeUuid = episode.uuid,
-                        source = source.analyticsValue,
-                    )
                 } else {
                     episodeManager.markAsNotPlayedBlocking(episode)
-                    EpisodeMarkedAsUnplayedEvent(
-                        episodeUuid = episode.uuid,
-                        source = source.analyticsValue,
-                    )
                 }
-                eventHorizon.track(event)
             }
         }
     }
@@ -285,12 +267,6 @@ class EpisodeFragmentViewModel @Inject constructor(
 
     fun undoRemoveFromUpNext(queueIndex: Int) {
         val episode = episode ?: return
-        eventHorizon.track(
-            EpisodeRemovedFromUpNextUndoneEvent(
-                episodeUuid = episode.uuid,
-                source = source.analyticsValue,
-            ),
-        )
         launch { playbackManager.insertIntoUpNext(episode, queueIndex) }
     }
 
@@ -309,20 +285,11 @@ class EpisodeFragmentViewModel @Inject constructor(
     fun archiveClicked(isOn: Boolean) {
         launch {
             episode?.let { episode ->
-                val event = if (isOn) {
+                if (isOn) {
                     episodeManager.archiveBlocking(episode, playbackManager)
-                    EpisodeArchivedEvent(
-                        episodeUuid = episode.uuid,
-                        source = source.analyticsValue,
-                    )
                 } else {
                     episodeManager.unarchiveBlocking(episode)
-                    EpisodeUnarchivedEvent(
-                        episodeUuid = episode.uuid,
-                        source = source.analyticsValue,
-                    )
                 }
-                eventHorizon.track(event)
             }
         }
     }
@@ -335,7 +302,6 @@ class EpisodeFragmentViewModel @Inject constructor(
         warningsHelper: WarningsHelper,
         showedStreamWarning: Boolean,
         force: Boolean = false,
-        fromListUuid: String? = null,
     ): Boolean {
         episode?.let { episode ->
             val timestamp = startPlaybackTimestamp
@@ -355,14 +321,6 @@ class EpisodeFragmentViewModel @Inject constructor(
                 else -> {
                     startPlaybackTimestamp = null
                     autoDispatchPlay = false
-                    fromListUuid?.let { listId ->
-                        eventHorizon.track(
-                            DiscoverListEpisodePlayEvent(
-                                listId = listId,
-                                podcastUuid = episode.podcastUuid,
-                            ),
-                        )
-                    }
                     playbackManager.playNow(
                         episode = episode,
                         forceStream = force,

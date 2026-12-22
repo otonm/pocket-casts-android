@@ -1,16 +1,10 @@
 package au.com.shiftyjelly.pocketcasts.reimagine.podcast
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.reimagine.podcast.SharePodcastViewModel.UiState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.ShareActionMediaType
-import com.automattic.eventhorizon.ShareScreenShownEvent
-import com.automattic.eventhorizon.SourceViewType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -26,7 +20,6 @@ class SharePodcastViewModelTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
 
-    private val eventSink = TestEventSink()
     private val podcastManager = mock<PodcastManager>()
 
     private val podcast = Podcast(uuid = "podcast-id", title = "Podcast Title")
@@ -40,9 +33,7 @@ class SharePodcastViewModelTest {
 
         viewModel = SharePodcastViewModel(
             podcast.uuid,
-            SourceView.PLAYER,
             podcastManager,
-            EventHorizon(eventSink),
         )
     }
 
@@ -57,21 +48,5 @@ class SharePodcastViewModelTest {
                 awaitItem(),
             )
         }
-    }
-
-    @Test
-    fun `track screen show event`() = runTest {
-        viewModel.onScreenShown()
-
-        val event = eventSink.pollEvent()
-
-        assertEquals(
-            ShareScreenShownEvent(
-                type = ShareActionMediaType.Podcast,
-                podcastUuid = "podcast-id",
-                source = SourceViewType.Player,
-            ),
-            event,
-        )
     }
 }

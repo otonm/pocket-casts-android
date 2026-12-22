@@ -8,10 +8,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.toLiveData
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
-import au.com.shiftyjelly.pocketcasts.models.entity.BlazeAd
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
@@ -19,8 +17,6 @@ import au.com.shiftyjelly.pocketcasts.models.to.Chapter
 import au.com.shiftyjelly.pocketcasts.models.to.ChapterSummaryData
 import au.com.shiftyjelly.pocketcasts.models.to.Chapters
 import au.com.shiftyjelly.pocketcasts.models.to.PlaybackEffects
-import au.com.shiftyjelly.pocketcasts.models.to.toChapterOriginType
-import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.player.view.UpNextPlaying
 import au.com.shiftyjelly.pocketcasts.player.view.bookmark.BookmarkArguments
 import au.com.shiftyjelly.pocketcasts.player.view.dialog.ClearUpNextDialog
@@ -43,20 +39,9 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextSource
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.BannerAdImpressionEvent
-import com.automattic.eventhorizon.BannerAdTappedEvent
-import com.automattic.eventhorizon.EpisodeArchivedEvent
-import com.automattic.eventhorizon.EpisodeDetailPodcastNameTappedEvent
-import com.automattic.eventhorizon.EpisodeMarkedAsPlayedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlaybackContentType
-import com.automattic.eventhorizon.PlaybackEffectSettingsChangedEvent
-import com.automattic.eventhorizon.PlayerNextChapterTappedEvent
-import com.automattic.eventhorizon.PlayerPreviousChapterTappedEvent
-import com.automattic.eventhorizon.SettingType
-import com.automattic.eventhorizon.Trackable
 import com.jakewharton.rxrelay2.BehaviorRelay
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -103,7 +88,6 @@ class PlayerViewModel @Inject constructor(
     private val sleepTimer: SleepTimer,
     private val settings: Settings,
     private val theme: Theme,
-    private val eventHorizon: EventHorizon,
     blazeAdsManager: BlazeAdsManager,
     @ApplicationContext private val context: Context,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -551,24 +535,12 @@ class PlayerViewModel @Inject constructor(
     fun markAsPlayedConfirmed(episode: BaseEpisode, shouldShuffleUpNext: Boolean = false) {
         launch {
             episodeManager.markAsPlayedBlocking(episode, playbackManager, podcastManager, shouldShuffleUpNext)
-            eventHorizon.track(
-                EpisodeMarkedAsPlayedEvent(
-                    episodeUuid = episode.uuid,
-                    source = source.analyticsValue,
-                ),
-            )
         }
     }
 
     fun archiveConfirmed(episode: PodcastEpisode) {
         launch {
             episodeManager.archiveBlocking(episode, playbackManager, sync = true, shouldShuffleUpNext = settings.upNextShuffle.value)
-            eventHorizon.track(
-                EpisodeArchivedEvent(
-                    episodeUuid = episode.uuid,
-                    source = source.analyticsValue,
-                ),
-            )
         }
     }
 
@@ -736,21 +708,12 @@ class PlayerViewModel @Inject constructor(
             podcast.overrideGlobalEffects = override
             saveEffects(effects, podcast)
         }
-        trackPlaybackEffectsEvent { sourceView, contentType, settingType ->
-            PlaybackEffectSettingsChangedEvent(
-                source = sourceView.analyticsValue,
-                contentType = contentType,
-                settings = settingType,
-            )
-        }
     }
 
     fun clearUpNext(context: Context, upNextSource: UpNextSource): ClearUpNextDialog {
         val dialog = ClearUpNextDialog(
-            source = upNextSource,
             removeNowPlaying = false,
             playbackManager = playbackManager,
-            eventHorizon = eventHorizon,
             context = context,
         )
         val forceDarkTheme = settings.useDarkUpNextTheme.value && upNextSource != UpNextSource.UP_NEXT_TAB
@@ -765,16 +728,12 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun onNextChapterClick() {
-        eventHorizon.track(PlayerNextChapterTappedEvent(origin = currentChapterOrigin()))
         playbackManager.skipToNextSelectedOrLastChapter()
     }
 
     fun onPreviousChapterClick() {
-        eventHorizon.track(PlayerPreviousChapterTappedEvent(origin = currentChapterOrigin()))
         playbackManager.skipToPreviousSelectedOrLastChapter()
     }
-
-    private fun currentChapterOrigin() = listDataLive.value?.podcastHeader?.chapters?.origin?.toChapterOriginType()
 
     fun onChapterTitleClick(chapter: Chapter) {
         viewModelScope.launch {
@@ -782,48 +741,11 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    fun onPodcastTitleClick(episodeUuid: String, podcastUuid: String?) {
+    fun onPodcastTitleClick(podcastUuid: String?) {
         if (podcastUuid == null) return
-        eventHorizon.track(
-            EpisodeDetailPodcastNameTappedEvent(
-                episodeUuid = episodeUuid,
-                source = EpisodeViewSource.NOW_PLAYING.analyticsValue,
-            ),
-        )
         viewModelScope.launch {
             _navigationState.emit(NavigationState.OpenPodcastPage(podcastUuid, source))
         }
-    }
-
-    fun trackPlaybackEffectsEvent(
-        event: (SourceView, PlaybackContentType, SettingType) -> Trackable,
-    ) {
-        playbackManager.trackPlaybackEvent(SourceView.PLAYER_PLAYBACK_EFFECTS) { source, contentType ->
-            val settingTab = if (effectsLive.value?.podcast?.overrideGlobalEffects == true) {
-                PlaybackEffectsSettingsTab.ThisPodcast
-            } else {
-                PlaybackEffectsSettingsTab.AllPodcasts
-            }
-            event(source, contentType, settingTab.analyticsValue)
-        }
-    }
-
-    fun trackAdImpression(ad: BlazeAd) {
-        eventHorizon.track(
-            BannerAdImpressionEvent(
-                id = ad.id,
-                location = ad.location.analyticsValue,
-            ),
-        )
-    }
-
-    fun trackAdTapped(ad: BlazeAd) {
-        eventHorizon.track(
-            BannerAdTappedEvent(
-                id = ad.id,
-                location = ad.location.analyticsValue,
-            ),
-        )
     }
 
     sealed interface NavigationState {
@@ -840,15 +762,12 @@ class PlayerViewModel @Inject constructor(
 
     enum class PlaybackEffectsSettingsTab(
         @StringRes val labelResId: Int,
-        val analyticsValue: SettingType,
     ) {
         AllPodcasts(
             labelResId = LR.string.podcasts_all,
-            analyticsValue = SettingType.Global,
         ),
         ThisPodcast(
             labelResId = LR.string.podcast_this,
-            analyticsValue = SettingType.Local,
         ),
     }
 }

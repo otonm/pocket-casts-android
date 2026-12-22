@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,14 +66,6 @@ fun ShelfRearrangeActionsPage(
 
     LaunchedEffect(shelfItemsState.shelfItems, episode?.uuid) {
         shelfViewModel.setData(shelfItemsState.shelfItems, episode)
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            if (shelfViewModel.uiState.value.isEditable) {
-                shelfViewModel.onDismiss()
-            }
-        }
     }
 }
 

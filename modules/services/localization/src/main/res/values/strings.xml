@@ -2011,6 +2011,27 @@
     <string name="settings_about_share_with_friends">Share with friends</string>
     <string name="settings_about_share_with_friends_message">Hey! Here is a link to download the Pocket Casts app. I\'m really enjoying it and thought you might too. \nhttps://www.pocketcasts.com</string>
     <string name="settings_about_rate_us">Rate us</string>
+    <string name="settings_about_check_for_updates">Check for updates</string>
+    <string name="settings_about_checking_for_updates">Checking for updates…</string>
+    <string name="settings_about_update_available">Update available</string>
+    <string name="settings_about_update_available_message">Pocket Casts %1$s is available. Would you like to download it?</string>
+    <string name="settings_about_downloading">Downloading… %1$d%%</string>
+    <string name="settings_about_up_to_date">You\'re up to date</string>
+    <string name="settings_about_update_error">Couldn\'t check for updates</string>
+    <string name="settings_about_download_failed">Couldn\'t download the update</string>
+    <string name="settings_about_install">Install</string>
+    <string name="update_notification_message">Pocket Casts %1$s is available.</string>
+    <string name="settings_title_update">Update</string>
+    <string name="settings_update_interval">Update interval</string>
+    <string name="settings_update_interval_daily">Daily</string>
+    <string name="settings_update_interval_weekly">Weekly</string>
+    <string name="settings_update_interval_monthly">Monthly</string>
+    <string name="settings_update_interval_never">Never</string>
+    <string name="settings_update_notify">Notify about updates</string>
+    <string name="settings_update_permission_required">Permission required</string>
+    <string name="settings_update_permission_message">Allow Pocket Casts to install unknown apps, then tap Install to continue.</string>
+    <string name="settings_upstream_update_available">Upstream update available</string>
+    <string name="update_upstream_notification_message">Automattic released %1$s — sync the fork (docs/upstream-sync.md).</string>
     <string name="settings_about_instagram">Instagram</string>
     <string name="settings_about_x" translatable="false">X</string>
     <string name="settings_about_work_with_us">Work with us</string>

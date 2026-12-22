@@ -19,10 +19,6 @@ import au.com.shiftyjelly.pocketcasts.utils.Gravatar
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.toDurationFromNow
-import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.NewsletterOptInChangedEvent
-import com.automattic.eventhorizon.NewsletterSourceType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -42,8 +38,6 @@ class AccountDetailsViewModel @Inject constructor(
     private val paymentClient: PaymentClient,
     private val syncManager: SyncManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
-    private val crashLogging: CrashLogging,
 ) : ViewModel() {
     internal val deleteAccountState = MutableStateFlow<DeleteAccountState>(DeleteAccountState.Empty)
     internal val signInState = userManager.getSignInState()
@@ -186,7 +180,6 @@ class AccountDetailsViewModel @Inject constructor(
     private fun deleteAccountError(throwable: Throwable) {
         deleteAccountState.value = DeleteAccountState.Failure(message = null)
         Timber.e(throwable)
-        crashLogging.sendReport(throwable, message = "Delete account failed")
     }
 
     fun clearDeleteAccountState() {
@@ -194,12 +187,6 @@ class AccountDetailsViewModel @Inject constructor(
     }
 
     fun updateNewsletter(isChecked: Boolean) {
-        eventHorizon.track(
-            NewsletterOptInChangedEvent(
-                source = NewsletterSourceType.Profile,
-                enabled = isChecked,
-            ),
-        )
         settings.marketingOptIn.set(isChecked, updateModifiedAt = true)
     }
 }

@@ -11,8 +11,6 @@ import au.com.shiftyjelly.pocketcasts.images.icons.StarHalf
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastRatings
 import au.com.shiftyjelly.pocketcasts.podcasts.view.components.ratings.GiveRatingFragment
 import au.com.shiftyjelly.pocketcasts.repositories.ratings.RatingsManager
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.RatingStarsTappedEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -31,7 +29,6 @@ private const val MAX_STARS = 5
 @HiltViewModel
 class PodcastRatingsViewModel @Inject constructor(
     private val ratingsManager: RatingsManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel(),
     CoroutineScope {
     override val coroutineContext: CoroutineContext
@@ -65,11 +62,6 @@ class PodcastRatingsViewModel @Inject constructor(
         podcastUuid: String,
         fragmentManager: FragmentManager,
     ) {
-        eventHorizon.track(
-            RatingStarsTappedEvent(
-                uuid = podcastUuid,
-            ),
-        )
         val fragment = GiveRatingFragment.newInstance(podcastUuid)
         fragment.show(fragmentManager, "give_rating")
     }

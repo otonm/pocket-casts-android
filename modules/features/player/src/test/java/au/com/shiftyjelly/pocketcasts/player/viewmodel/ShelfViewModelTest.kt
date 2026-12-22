@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.player.viewmodel
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.models.converter.SafeDate
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfViewModel.Companion.ERROR_MINIMUM_SHELF_ITEMS
@@ -15,9 +14,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlayerShelfOverflowMenuRearrangeActionMovedEvent
-import com.automattic.eventhorizon.ShelfActionSourceType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -53,8 +49,6 @@ class ShelfViewModelTest {
 
     @Mock
     private lateinit var settings: Settings
-
-    private val eventSink = TestEventSink()
 
     private lateinit var shelfViewModel: ShelfViewModel
 
@@ -153,66 +147,6 @@ class ShelfViewModelTest {
 
         assertEquals(ShelfViewModel.shortcutTitle, shelfViewModel.uiState.value.shelfRowItems[0])
         assertEquals(ShelfViewModel.moreActionsTitle, shelfViewModel.uiState.value.shelfRowItems[5])
-    }
-
-    @Test
-    fun `given valid positions, when item moved from shelf to overflow section, then rearrange action is properly tracked`() = runTest {
-        moveShelfItem(3, 6)
-
-        assertEquals(
-            PlayerShelfOverflowMenuRearrangeActionMovedEvent(
-                action = ShelfItem.entries[2].analyticsValue,
-                position = 0,
-                movedFrom = ShelfActionSourceType.Shelf,
-                movedTo = ShelfActionSourceType.OverflowMenu,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `given valid positions, when item moved from overflow to shelf section, then rearrange action is properly tracked`() = runTest {
-        moveShelfItem(6, 3)
-
-        assertEquals(
-            PlayerShelfOverflowMenuRearrangeActionMovedEvent(
-                action = ShelfItem.entries[4].analyticsValue,
-                position = 2,
-                movedFrom = ShelfActionSourceType.OverflowMenu,
-                movedTo = ShelfActionSourceType.Shelf,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `given valid positions, when item moved from shelf to shelf section, then rearrange action is properly tracked`() = runTest {
-        moveShelfItem(1, 2)
-
-        assertEquals(
-            PlayerShelfOverflowMenuRearrangeActionMovedEvent(
-                action = ShelfItem.entries[0].analyticsValue,
-                position = 1,
-                movedFrom = ShelfActionSourceType.Shelf,
-                movedTo = ShelfActionSourceType.Shelf,
-            ),
-            eventSink.pollEvent(),
-        )
-    }
-
-    @Test
-    fun `given valid positions, when item moved from overflow to overflow section, then rearrange action is properly tracked`() = runTest {
-        moveShelfItem(6, 7)
-
-        assertEquals(
-            PlayerShelfOverflowMenuRearrangeActionMovedEvent(
-                action = ShelfItem.entries[4].analyticsValue,
-                position = 1,
-                movedFrom = ShelfActionSourceType.OverflowMenu,
-                movedTo = ShelfActionSourceType.OverflowMenu,
-            ),
-            eventSink.pollEvent(),
-        )
     }
 
     @Test
@@ -328,7 +262,6 @@ class ShelfViewModelTest {
             episodeId = episodeId,
             isEditable = isEditable,
             transcriptManager = transcriptManager,
-            eventHorizon = EventHorizon(eventSink),
             settings = settings,
         )
     }

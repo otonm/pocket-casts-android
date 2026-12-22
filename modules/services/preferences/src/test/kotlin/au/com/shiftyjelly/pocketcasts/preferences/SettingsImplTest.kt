@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.preferences
 
 import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
@@ -12,7 +11,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -36,7 +34,6 @@ class SettingsImplTest {
         sharedPreferences = publicPrefs,
         privatePreferences = privatePrefs,
         context = RuntimeEnvironment.getApplication(),
-        firebaseRemoteConfig = mock<FirebaseRemoteConfig>(),
         moshi = Moshi.Builder()
             .add(
                 Instant::class.java,
@@ -62,19 +59,6 @@ class SettingsImplTest {
         assertFalse(publicPrefs.contains("hideNotificationOnPauseModifiedAt"))
         assertFalse(publicPrefs.contains("SomeOtherKey"))
         assertFalse(privatePrefs.contains("SomePrivateKey"))
-    }
-
-    @Test
-    fun `clearUserPreferences keeps the analytics consent preferences`() {
-        settings.collectAnalytics.set(false, updateModifiedAt = false)
-        settings.sendCrashReports.set(false, updateModifiedAt = false)
-        settings.linkCrashReportsToUser.set(true, updateModifiedAt = false)
-
-        settings.clearUserPreferences()
-
-        assertFalse(settings.collectAnalytics.value)
-        assertFalse(settings.sendCrashReports.value)
-        assertTrue(settings.linkCrashReportsToUser.value)
     }
 
     @Test

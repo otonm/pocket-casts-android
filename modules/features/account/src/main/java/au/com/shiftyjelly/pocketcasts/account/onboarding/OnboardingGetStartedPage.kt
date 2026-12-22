@@ -48,7 +48,6 @@ import au.com.shiftyjelly.pocketcasts.account.viewmodel.GoogleSignInState
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingLoginOrSignUpViewModel
 import au.com.shiftyjelly.pocketcasts.account.viewmodel.OnboardingLoginOrSignUpViewModel.UiState
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
-import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationIconButton
 import au.com.shiftyjelly.pocketcasts.compose.bars.SystemBarsStyles
@@ -72,19 +71,13 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
 fun OnboardingGetStartedPage(
-    flow: OnboardingFlow,
     onGetStartedClick: () -> Unit,
     onLoginClick: () -> Unit,
     onUpdateSystemBars: (SystemBarsStyles) -> Unit,
     modifier: Modifier = Modifier,
     displayTheme: Theme.ThemeType = Theme.ThemeType.LIGHT,
-    viewModel: OnboardingLoginOrSignUpViewModel = hiltViewModel(),
 ) {
     val pocketCastsTheme = MaterialTheme.theme
-
-    CallOnce {
-        viewModel.onShown(flow)
-    }
 
     LaunchedEffect(onUpdateSystemBars) {
         val statusBar = SystemBarStyle.custom(pocketCastsTheme.colors.primaryUi01.copy(alpha = 0.9f), displayTheme.darkTheme)
@@ -127,23 +120,14 @@ internal fun OnboardingLoginOrSignUpPage(
 ) {
     val pocketCastsTheme = MaterialTheme.theme
 
-    CallOnce {
-        viewModel.onShown(flow)
-    }
-
     LaunchedEffect(onUpdateSystemBars) {
         val statusBar = SystemBarStyle.custom(pocketCastsTheme.colors.primaryUi01.copy(alpha = 0.9f), theme.darkTheme)
         val navigationBar = SystemBarStyle.transparent { theme.darkTheme }
         onUpdateSystemBars(SystemBarsStyles(statusBar, navigationBar))
     }
 
-    val onNavigationClick = {
-        viewModel.onDismiss(flow)
-        onDismiss()
-    }
-
     BackHandler {
-        onNavigationClick()
+        onDismiss()
     }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -152,16 +136,10 @@ internal fun OnboardingLoginOrSignUpPage(
         state = state,
         flow = flow,
         showContinueWithGoogleButton = viewModel.showContinueWithGoogleButton,
-        onSignUpClick = {
-            viewModel.onSignUpClicked(flow)
-            onSignUpClick()
-        },
-        onLoginClick = {
-            viewModel.onLoginClicked(flow)
-            onLoginClick()
-        },
+        onSignUpClick = onSignUpClick,
+        onLoginClick = onLoginClick,
         onContinueWithGoogleComplete = onContinueWithGoogleComplete,
-        onNavigationClick = onNavigationClick,
+        onNavigationClick = onDismiss,
         modifier = modifier,
     )
 }

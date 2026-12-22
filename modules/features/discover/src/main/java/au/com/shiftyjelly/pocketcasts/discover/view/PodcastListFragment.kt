@@ -14,7 +14,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.discover.R
 import au.com.shiftyjelly.pocketcasts.discover.databinding.PodcastListFragmentBinding
 import au.com.shiftyjelly.pocketcasts.discover.viewmodel.PodcastListViewState
@@ -27,9 +26,8 @@ import au.com.shiftyjelly.pocketcasts.servers.model.ListFeed
 import au.com.shiftyjelly.pocketcasts.servers.model.ListType
 import au.com.shiftyjelly.pocketcasts.servers.model.NetworkLoadableList
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.helper.NavigationIcon.BackArrow
-import com.automattic.eventhorizon.DiscoverListImpressionEvent
-import com.automattic.eventhorizon.DiscoverListPodcastTappedEvent
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -47,13 +45,6 @@ class PodcastListFragment : PodcastGridListFragment() {
     }
 
     private val onPromotionClick: (DiscoverPromotion) -> Unit = { promotion ->
-        eventHorizon.track(
-            DiscoverListPodcastTappedEvent(
-                listId = promotion.promotionUuid,
-                podcastUuid = promotion.podcastUuid,
-            ),
-        )
-
         val sourceView = when (expandedStyle) {
             is ExpandedStyle.RankedList -> SourceView.DISCOVER_RANKED_LIST
             is ExpandedStyle.PlainList -> SourceView.DISCOVER_PLAIN_LIST
@@ -65,7 +56,6 @@ class PodcastListFragment : PodcastGridListFragment() {
 
     lateinit var adapter: ListAdapter<Any, RecyclerView.ViewHolder>
 
-    private var analyticsImpressionSent = false
     private var binding: PodcastListFragmentBinding? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -100,8 +90,6 @@ class PodcastListFragment : PodcastGridListFragment() {
     private fun createLoadedView(state: PodcastListViewState.ListLoaded) {
         val binding = binding ?: return
 
-        trackImpression(impressionId = state.feed.promotion?.promotionUuid ?: listUuid)
-
         binding.toolbar.menu.findItem(R.id.share_list)?.isVisible = curated && listType is ListType.PodcastList
 
         if (displayStyle is DisplayStyle.CollectionList && (expandedStyle is ExpandedStyle.PlainList || expandedStyle is ExpandedStyle.DescriptiveList)) {
@@ -119,18 +107,6 @@ class PodcastListFragment : PodcastGridListFragment() {
         state.feed.tintColors?.tintColorInt(theme.isDarkTheme)?.let { tintColor ->
             (adapter as? PlainListAdapter)?.listTintColor = tintColor
         }
-    }
-
-    private fun trackImpression(impressionId: String?) {
-        if (analyticsImpressionSent || impressionId == null) {
-            return
-        }
-        eventHorizon.track(
-            DiscoverListImpressionEvent(
-                listId = impressionId,
-            ),
-        )
-        analyticsImpressionSent = true
     }
 
     private fun createCollectionView(feed: ListFeed) {

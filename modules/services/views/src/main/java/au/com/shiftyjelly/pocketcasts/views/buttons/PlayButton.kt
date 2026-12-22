@@ -7,37 +7,27 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.PopupMenu
 import androidx.annotation.ColorInt
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
-import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.component.ProgressCircleView
 import au.com.shiftyjelly.pocketcasts.views.extensions.inflate
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
-import com.automattic.eventhorizon.DiscoverListEpisodePlayEvent
-import com.automattic.eventhorizon.EventHorizon
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import au.com.shiftyjelly.pocketcasts.ui.R as UR
 
-@AndroidEntryPoint
 class PlayButton @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0,
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
-    @Inject lateinit var eventHorizon: EventHorizon
-
     var listener: OnClickListener? = null
 
     private var buttonType: PlayButtonType = PlayButtonType.PLAY
     private var episodeUuid: String? = null
-    private var podcastUuid: String? = null
     private var buttonColor: Int? = null
-    private var fromListUuid: String? = null
     private var playedUpToMs: Int? = null
     private var episodeStatus: EpisodeDownloadStatus = EpisodeDownloadStatus.DownloadNotRequested
     private val progressCircle: ProgressCircleView
@@ -75,16 +65,6 @@ class PlayButton @JvmOverloads constructor(
         val episodeUuid = episodeUuid ?: return
         when (buttonType) {
             PlayButtonType.PLAY -> {
-                val currentFromListUuid = fromListUuid
-                val currentPodcastUuid = podcastUuid
-                if (currentFromListUuid != null && currentPodcastUuid != null) {
-                    eventHorizon.track(
-                        DiscoverListEpisodePlayEvent(
-                            listId = currentFromListUuid,
-                            podcastUuid = currentPodcastUuid,
-                        ),
-                    )
-                }
                 listener?.onPlayClicked(episodeUuid)
                 UiUtil.hideKeyboard(this)
             }
@@ -134,10 +114,6 @@ class PlayButton @JvmOverloads constructor(
         this.buttonType = buttonType
         this.episodeUuid = episode.uuid
         this.playedUpToMs = episode.playedUpToMs
-        if (episode is PodcastEpisode) {
-            this.podcastUuid = episode.podcastUuid
-            this.fromListUuid = fromListUuid
-        }
         this.episodeStatus = episode.downloadStatus
         val buttonColor = when (buttonType) {
             PlayButtonType.PLAYED -> context.getThemeColor(UR.attr.primary_icon_02)

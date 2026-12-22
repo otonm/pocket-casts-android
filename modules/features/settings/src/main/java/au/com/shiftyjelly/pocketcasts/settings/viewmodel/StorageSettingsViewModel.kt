@@ -15,13 +15,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.file.StorageException
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.utils.FileUtilWrapper
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsStorageBackgroundRefreshToggledEvent
-import com.automattic.eventhorizon.SettingsStorageClearDownloadCacheEvent
-import com.automattic.eventhorizon.SettingsStorageLocationEvent
-import com.automattic.eventhorizon.SettingsStorageSetFolderLocationEvent
-import com.automattic.eventhorizon.SettingsStorageShownEvent
-import com.automattic.eventhorizon.SettingsStorageWarnBeforeUsingDataToggledEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -41,7 +34,6 @@ class StorageSettingsViewModel @Inject constructor(
     private val fileStorage: FileStorage,
     private val fileUtil: FileUtilWrapper,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(initState())
@@ -112,11 +104,6 @@ class StorageSettingsViewModel @Inject constructor(
             summary = storageChoiceSummary,
             onStateChange = { folderLocation ->
                 onStorageChoiceChange(folderLocation.filePath)
-                eventHorizon.track(
-                    SettingsStorageLocationEvent(
-                        location = folderLocation.analyticsLabel,
-                    ),
-                )
             },
         ),
         storageFolderState = State.StorageFolderState(
@@ -124,7 +111,6 @@ class StorageSettingsViewModel @Inject constructor(
             summary = storageFolderSummary,
             onStateChange = {
                 onStorageFolderChange(it)
-                eventHorizon.track(SettingsStorageSetFolderLocationEvent)
             },
         ),
         backgroundRefreshState = State.BackgroundRefreshState(
@@ -132,22 +118,12 @@ class StorageSettingsViewModel @Inject constructor(
             isChecked = settings.backgroundRefreshPodcasts.value,
             onCheckedChange = {
                 onBackgroundRefreshCheckedChange(it)
-                eventHorizon.track(
-                    SettingsStorageBackgroundRefreshToggledEvent(
-                        enabled = it,
-                    ),
-                )
             },
         ),
         storageDataWarningState = State.StorageDataWarningState(
             isChecked = settings.warnOnMeteredNetwork.value,
             onCheckedChange = {
                 onStorageDataWarningCheckedChange(it)
-                eventHorizon.track(
-                    SettingsStorageWarnBeforeUsingDataToggledEvent(
-                        enabled = it,
-                    ),
-                )
             },
         ),
     )
@@ -162,7 +138,6 @@ class StorageSettingsViewModel @Inject constructor(
             fileUtil.deleteDirectoryContents(tempPath.absolutePath)
             mutableSnackbarMessage.emit(LR.string.settings_storage_clear_cache)
         }
-        eventHorizon.track(SettingsStorageClearDownloadCacheEvent)
     }
 
     fun fixDownloadedFiles() {
@@ -430,10 +405,6 @@ class StorageSettingsViewModel @Inject constructor(
             )
         },
     )
-
-    fun onShown() {
-        eventHorizon.track(SettingsStorageShownEvent)
-    }
 
     data class State(
         val downloadedFilesState: DownloadedFilesState,

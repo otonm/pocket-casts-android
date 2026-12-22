@@ -54,8 +54,6 @@ class ChangePwdFragment : BaseFragment() {
                 onSuccess = {
                     doneViewModel.setChangedPasswordState(detail = getString(LR.string.profile_password_changed_successful))
 
-                    doneViewModel.trackShown(AccountActivity.AccountUpdatedSource.CHANGE_PASSWORD)
-
                     val fragment = ChangeDoneFragment.newInstance(closeParent = true)
                     (activity as FragmentHostListener).addFragment(fragment)
                 },

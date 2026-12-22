@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.ui
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.localization.R
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -20,7 +19,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.ui.MainActivityViewModel.NavigationState
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBookmarksHelper
-import com.automattic.eventhorizon.EventHorizon
 import io.reactivex.Flowable
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -294,7 +292,6 @@ class MainActivityViewModelTest {
             multiSelectBookmarksHelper = multiSelectBookmarksHelper,
             podcastManager = podcastManager,
             bookmarkManager = bookmarkManager,
-            eventHorizon = EventHorizon(TestEventSink()),
             whatsNewManager = whatsNewManager,
         )
     }

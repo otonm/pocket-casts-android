@@ -4,7 +4,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionOffer
 import au.com.shiftyjelly.pocketcasts.payment.mock.MockBillingSettings
 import au.com.shiftyjelly.pocketcasts.payment.mock.MockPurchaseOutcome
@@ -19,7 +18,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.SuggestedFoldersManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
-import com.automattic.android.tracks.crashlogging.CrashLogging
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.google.android.play.core.ktx.requestReview
 import com.google.android.play.core.review.testing.FakeReviewManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,7 +46,6 @@ class DeveloperViewModel
     private val suggestedFoldersManager: SuggestedFoldersManager,
     private val settings: Settings,
     @ApplicationContext private val context: Context,
-    private val crashLogging: CrashLogging,
     private val appReviewManagerImpl: AppReviewManagerImpl,
     private val whatsNewManager: WhatsNewManager,
     private val mockBillingSettings: MockBillingSettings,
@@ -187,11 +185,6 @@ class DeveloperViewModel
     fun resetEoYModalProfileBadge() {
         settings.setEndOfYearShowBadge2025(true)
         settings.setEndOfYearShowModal(true)
-    }
-
-    fun onSendCrash(crashMessage: String) {
-        crashLogging.sendReport(Exception(crashMessage))
-        Timber.d("Test crash message: \"$crashMessage\"")
     }
 
     fun resetSuggestedFoldersSuggestion() {

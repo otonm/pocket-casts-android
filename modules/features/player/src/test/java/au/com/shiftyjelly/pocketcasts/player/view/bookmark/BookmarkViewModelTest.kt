@@ -2,12 +2,9 @@ package au.com.shiftyjelly.pocketcasts.player.view.bookmark
 
 import android.content.Context
 import androidx.compose.ui.text.input.TextFieldValue
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
-import au.com.shiftyjelly.pocketcasts.analytics.testing.TestEventSink
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
-import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkGenerationAnalytics
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkSuggestion
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.TitleGeneration
@@ -19,21 +16,12 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.BookmarkEditFormDismissedEvent
-import com.automattic.eventhorizon.BookmarkEditFormShownEvent
-import com.automattic.eventhorizon.BookmarkEditFormSubmittedEvent
-import com.automattic.eventhorizon.BookmarkTitleSourceType
-import com.automattic.eventhorizon.BookmarkTitleSuggestionTappedEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SourceViewType
 import java.util.Date
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -68,9 +56,7 @@ class BookmarkViewModelTest {
     private val context = mock<Context> {
         on { getString(LR.string.bookmark) } doReturn "Bookmark"
     }
-    private val eventSink = TestEventSink()
-    private val bookmarkGenerationAnalytics = mock<BookmarkGenerationAnalytics>()
-    private val viewModel = BookmarkViewModel(episodeManager, userEpisodeManager, bookmarkManager, transcriptManager, showNotesManager, EventHorizon(eventSink), bookmarkGenerationAnalytics, context)
+    private val viewModel = BookmarkViewModel(episodeManager, userEpisodeManager, bookmarkManager, transcriptManager, showNotesManager, context)
 
     private val episodeUuid = "episode-id"
     private val timeSecs = 120
@@ -89,49 +75,14 @@ class BookmarkViewModelTest {
     }
 
     @Test
-    fun `edit form events use the source the sheet was opened from`() = runTest {
-        viewModel.load(arguments.copy(source = SourceView.TRANSCRIPT))
-
-        val event = eventSink.pollEvent()
-        assertTrue(event is BookmarkEditFormShownEvent)
-        assertEquals(SourceViewType.Transcript, (event as BookmarkEditFormShownEvent).source)
-    }
-
-    @Test
-    fun `shown event carries the episode and podcast of the bookmark`() = runTest {
-        whenever(episodeManager.findEpisodeByUuid(episodeUuid))
-            .thenReturn(PodcastEpisode(uuid = episodeUuid, podcastUuid = "podcast-id", publishedDate = Date()))
-
+    fun `does not suggest a bookmark when the episode is missing`() = runTest {
         viewModel.load(arguments)
 
-        val event = eventSink.pollEvent() as BookmarkEditFormShownEvent
-        assertEquals(true, event.isNewBookmark)
-        assertEquals(episodeUuid, event.episodeUuid)
-        assertEquals("podcast-id", event.podcastUuid)
-    }
-
-    @Test
-    fun `shown event is tracked once when load is called again`() = runTest {
-        viewModel.load(arguments)
-        viewModel.load(arguments)
-
-        assertTrue(eventSink.pollEvent() is BookmarkEditFormShownEvent)
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `shown event is tracked when the episode is missing`() = runTest {
-        viewModel.load(arguments)
-
-        val event = eventSink.pollEvent() as BookmarkEditFormShownEvent
-        assertEquals(true, event.isNewBookmark)
-        assertEquals(episodeUuid, event.episodeUuid)
-        assertEquals(null, event.podcastUuid)
         verify(bookmarkManager, never()).suggestBookmark(any(), any())
     }
 
     @Test
-    fun `shown event reports an existing bookmark found at the episode time as not new`() = runTest {
+    fun `an existing bookmark found at the episode time is not new`() = runTest {
         val episode = PodcastEpisode(uuid = episodeUuid, podcastUuid = "podcast-id", publishedDate = Date())
         whenever(episodeManager.findEpisodeByUuid(episodeUuid)).thenReturn(episode)
         whenever(bookmarkManager.findByEpisodeTime(episode, timeSecs))
@@ -139,78 +90,16 @@ class BookmarkViewModelTest {
 
         viewModel.load(arguments)
 
-        val event = eventSink.pollEvent() as BookmarkEditFormShownEvent
-        assertEquals(false, event.isNewBookmark)
-        assertEquals("podcast-id", event.podcastUuid)
+        assertFalse(viewModel.uiState.value.isNewBookmark)
     }
 
     @Test
-    fun `dismissing before the sheet loads tracks nothing`() = runTest {
-        viewModel.onClose()
-
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `dismissed event carries the episode and podcast of the bookmark`() = runTest {
-        whenever(bookmarkManager.findBookmark("existing-id"))
-            .thenReturn(Bookmark(uuid = "existing-id", episodeUuid = episodeUuid, podcastUuid = "podcast-id", title = "Mine"))
-        viewModel.load(arguments.copy(bookmarkUuid = "existing-id"))
-        eventSink.skipEvent()
-
-        viewModel.onClose()
-
-        val event = eventSink.pollEvent() as BookmarkEditFormDismissedEvent
-        assertEquals(false, event.isNewBookmark)
-        assertEquals(episodeUuid, event.episodeUuid)
-        assertEquals("podcast-id", event.podcastUuid)
-    }
-
-    @Test
-    fun `dismissing while the sheet is loading tracks shown before dismissed`() = runTest {
-        whenever(episodeManager.findEpisodeByUuid(episodeUuid)).doSuspendableAnswer { awaitCancellation() }
+    fun `tapping the suggested title applies the title`() = runTest {
         viewModel.load(arguments)
-
-        viewModel.onClose()
-
-        assertTrue(eventSink.pollEvent() is BookmarkEditFormShownEvent)
-        assertTrue(eventSink.pollEvent() is BookmarkEditFormDismissedEvent)
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `passage editor dismissal is ignored before the view model is loaded`() = runTest {
-        viewModel.onPassageEditorDismissed("new passage")
-
-        assertTrue(eventSink.isEmpty())
-    }
-
-    @Test
-    fun `tapping the suggested title tracks it and applies the title`() = runTest {
-        viewModel.load(arguments)
-        eventSink.skipEvent()
 
         viewModel.onSuggestionTapped("A great moment")
 
         assertEquals("A great moment", viewModel.uiState.value.title.text)
-        assertTrue(eventSink.pollEvent() is BookmarkTitleSuggestionTappedEvent)
-    }
-
-    @Test
-    fun `submitting reports whether a passage was saved and changed`() = runTest {
-        whenever(episodeManager.findEpisodeByUuid(episodeUuid))
-            .thenReturn(PodcastEpisode(uuid = episodeUuid, podcastUuid = "podcast-id", publishedDate = Date()))
-        viewModel.load(arguments)
-        eventSink.skipEvent()
-        viewModel.onPassageEdited("a chosen passage", 3)
-
-        viewModel.onSubmitBookmark()
-
-        val event = eventSink.pollEvent() as BookmarkEditFormSubmittedEvent
-        assertEquals(true, event.hasPassage)
-        assertEquals(true, event.passageChanged)
-        assertEquals(episodeUuid, event.episodeUuid)
-        assertEquals("podcast-id", event.podcastUuid)
     }
 
     @Test
@@ -388,7 +277,7 @@ class BookmarkViewModelTest {
         stubNewBookmark()
         whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs)).thenReturn(suggestion)
         whenever(episodeManager.findByUuid(episodeUuid)).thenReturn(PodcastEpisode(uuid = episodeUuid, publishedDate = Date()))
-        whenever(bookmarkManager.add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
+        whenever(bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
 
         viewModel.load(arguments)
         val saved = CompletableDeferred<Unit>()
@@ -399,7 +288,6 @@ class BookmarkViewModelTest {
             episode = any(),
             timeSecs = eq(timeSecs),
             title = eq("A great moment"),
-            creationSource = any(),
             addedAt = any(),
             passage = eq("the passage"),
             passageLocation = eq(5),
@@ -414,7 +302,7 @@ class BookmarkViewModelTest {
         val gate = CompletableDeferred<BookmarkSuggestion?>()
         doSuspendableAnswer { gate.await() }.whenever(bookmarkManager).suggestBookmark(episodeUuid, timeSecs)
         whenever(episodeManager.findByUuid(episodeUuid)).thenReturn(PodcastEpisode(uuid = episodeUuid, publishedDate = Date()))
-        whenever(bookmarkManager.add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
+        whenever(bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
 
         viewModel.load(arguments)
         val saved = CompletableDeferred<Unit>()
@@ -425,7 +313,6 @@ class BookmarkViewModelTest {
             episode = any(),
             timeSecs = eq(timeSecs),
             title = any(),
-            creationSource = any(),
             addedAt = any(),
             passage = isNull(),
             passageLocation = isNull(),
@@ -440,7 +327,7 @@ class BookmarkViewModelTest {
         val gate = CompletableDeferred<BookmarkSuggestion?>()
         doSuspendableAnswer { gate.await() }.whenever(bookmarkManager).suggestBookmark(episodeUuid, timeSecs)
         whenever(episodeManager.findByUuid(episodeUuid)).thenReturn(PodcastEpisode(uuid = episodeUuid, publishedDate = Date()))
-        whenever(bookmarkManager.add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
+        whenever(bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
 
         viewModel.load(arguments)
         viewModel.changeTitle(TextFieldValue("My title"))
@@ -467,7 +354,7 @@ class BookmarkViewModelTest {
         stubNewBookmark()
         whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs)).thenReturn(null)
         whenever(episodeManager.findByUuid(episodeUuid)).thenReturn(PodcastEpisode(uuid = episodeUuid, publishedDate = Date()))
-        whenever(bookmarkManager.add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
+        whenever(bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
 
         viewModel.load(arguments)
         viewModel.changeTitle(TextFieldValue("   "))
@@ -479,7 +366,6 @@ class BookmarkViewModelTest {
             episode = any(),
             timeSecs = eq(timeSecs),
             title = eq("Bookmark"),
-            creationSource = any(),
             addedAt = any(),
             passage = isNull(),
             passageLocation = isNull(),
@@ -511,7 +397,7 @@ class BookmarkViewModelTest {
         stubNewBookmark()
         whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs)).thenReturn(suggestion)
         whenever(episodeManager.findByUuid(episodeUuid)).thenReturn(PodcastEpisode(uuid = episodeUuid, publishedDate = Date()))
-        whenever(bookmarkManager.add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
+        whenever(bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Bookmark(uuid = "new-id"))
 
         viewModel.load(arguments)
         viewModel.onPassageEdited("a hand-picked passage", 9)
@@ -523,7 +409,6 @@ class BookmarkViewModelTest {
             episode = any(),
             timeSecs = eq(timeSecs),
             title = any(),
-            creationSource = any(),
             addedAt = any(),
             passage = eq("a hand-picked passage"),
             passageLocation = eq(9),
@@ -542,147 +427,6 @@ class BookmarkViewModelTest {
         saved.await()
 
         verify(bookmarkManager).updatePassage("existing-id", "a hand-picked passage", 9, null)
-    }
-
-    @Test
-    fun `reports a generated title saved unchanged as suggested`() = runTest {
-        stubNewBookmark()
-        whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs)).thenReturn(suggestion)
-        viewModel.load(arguments)
-
-        assertEquals(BookmarkTitleSourceType.Suggested, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a changed generated title as edited`() = runTest {
-        stubNewBookmark()
-        whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs)).thenReturn(suggestion)
-        viewModel.load(arguments)
-        viewModel.changeTitle(TextFieldValue("A great moment, really"))
-
-        assertEquals(BookmarkTitleSourceType.Edited, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a cleared generated title as edited`() = runTest {
-        stubNewBookmark()
-        whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs)).thenReturn(suggestion)
-        viewModel.load(arguments)
-        viewModel.changeTitle(TextFieldValue(""))
-
-        assertEquals(BookmarkTitleSourceType.Edited, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a typed title kept over an offered suggestion as manual`() = runTest {
-        stubNewBookmark()
-        val gate = CompletableDeferred<BookmarkSuggestion?>()
-        doSuspendableAnswer { gate.await() }.whenever(bookmarkManager).suggestBookmark(episodeUuid, timeSecs)
-        viewModel.load(arguments)
-        viewModel.changeTitle(TextFieldValue("My own title"))
-        gate.complete(suggestion)
-
-        assertEquals(BookmarkTitleSourceType.Manual, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a changed tapped suggestion as edited`() = runTest {
-        stubNewBookmark()
-        val gate = CompletableDeferred<BookmarkSuggestion?>()
-        doSuspendableAnswer { gate.await() }.whenever(bookmarkManager).suggestBookmark(episodeUuid, timeSecs)
-        viewModel.load(arguments)
-        viewModel.changeTitle(TextFieldValue("My own title"))
-        gate.complete(suggestion)
-        val offered = viewModel.uiState.value.titleSuggestion as BookmarkViewModel.TitleSuggestion.Available
-        viewModel.onSuggestionTapped(offered.title)
-        viewModel.changeTitle(TextFieldValue("${offered.title} and more"))
-
-        assertEquals(BookmarkTitleSourceType.Edited, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a tapped suggestion as suggested`() = runTest {
-        stubNewBookmark()
-        val gate = CompletableDeferred<BookmarkSuggestion?>()
-        doSuspendableAnswer { gate.await() }.whenever(bookmarkManager).suggestBookmark(episodeUuid, timeSecs)
-        viewModel.load(arguments)
-        viewModel.changeTitle(TextFieldValue("My own title"))
-        gate.complete(suggestion)
-        val offered = viewModel.uiState.value.titleSuggestion as BookmarkViewModel.TitleSuggestion.Available
-        viewModel.onSuggestionTapped(offered.title)
-
-        assertEquals(BookmarkTitleSourceType.Suggested, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a transcript bookmark's generated title saved unchanged as suggested`() = runTest {
-        whenever(bookmarkManager.findBookmark("new-id")).thenReturn(Bookmark(uuid = "new-id", title = "Bookmark", passage = "a captured passage"))
-        whenever(bookmarkManager.suggestTitle("a captured passage")).thenReturn(TitleGeneration("A great moment", 0, null))
-        viewModel.load(newBookmarkArguments("new-id"))
-
-        assertEquals(BookmarkTitleSourceType.Suggested, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports the first-words title saved unchanged as fallback`() = runTest {
-        stubNewBookmark()
-        whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs))
-            .thenReturn(suggestion.copy(passage = "one two three four five six seven", generation = failedGeneration))
-        viewModel.load(arguments)
-
-        assertEquals(BookmarkTitleSourceType.Fallback, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a changed first-words title as manual`() = runTest {
-        stubNewBookmark()
-        whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs))
-            .thenReturn(suggestion.copy(passage = "one two three four five six seven", generation = failedGeneration))
-        viewModel.load(arguments)
-        viewModel.changeTitle(TextFieldValue("My own title"))
-
-        assertEquals(BookmarkTitleSourceType.Manual, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a title without any suggestion as manual`() = runTest {
-        stubNewBookmark()
-        whenever(bookmarkManager.suggestBookmark(episodeUuid, timeSecs)).thenReturn(null)
-        viewModel.load(arguments)
-
-        assertEquals(BookmarkTitleSourceType.Manual, submittedTitleSource())
-    }
-
-    @Test
-    fun `reports a title submitted while the suggestion is generating as manual`() = runTest {
-        stubNewBookmark()
-        doSuspendableAnswer { awaitCancellation() }.whenever(bookmarkManager).suggestBookmark(episodeUuid, timeSecs)
-        viewModel.load(arguments)
-
-        assertEquals(BookmarkTitleSourceType.Manual, submittedTitleSource())
-    }
-
-    @Test
-    fun `omits the title source when editing an existing bookmark`() = runTest {
-        whenever(bookmarkManager.findBookmark("existing-id")).thenReturn(Bookmark(uuid = "existing-id", title = "Kept"))
-        viewModel.load(existingBookmarkArguments("existing-id"))
-
-        assertNull(submittedTitleSource())
-    }
-
-    @Test
-    fun `omits the title source when smart bookmarks are off`() = runTest {
-        FeatureFlag.setEnabled(Feature.SMART_BOOKMARKS, false)
-        stubNewBookmark()
-        viewModel.load(arguments)
-
-        assertNull(submittedTitleSource())
-    }
-
-    private fun submittedTitleSource(): BookmarkTitleSourceType? {
-        while (!eventSink.isEmpty()) eventSink.skipEvent()
-        viewModel.onSubmitBookmark()
-        return (eventSink.pollEvent() as BookmarkEditFormSubmittedEvent).titleSource
     }
 
     private suspend fun stubNewBookmark() {

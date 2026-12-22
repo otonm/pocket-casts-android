@@ -24,7 +24,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.viewmodels.PodcastSelectViewModel
-import com.automattic.eventhorizon.SelectPodcastsSourceType
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.parcelize.Parcelize
@@ -71,8 +70,6 @@ class PodcastSelectFragment : BaseFragment() {
     }
 
     lateinit var listener: Listener
-    private var source: PodcastSelectFragmentSource? = null
-    private var userChanged = false
     private var selectedUuids by mutableStateOf(emptySet<String>())
 
     private val viewModel: PodcastSelectViewModel by viewModels()
@@ -86,8 +83,6 @@ class PodcastSelectFragment : BaseFragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val args = requireArguments().requireParcelable<PodcastSelectFragmentArgs>(NEW_INSTANCE_ARG)
-        source = args.source
-        source?.let { viewModel.trackOnShown(it) }
 
         viewModel.loadSelectablePodcasts(listener.podcastSelectFragmentGetCurrentSelection())
 
@@ -107,15 +102,12 @@ class PodcastSelectFragment : BaseFragment() {
                     showToolbar = args.showToolbar,
                     bottomInset = with(LocalDensity.current) { bottomInsetPx.toDp() },
                     onToggle = { podcast, isSelected ->
-                        source?.let { viewModel.trackOnPodcastToggled(it, podcast.uuid, isSelected) }
                         updateSelection(podcasts, if (isSelected) selectedUuids + podcast.uuid else selectedUuids - podcast.uuid)
                     },
                     onSelectButtonClick = {
                         if (selectedUuids.size == podcasts.size) {
-                            source?.let { viewModel.trackOnSelectNoneTapped(it) }
                             updateSelection(podcasts, emptySet())
                         } else {
-                            source?.let { viewModel.trackOnSelectAllTapped(it) }
                             updateSelection(podcasts, podcasts.map { it.uuid }.toSet())
                         }
                     },
@@ -128,20 +120,6 @@ class PodcastSelectFragment : BaseFragment() {
     private fun updateSelection(podcasts: List<Podcast>, newSelection: Set<String>) {
         selectedUuids = newSelection
         listener.podcastSelectFragmentSelectionChanged(podcasts.map { it.uuid }.filter { it in newSelection })
-        userChanged = true
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        source?.let { viewModel.trackOnDismissed(it) }
-        if (userChanged) {
-            val podcastCount = selectedUuids.size
-            when (source) {
-                PodcastSelectFragmentSource.AUTO_ADD -> viewModel.trackAutoAddPodcastsChanged(podcastCount)
-                PodcastSelectFragmentSource.NOTIFICATIONS -> viewModel.trackNotificationsChanged(podcastCount)
-                PodcastSelectFragmentSource.FILTERS, null -> Unit
-            }
-        }
     }
 }
 
@@ -154,16 +132,8 @@ private data class PodcastSelectFragmentArgs(
     val source: PodcastSelectFragmentSource,
 ) : Parcelable
 
-enum class PodcastSelectFragmentSource(
-    val analyticsValue: SelectPodcastsSourceType,
-) {
-    AUTO_ADD(
-        analyticsValue = SelectPodcastsSourceType.AutoAdd,
-    ),
-    NOTIFICATIONS(
-        analyticsValue = SelectPodcastsSourceType.Notifications,
-    ),
-    FILTERS(
-        analyticsValue = SelectPodcastsSourceType.Filters,
-    ),
+enum class PodcastSelectFragmentSource {
+    AUTO_ADD,
+    NOTIFICATIONS,
+    FILTERS,
 }

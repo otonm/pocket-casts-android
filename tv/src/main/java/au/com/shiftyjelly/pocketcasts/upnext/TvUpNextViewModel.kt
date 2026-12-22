@@ -3,16 +3,12 @@ package au.com.shiftyjelly.pocketcasts.upnext
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.UpNextSyncWorker
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.UpNextDiscoverButtonTappedEvent
-import com.automattic.eventhorizon.UpNextShownEvent
-import com.automattic.eventhorizon.UpNextSourceType
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -33,7 +29,6 @@ class TvUpNextViewModel @Inject constructor(
     private val syncManager: SyncManager,
     private val upNextQueue: UpNextQueue,
     private val playbackManager: PlaybackManager,
-    private val eventHorizon: EventHorizon,
 ) : ViewModel() {
 
     val uiState: StateFlow<TvUpNextUiState> = upNextQueue.changesFlow
@@ -56,14 +51,6 @@ class TvUpNextViewModel @Inject constructor(
 
     fun onShown() {
         UpNextSyncWorker.enqueue(syncManager, context)
-    }
-
-    fun trackUpNextShown() {
-        eventHorizon.track(UpNextShownEvent(source = UpNextSourceType.TabBar))
-    }
-
-    fun trackDiscoverButtonTapped() {
-        eventHorizon.track(UpNextDiscoverButtonTappedEvent(source = UpNextSourceType.TabBar))
     }
 
     fun play(episode: BaseEpisode) {

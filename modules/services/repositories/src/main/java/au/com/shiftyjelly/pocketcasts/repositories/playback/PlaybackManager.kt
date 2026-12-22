@@ -21,7 +21,6 @@ import androidx.media3.common.util.StuckPlayerException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.work.NetworkType
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.localization.BuildConfig
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
@@ -35,7 +34,6 @@ import au.com.shiftyjelly.pocketcasts.models.to.ChapterOrigin
 import au.com.shiftyjelly.pocketcasts.models.to.Chapters
 import au.com.shiftyjelly.pocketcasts.models.to.DbChapter
 import au.com.shiftyjelly.pocketcasts.models.to.PlaybackEffects
-import au.com.shiftyjelly.pocketcasts.models.to.toChapterOriginType
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
 import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -70,34 +68,13 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.EpisodeSyncRequest
 import au.com.shiftyjelly.pocketcasts.servers.sync.EpisodeSyncResponse
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Network
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.extensions.getLaunchIntent
 import au.com.shiftyjelly.pocketcasts.utils.extensions.isPositive
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.automattic.android.tracks.crashlogging.CrashLogging
-import com.automattic.eventhorizon.AutoplayFinishedLastEpisodeEvent
-import com.automattic.eventhorizon.EpisodeAddedToUpNextEvent
-import com.automattic.eventhorizon.EpisodeBulkAddToUpNextEvent
-import com.automattic.eventhorizon.EpisodeRemovedFromUpNextEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.PlaybackChapterSkippedEvent
-import com.automattic.eventhorizon.PlaybackContentType
-import com.automattic.eventhorizon.PlaybackEpisodeAutoplayedEvent
-import com.automattic.eventhorizon.PlaybackEpisodeDurationChangedEvent
-import com.automattic.eventhorizon.PlaybackFailedEvent
-import com.automattic.eventhorizon.PlaybackHlsToggledEvent
-import com.automattic.eventhorizon.PlaybackPauseEvent
-import com.automattic.eventhorizon.PlaybackPlayEvent
-import com.automattic.eventhorizon.PlaybackProtocolType
-import com.automattic.eventhorizon.PlaybackSeekEvent
-import com.automattic.eventhorizon.PlaybackSkipBackEvent
-import com.automattic.eventhorizon.PlaybackSkipForwardEvent
-import com.automattic.eventhorizon.PlaybackSourceResolvedEvent
-import com.automattic.eventhorizon.PlaybackStopEvent
-import com.automattic.eventhorizon.PlayerEpisodeCompletedEvent
-import com.automattic.eventhorizon.Trackable
 import com.jakewharton.rxrelay2.BehaviorRelay
 import com.jakewharton.rxrelay2.Relay
 import dagger.Lazy
@@ -121,7 +98,6 @@ import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
@@ -164,7 +140,6 @@ open class PlaybackManager @Inject constructor(
     val upNextQueue: UpNextQueue,
     private val notificationHelper: NotificationHelper,
     private val userEpisodeManager: UserEpisodeManager,
-    private val eventHorizon: EventHorizon,
     private val syncManager: SyncManager,
     private val bookmarkManager: BookmarkManager,
     private val showNotesManager: ShowNotesManager,
@@ -172,14 +147,12 @@ open class PlaybackManager @Inject constructor(
     private val sleepTimer: SleepTimer,
     private val playbackManagerNetworkWatcherFactory: PlaybackManagerNetworkWatcher.Factory,
     @ApplicationScope private val applicationScope: CoroutineScope,
-    private val crashLogging: CrashLogging,
     private val upNextHistoryManager: UpNextHistoryManager,
     private val notificationManager: NotificationManager,
     private val autoPlaySelector: AutoPlaySelector,
     private val browseTreeProvider: BrowseTreeProvider,
     private val alternateEnclosureManager: AlternateEnclosureManager,
     private val generatedChapterSeeker: Lazy<GeneratedChapterSeeker>,
-    private val playbackServiceErrorReporter: PlaybackServiceErrorReporter,
 ) : FocusManager.FocusChangeListener,
     AudioNoisyManager.AudioBecomingNoisyListener,
     CoroutineScope {
@@ -190,7 +163,6 @@ open class PlaybackManager @Inject constructor(
         private const val MAX_TIME_WITHOUT_FOCUS_FOR_RESUME_MINUTES = 30
         private const val MAX_TIME_WITHOUT_FOCUS_FOR_RESUME = (MAX_TIME_WITHOUT_FOCUS_FOR_RESUME_MINUTES * 60 * 1000).toLong()
         private const val PAUSE_TIMER_DELAY = ((MAX_TIME_WITHOUT_FOCUS_FOR_RESUME_MINUTES + 1) * 60 * 1000).toLong()
-        private const val HLS_ENGINE_EXOPLAYER = "exoplayer"
     }
 
     private var notificationPermissionChecker: NotificationPermissionChecker? = null
@@ -268,8 +240,6 @@ open class PlaybackManager @Inject constructor(
         playlistManager = playlistManager,
         settings = settings,
         context = application,
-        eventHorizon = eventHorizon,
-        errorReporter = playbackServiceErrorReporter,
         bookmarkManager = bookmarkManager,
         browseTreeProvider = browseTreeProvider,
         applicationScope = applicationScope,
@@ -307,11 +277,6 @@ open class PlaybackManager @Inject constructor(
     var lastPlaybackSource: SourceView? = null
         private set
 
-    private class PendingContentTypeEvent(
-        val episodeUuid: String,
-        val build: (PlaybackContentType) -> Trackable,
-    )
-    private val pendingContentTypeEvents = mutableListOf<PendingContentTypeEvent>()
     private val castSessionEvents = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     var player: Player?
@@ -437,14 +402,6 @@ open class PlaybackManager @Inject constructor(
             }
         }
 
-        val autoPlayOffersHls = alternateEnclosureManager.findForEpisode(autoPlayEpisode.uuid).firstHlsStreamUrl() != null
-        eventHorizon.track(
-            PlaybackEpisodeAutoplayedEvent(
-                episodeUuid = autoPlayEpisode.uuid,
-                hlsAvailable = autoPlayOffersHls,
-                audioOnlyMode = if (autoPlayOffersHls || autoPlayEpisode.isVideo) settings.audioOnly.value else null,
-            ),
-        )
         return autoPlayEpisode
     }
 
@@ -483,7 +440,6 @@ open class PlaybackManager @Inject constructor(
                 if (!isVideoToggleReloading.compareAndSet(false, true)) return
                 videoStreamPreferred = true
                 videoStreamPreferredEpisodeUuid = episode?.uuid
-                trackVideoToggled(episode, PlaybackContentType.Video)
                 reloadForVideoToggle(episode, streamWarningConfirmed)
             }
 
@@ -491,26 +447,12 @@ open class PlaybackManager @Inject constructor(
                 if (!isVideoToggleReloading.compareAndSet(false, true)) return
                 videoStreamPreferred = false
                 videoStreamPreferredEpisodeUuid = null
-                trackVideoToggled(episode, PlaybackContentType.Audio)
                 reloadForVideoToggle(episode, streamWarningConfirmed)
             }
 
             else -> {
                 _videoRenderingEnabled.value = !_videoRenderingEnabled.value
-                trackVideoToggled(episode, if (_videoRenderingEnabled.value) PlaybackContentType.Video else PlaybackContentType.Audio)
             }
-        }
-    }
-
-    private fun trackVideoToggled(episode: BaseEpisode?, switchedTo: PlaybackContentType) {
-        episode?.let {
-            eventHorizon.track(
-                PlaybackHlsToggledEvent(
-                    switchedTo = switchedTo,
-                    episodeUuid = it.uuid,
-                    podcastUuid = it.podcastOrSubstituteUuid,
-                ),
-            )
         }
     }
 
@@ -533,26 +475,6 @@ open class PlaybackManager @Inject constructor(
             } finally {
                 isVideoToggleReloading.set(false)
             }
-        }
-    }
-
-    private fun audioOnlyModeOrNull(): Boolean? {
-        val episode = getCurrentEpisode() ?: return null
-        return audioOnlyModeOrNull(episode, hlsRelevant = _streamVideoState.value != StreamVideoState.NotVideo)
-    }
-
-    private fun audioOnlyModeOrNull(episode: BaseEpisode?, hlsRelevant: Boolean): Boolean? {
-        if (episode == null) return null
-        if (!hlsRelevant && !episode.isVideo) return null
-        return settings.audioOnly.value || !_videoRenderingEnabled.value
-    }
-
-    private fun playbackContentTypeFor(episode: BaseEpisode?): PlaybackContentType {
-        return when (_streamVideoState.value) {
-            StreamVideoState.HasVideo -> PlaybackContentType.Video
-            StreamVideoState.AudioOnly -> PlaybackContentType.Audio
-            StreamVideoState.Unknown -> PlaybackContentType.Unknown
-            StreamVideoState.NotVideo -> if (episode?.isVideo == true) PlaybackContentType.Video else PlaybackContentType.Audio
         }
     }
 
@@ -910,13 +832,6 @@ open class PlaybackManager @Inject constructor(
         val wasEmpty: Boolean = upNextQueue.isEmpty
         upNextQueue.playNextBlocking(episode, onAdd = null, isUserInitiated = userInitiated)
         if (userInitiated) {
-            eventHorizon.track(
-                EpisodeAddedToUpNextEvent(
-                    episodeUuid = episode.uuid,
-                    toTop = true,
-                    source = source.analyticsValue,
-                ),
-            )
             notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.UpNext)
         }
         if (wasEmpty) {
@@ -933,13 +848,6 @@ open class PlaybackManager @Inject constructor(
         val wasEmpty: Boolean = upNextQueue.isEmpty
         upNextQueue.playLast(episode, onAdd = null, isUserInitiated = userInitiated)
         if (userInitiated) {
-            eventHorizon.track(
-                EpisodeAddedToUpNextEvent(
-                    episodeUuid = episode.uuid,
-                    toTop = false,
-                    source = source.analyticsValue,
-                ),
-            )
             notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.UpNext)
         }
         if (wasEmpty) {
@@ -1031,13 +939,6 @@ open class PlaybackManager @Inject constructor(
         }
         val currentEpisode = upNextQueue.currentEpisode?.uuid
         upNextQueue.playAllLast(episodes.filter { it.uuid != currentEpisode })
-        eventHorizon.track(
-            EpisodeBulkAddToUpNextEvent(
-                count = episodes.size.toLong(),
-                toTop = false,
-                source = source.analyticsValue,
-            ),
-        )
         notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.UpNext)
     }
 
@@ -1050,13 +951,6 @@ open class PlaybackManager @Inject constructor(
             val currentEpisode = upNextQueue.currentEpisode?.uuid
             val wasEmpty: Boolean = upNextQueue.isEmpty
             upNextQueue.playAllNext(episodes.filter { it.uuid != currentEpisode })
-            eventHorizon.track(
-                EpisodeBulkAddToUpNextEvent(
-                    count = episodes.size.toLong(),
-                    toTop = true,
-                    source = source.analyticsValue,
-                ),
-            )
             notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.UpNext)
             if (wasEmpty) {
                 loadCurrentEpisode(play = false)
@@ -1083,12 +977,6 @@ open class PlaybackManager @Inject constructor(
                 playbackStateRelay.accept(playbackState.copy(transientLoss = false))
             }
             LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Paused - Not transient")
-            trackPlaybackEvent(sourceView) { source, contentType ->
-                PlaybackPauseEvent(
-                    source = source.analyticsValue,
-                    contentType = contentType,
-                )
-            }
         } else {
             playbackStateRelay.blockingFirst().let { playbackState ->
                 playbackStateRelay.accept(playbackState.copy(transientLoss = true))
@@ -1108,22 +996,11 @@ open class PlaybackManager @Inject constructor(
     }
 
     suspend fun stopSuspend(isAudioFocusFailed: Boolean = false, sourceView: SourceView = SourceView.UNKNOWN) {
-        flushPendingContentTypeEvents()
-        if (!isAudioFocusFailed) {
-            trackPlaybackEvent(sourceView) { source, contentType ->
-                PlaybackStopEvent(
-                    source = source.analyticsValue,
-                    contentType = contentType,
-                )
-            }
-        }
         stop()
     }
 
     suspend fun stop() {
         LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Stopping playback")
-
-        flushPendingContentTypeEvents()
 
         mediaSessionManager.isSwitchingPlayer = false
 
@@ -1268,13 +1145,6 @@ open class PlaybackManager @Inject constructor(
             LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Seek beyond end of episode so completing. ${episode.uuid}")
             onCompletion(episode.uuid)
         }
-
-        trackPlaybackEvent(sourceView) { source, contentType ->
-            PlaybackSkipForwardEvent(
-                source = source.analyticsValue,
-                contentType = contentType,
-            )
-        }
     }
 
     fun skipBackward(sourceView: SourceView = SourceView.UNKNOWN, jumpAmountSeconds: Int? = null) {
@@ -1295,13 +1165,6 @@ open class PlaybackManager @Inject constructor(
 
         val newPositionMs = (currentTimeMs - jumpAmountMs).coerceAtLeast(0)
         seekToTimeMsInternal(newPositionMs)
-
-        trackPlaybackEvent(sourceView) { source, contentType ->
-            PlaybackSkipBackEvent(
-                source = source.analyticsValue,
-                contentType = contentType,
-            )
-        }
     }
 
     fun skipToNextSelectedOrLastChapter() {
@@ -1311,13 +1174,6 @@ open class PlaybackManager @Inject constructor(
             val baseTime = pendingChapterSeek?.startTime ?: getCurrentTimeMs(episode = episode).milliseconds
             playbackStateRelay.blockingFirst().chapters.getNextSelectedChapter(baseTime)?.let { chapter ->
                 seekToChapterStart(episode, chapter)
-                trackPlaybackEvent(SourceView.PLAYER) { source, contentType ->
-                    PlaybackChapterSkippedEvent(
-                        source = source.analyticsValue,
-                        contentType = contentType,
-                        origin = chapter.origin.toChapterOriginType(),
-                    )
-                }
             } ?: skipToEndOfLastChapter()
         }
     }
@@ -1328,13 +1184,6 @@ open class PlaybackManager @Inject constructor(
             val baseTime = pendingChapterSeek?.startTime ?: getCurrentTimeMs(episode).milliseconds
             playbackStateRelay.blockingFirst().chapters.getPreviousSelectedChapter(baseTime)?.let { chapter ->
                 seekToChapterStart(episode, chapter)
-                trackPlaybackEvent(SourceView.PLAYER) { source, contentType ->
-                    PlaybackChapterSkippedEvent(
-                        source = source.analyticsValue,
-                        contentType = contentType,
-                        origin = chapter.origin.toChapterOriginType(),
-                    )
-                }
             }
         }
     }
@@ -1343,13 +1192,6 @@ open class PlaybackManager @Inject constructor(
         launch {
             playbackStateRelay.blockingFirst().chapters.lastOrNull()?.let { chapter ->
                 seekToTimeMsInternal(chapter.endTime)
-                trackPlaybackEvent(SourceView.PLAYER) { source, contentType ->
-                    PlaybackChapterSkippedEvent(
-                        source = source.analyticsValue,
-                        contentType = contentType,
-                        origin = chapter.origin.toChapterOriginType(),
-                    )
-                }
             }
         }
     }
@@ -1465,14 +1307,6 @@ open class PlaybackManager @Inject constructor(
                 }
 
                 upNextQueue.removeEpisode(episodeToRemove, shouldShuffleUpNext)
-                if (userInitiated) {
-                    eventHorizon.track(
-                        EpisodeRemovedFromUpNextEvent(
-                            episodeUuid = episodeToRemove.uuid,
-                            source = source.analyticsValue,
-                        ),
-                    )
-                }
 
                 if (isCurrentEpisode) {
                     loadCurrentEpisode(play = isPlaying, sourceView = SourceView.AUTO_PLAY)
@@ -1620,32 +1454,6 @@ open class PlaybackManager @Inject constructor(
                     else -> event.message
                 }
 
-                eventHorizon.track(
-                    PlaybackFailedEvent(
-                        episodeUuid = episode?.uuid.orEmpty(),
-                        error = errorMessage,
-                        podcastUuid = episode?.podcastOrSubstituteUuid,
-                        source = lastPlaybackSource?.analyticsValue,
-                        contentType = playbackContentTypeFor(episode),
-                        playbackProtocol = if (episode?.isStreamUrlHls == true) PlaybackProtocolType.Hls else PlaybackProtocolType.Progressive,
-                        hlsErrorDetail = if (episode?.isStreamUrlHls == true) event.error?.errorCodeName else null,
-                    ),
-                )
-
-                val crashTags = buildMap {
-                    put("episodeUuid", episode?.uuid.orEmpty())
-                    put("playedUpTo", episode?.playedUpTo?.roundToInt()?.toString().orEmpty())
-                    if (stuckException != null) {
-                        put("stuckType", stuckTypeToString(stuckException.stuckType))
-                        put("timeoutMs", stuckException.timeoutMs.toString())
-                    }
-                }
-
-                crashLogging.sendReport(
-                    message = if (stuckException != null) "Stuck player error" else "Playback error",
-                    exception = event.error ?: IllegalStateException(event.message),
-                    tags = crashTags,
-                )
                 playbackStateRelay.accept(
                     playbackState.copy(
                         state = PlaybackState.State.ERROR,
@@ -1676,16 +1484,6 @@ open class PlaybackManager @Inject constructor(
     private fun isBufferingStuck(exception: StuckPlayerException): Boolean {
         return exception.stuckType == StuckPlayerException.STUCK_BUFFERING_NOT_LOADING ||
             exception.stuckType == StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS
-    }
-
-    @OptIn(UnstableApi::class)
-    private fun stuckTypeToString(stuckType: Int): String = when (stuckType) {
-        StuckPlayerException.STUCK_BUFFERING_NOT_LOADING -> "BUFFERING_NOT_LOADING"
-        StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS -> "BUFFERING_NO_PROGRESS"
-        StuckPlayerException.STUCK_PLAYING_NO_PROGRESS -> "PLAYING_NO_PROGRESS"
-        StuckPlayerException.STUCK_PLAYING_NOT_ENDING -> "PLAYING_NOT_ENDING"
-        StuckPlayerException.STUCK_SUPPRESSED -> "SUPPRESSED"
-        else -> "UNKNOWN($stuckType)"
     }
 
     suspend fun onBufferingStateChanged() {
@@ -1809,14 +1607,6 @@ open class PlaybackManager @Inject constructor(
                 LogBuffer.e(LogBuffer.TAG_PLAYBACK, "OnCompletion uuid does not match playback state current episode, ignoring onComplete event.")
                 return
             }
-            eventHorizon.track(
-                PlayerEpisodeCompletedEvent(
-                    podcastUuid = episode.podcastOrSubstituteUuid,
-                    episodeUuid = episode.uuid,
-                    hlsAvailable = _streamHlsAvailable.value,
-                    audioOnlyMode = audioOnlyModeOrNull(),
-                ),
-            )
 
             // remove from Up Next
             upNextQueue.removeEpisode(episode, shouldShuffleUpNext = settings.upNextShuffle.value)
@@ -1892,20 +1682,8 @@ open class PlaybackManager @Inject constructor(
 
         return when (Util.getAppPlatform(application)) {
             AppPlatform.Automotive -> episodeWithSource?.first ?: episodeManager.findLatestEpisodeToPlayBlocking()
-
             AppPlatform.WearOs, AppPlatform.Tv -> episodeWithSource?.first
-
-            AppPlatform.Phone -> {
-                if (episodeWithSource != null) {
-                    val (_, source) = episodeWithSource
-                    eventHorizon.track(
-                        AutoplayFinishedLastEpisodeEvent(
-                            episodeSource = source.analyticsValue,
-                        ),
-                    )
-                }
-                episodeWithSource?.first
-            }
+            AppPlatform.Phone -> episodeWithSource?.first
         }
     }
 
@@ -1957,16 +1735,6 @@ open class PlaybackManager @Inject constructor(
             if (episode.isStreamUrlHls && player?.isStreaming == true) {
                 LogBuffer.i(LogBuffer.TAG_PLAYBACK, "HLS rendition duration differs from enclosure by $durationDiffSeconds seconds for episode ${episode.uuid}")
             }
-            eventHorizon.track(
-                PlaybackEpisodeDurationChangedEvent(
-                    durationChange = durationDiffSeconds.toLong(),
-                    duration = durationMs.toLong() / 1000,
-                    isUserFile = episode is UserEpisode,
-                    isDownloaded = episode.isDownloaded,
-                    episodeUuid = episode.uuid,
-                    podcastUuid = episode.podcastOrSubstituteUuid,
-                ),
-            )
         }
 
         withContext(Dispatchers.Main) {
@@ -2272,31 +2040,16 @@ open class PlaybackManager @Inject constructor(
         val castConnected = castManager.isConnected()
         val playingStream = !episode.isDownloaded || (videoStreamPreferred && episode.isStreamUrlHls && !castConnected)
 
-        flushPendingContentTypeEvents()
-
         // Audio only forces video content to audio. Otherwise HLS starts Unknown until the tracks resolve it; non-HLS keeps its own flag.
-        synchronized(pendingContentTypeEvents) {
-            _streamVideoState.value = StreamVideoState.initialFor(
-                episode,
-                audioOnly = settings.audioOnly.value,
-                playingHlsStream = playingStream && episode.isStreamUrlHls,
-                isRemote = castConnected,
-            )
-        }
+        _streamVideoState.value = StreamVideoState.initialFor(
+            episode,
+            audioOnly = settings.audioOnly.value,
+            playingHlsStream = playingStream && episode.isStreamUrlHls,
+            isRemote = castConnected,
+        )
         _videoRenderingEnabled.value = true
 
         lastPlaybackSource = sourceView
-
-        trackWithContentType(episode) { contentType ->
-            PlaybackSourceResolvedEvent(
-                playbackProtocol = if (playingStream && episode.isStreamUrlHls) PlaybackProtocolType.Hls else PlaybackProtocolType.Progressive,
-                isFallback = false,
-                contentType = contentType,
-                episodeUuid = episode.uuid,
-                podcastUuid = episode.podcastOrSubstituteUuid,
-                hlsEngine = if (playingStream && episode.isStreamUrlHls) HLS_ENGINE_EXOPLAYER else null,
-            )
-        }
 
         LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Opening episode. %s Downloaded: %b Downloading: %b Audio: %b File: %s Uuid: %s", episode.title, episode.isDownloaded, episode.isDownloading, episode.isAudio, episode.downloadUrl ?: "", episode.uuid)
         if (BuildConfig.DEBUG) {
@@ -2365,7 +2118,6 @@ open class PlaybackManager @Inject constructor(
                         },
                         onError = {
                             Timber.e(it, "Error observing episode")
-                            crashLogging.sendReport(it)
                         },
                     )
             }
@@ -2538,13 +2290,11 @@ open class PlaybackManager @Inject constructor(
             } ?: run {
                 val message = "notificationPermissionChecker was null (this should never happen)"
                 LogBuffer.e(LogBuffer.TAG_PLAYBACK, message)
-                crashLogging.recordEvent(message)
                 manager.notify(NotificationBroadcastReceiver.NOTIFICATION_TAG_PLAYBACK_ERROR, NotificationBroadcastReceiver.NOTIFICATION_ID, notification)
             }
         } catch (e: Exception) {
             val message = "Could not post notification ${e.message}"
             LogBuffer.e(LogBuffer.TAG_PLAYBACK, message)
-            crashLogging.sendReport(e, message = message)
         }
     }
 
@@ -2600,7 +2350,6 @@ open class PlaybackManager @Inject constructor(
 
         // Set before the relay emits playing
         lastPlaybackSource = sourceView
-        playbackServiceErrorReporter.resetFailureCount()
 
         cancelPauseTimer()
         setupBufferUpdateTimer(episode)
@@ -2653,8 +2402,6 @@ open class PlaybackManager @Inject constructor(
         }
 
         sleepTimer.restartSleepTimerIfApplies(currentEpisodeUuid = episode.uuid)
-
-        trackPlaybackPlay(sourceView, episode)
     }
 
     private suspend fun addPodcastStartFromSettings(episode: PodcastEpisode, podcast: Podcast?, isPlaying: Boolean) {
@@ -2732,15 +2479,7 @@ open class PlaybackManager @Inject constructor(
     }
 
     private fun onVideoTrackChanged(hasVideo: Boolean) {
-        val currentUuid = getCurrentEpisode()?.uuid
-        val contentType = if (hasVideo) PlaybackContentType.Video else PlaybackContentType.Audio
-        val ready = synchronized(pendingContentTypeEvents) {
-            _streamVideoState.value = if (hasVideo) StreamVideoState.HasVideo else StreamVideoState.AudioOnly
-            val matched = pendingContentTypeEvents.filter { it.episodeUuid == currentUuid }
-            pendingContentTypeEvents.removeAll(matched)
-            matched
-        }
-        ready.forEach { eventHorizon.track(it.build(contentType)) }
+        _streamVideoState.value = if (hasVideo) StreamVideoState.HasVideo else StreamVideoState.AudioOnly
     }
 
     private suspend fun updateCurrentPositionInDatabase() {
@@ -2790,14 +2529,6 @@ open class PlaybackManager @Inject constructor(
                     sleepEndOfEpisode(episode)
                     episodeManager.markAsPlayedBlocking(episode, this, podcastManager)
                 } else {
-                    eventHorizon.track(
-                        PlayerEpisodeCompletedEvent(
-                            podcastUuid = episode.podcastOrSubstituteUuid,
-                            episodeUuid = episode.uuid,
-                            hlsAvailable = _streamHlsAvailable.value,
-                            audioOnlyMode = audioOnlyModeOrNull(),
-                        ),
-                    )
                     statsManager.addTimeSavedAutoSkipping(timeRemaining.toLong() * 1000L)
                     episodeManager.markAsPlayedBlocking(episode, this, podcastManager)
                     LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Skipping remainder of ${episode.title} with skip last $skipLast")
@@ -3056,78 +2787,6 @@ open class PlaybackManager @Inject constructor(
             sleepTimeTonePlayer.start()
         } catch (e: Exception) {
             Timber.e("Unable to play tone: $e")
-        }
-    }
-
-    fun trackPlaybackEvent(source: SourceView, event: (SourceView, PlaybackContentType) -> Trackable) {
-        if (source == SourceView.UNKNOWN) {
-            Timber.w("Found unknown playback source.")
-        }
-        if (source == SourceView.AUTO_PLAY || source == SourceView.AUTO_PAUSE) {
-            return
-        }
-        val contentType = playbackContentTypeFor(getCurrentEpisode())
-        eventHorizon.track(event(source, contentType))
-    }
-
-    private fun trackPlaybackPlay(source: SourceView, episode: BaseEpisode) {
-        if (source == SourceView.UNKNOWN) {
-            Timber.w("Found unknown playback source.")
-        }
-        if (source == SourceView.AUTO_PLAY || source == SourceView.AUTO_PAUSE) {
-            return
-        }
-        val hlsAvailable = _streamHlsAvailable.value
-        trackWithContentType(episode) { contentType ->
-            PlaybackPlayEvent(
-                source = source.analyticsValue,
-                contentType = contentType,
-                hlsAvailable = hlsAvailable,
-                audioOnlyMode = audioOnlyModeOrNull(episode, hlsRelevant = _streamVideoState.value != StreamVideoState.NotVideo),
-            )
-        }
-    }
-
-    private fun trackWithContentType(episode: BaseEpisode, build: (PlaybackContentType) -> Trackable) {
-        val event = synchronized(pendingContentTypeEvents) {
-            val contentType = playbackContentTypeFor(episode)
-            if (contentType == PlaybackContentType.Unknown) {
-                pendingContentTypeEvents += PendingContentTypeEvent(episode.uuid, build)
-                null
-            } else {
-                build(contentType)
-            }
-        }
-        event?.let(eventHorizon::track)
-    }
-
-    private fun flushPendingContentTypeEvents() {
-        val pending = synchronized(pendingContentTypeEvents) {
-            val copy = pendingContentTypeEvents.toList()
-            pendingContentTypeEvents.clear()
-            copy
-        }
-        pending.forEach { eventHorizon.track(it.build(PlaybackContentType.Unknown)) }
-    }
-
-    fun trackPlaybackSeek(
-        positionMs: Int,
-        sourceView: SourceView,
-    ) {
-        val episode = getCurrentEpisode()
-        episode?.let {
-            val fromPositionMs = episode.playedUpToMs.toDouble()
-            val durationMs = episode.duration * 1000
-            val seekFromPercent = ((fromPositionMs / durationMs) * 100).toInt()
-            val seekToPercent = ((positionMs / durationMs) * 100).toInt()
-
-            eventHorizon.track(
-                PlaybackSeekEvent(
-                    source = sourceView.analyticsValue,
-                    seekFromPercent = seekFromPercent.toLong(),
-                    seekToPercent = seekToPercent.toLong(),
-                ),
-            )
         }
     }
 

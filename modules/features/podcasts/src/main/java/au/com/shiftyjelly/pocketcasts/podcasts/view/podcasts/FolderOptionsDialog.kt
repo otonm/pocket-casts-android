@@ -12,7 +12,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 class FolderOptionsDialog(
     val folder: Folder,
-    val onOpenSortOptions: () -> Unit,
     val onSortTypeChanged: (PodcastsSortType) -> Unit,
     val onEditFolder: () -> Unit,
     val onAddOrRemovePodcast: () -> Unit,
@@ -33,7 +32,6 @@ class FolderOptionsDialog(
                 imageId = IR.drawable.ic_sort,
                 valueId = folder.podcastsSortType.labelId,
                 click = {
-                    onOpenSortOptions()
                     openSortOptions()
                 },
             )

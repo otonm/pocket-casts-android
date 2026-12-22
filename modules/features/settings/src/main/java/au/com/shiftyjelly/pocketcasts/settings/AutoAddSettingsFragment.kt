@@ -44,11 +44,6 @@ class AutoAddSettingsFragment :
 
     val viewModel by activityViewModels<AutoAddSettingsViewModel>()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        viewModel.onShown()
-    }
-
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val content = contentWithoutConsumedInsets {
             val state by viewModel.autoAddPodcasts.observeAsState()
@@ -138,11 +133,6 @@ class AutoAddSettingsFragment :
                 viewModel.autoAddUpNextLimitBehaviorChanged(AutoAddUpNextLimitBehaviour.ONLY_ADD_TO_TOP)
             }
             .show(childFragmentManager, "autoadd_options")
-    }
-
-    override fun onPause() {
-        super.onPause()
-        viewModel.onFragmentPause(activity?.isChangingConfigurations)
     }
 
     private fun openPodcastsList() {

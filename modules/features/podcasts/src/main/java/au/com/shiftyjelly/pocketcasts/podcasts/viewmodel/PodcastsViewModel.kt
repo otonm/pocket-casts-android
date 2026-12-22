@@ -19,14 +19,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.SuggestedFoldersManag
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.automattic.eventhorizon.EpisodeRecentlyPlayedSortOptionTooltipDismissedEvent
-import com.automattic.eventhorizon.EpisodeRecentlyPlayedSortOptionTooltipShownEvent
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.FolderShownEvent
-import com.automattic.eventhorizon.PodcastsListReorderedEvent
-import com.automattic.eventhorizon.PodcastsListShownEvent
-import com.automattic.eventhorizon.PullToRefreshSourceType
-import com.automattic.eventhorizon.PulledToRefreshEvent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -58,7 +50,6 @@ class PodcastsViewModel @AssistedInject constructor(
     private val episodeManager: EpisodeManager,
     private val folderManager: FolderManager,
     private val settings: Settings,
-    private val eventHorizon: EventHorizon,
     private val suggestedFoldersManager: SuggestedFoldersManager,
     private val suggestedFoldersPopupPolicy: SuggestedFoldersPopupPolicy,
     private val userManager: UserManager,
@@ -257,7 +248,6 @@ class PodcastsViewModel @AssistedInject constructor(
     val refreshStateFlow = settings.refreshStateFlow
 
     suspend fun reorderItems(items: List<FolderItem>) {
-        eventHorizon.track(PodcastsListReorderedEvent)
         val itemsWithHidden = uiState.value.unfilteredItems.withReorderedVisibleItems(items)
         viewModelScope.launch {
             if (folderUuid == null) {
@@ -290,11 +280,6 @@ class PodcastsViewModel @AssistedInject constructor(
     }
 
     fun refreshPodcasts() {
-        eventHorizon.track(
-            PulledToRefreshEvent(
-                source = PullToRefreshSourceType.PodcastsList,
-            ),
-        )
         podcastManager.refreshPodcasts("Pull down")
     }
 
@@ -305,39 +290,6 @@ class PodcastsViewModel @AssistedInject constructor(
     fun updateFolderSort(uuid: String, podcastsSortType: PodcastsSortType) {
         viewModelScope.launch {
             folderManager.updateSortType(folderUuid = uuid, podcastsSortType = podcastsSortType)
-        }
-    }
-
-    fun trackScreenShown() {
-        if (folderUuid != null) {
-            trackFolderShown(folderUuid)
-        } else {
-            trackPodcastsListShown()
-        }
-    }
-
-    private fun trackPodcastsListShown() {
-        viewModelScope.launch {
-            eventHorizon.track(
-                PodcastsListShownEvent(
-                    numberOfFolders = folderManager.countFolders().toLong(),
-                    numberOfPodcasts = podcastManager.countSubscribed().toLong(),
-                    badgeType = settings.podcastBadgeType.value.analyticsValue,
-                    layout = settings.podcastGridLayout.value.analyticsValue,
-                    sortOrder = settings.podcastsSortType.value.analyticsValue,
-                ),
-            )
-        }
-    }
-
-    private fun trackFolderShown(folderUuid: String) {
-        viewModelScope.launch {
-            eventHorizon.track(
-                FolderShownEvent(
-                    sortOrder = (folderManager.findByUuid(folderUuid)?.podcastsSortType ?: PodcastsSortType.DATE_ADDED_NEWEST_TO_OLDEST).analyticsValue,
-                    numberOfPodcasts = folderManager.findFolderPodcastsSorted(folderUuid).size.toLong(),
-                ),
-            )
         }
     }
 
@@ -357,13 +309,8 @@ class PodcastsViewModel @AssistedInject constructor(
 
     fun shouldShowTooltip() = settings.showPodcastsRecentlyPlayedSortOrderTooltip.value
 
-    fun onTooltipShown() {
-        eventHorizon.track(EpisodeRecentlyPlayedSortOptionTooltipShownEvent)
-    }
-
     fun onTooltipClosed() {
         settings.showPodcastsRecentlyPlayedSortOrderTooltip.set(false, updateModifiedAt = false)
-        eventHorizon.track(EpisodeRecentlyPlayedSortOptionTooltipDismissedEvent)
     }
 
     data class UiState(

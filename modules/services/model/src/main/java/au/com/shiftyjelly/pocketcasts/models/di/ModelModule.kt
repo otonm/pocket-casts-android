@@ -11,7 +11,6 @@ import au.com.shiftyjelly.pocketcasts.models.db.dao.EndOfYearDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.EpisodeChatDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.EpisodeDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.ExternalDataDao
-import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaybackStatsDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaylistDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PodcastDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.TranscriptDao
@@ -19,7 +18,6 @@ import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextHistoryDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UserCategoryVisitsDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UserNotificationsDao
-import au.com.shiftyjelly.pocketcasts.models.entity.AnonymousBumpStat
 import com.squareup.moshi.Moshi
 import dagger.Module
 import dagger.Provides
@@ -35,7 +33,6 @@ object ModelModule {
     @RoomConverters
     fun provideRoomConverters(moshi: Moshi): List<Any> {
         return listOf(
-            AnonymousBumpStat.CustomEventPropsTypeConverter(moshi),
             AlternateEnclosureSourcesConverter(moshi),
         )
     }
@@ -84,9 +81,6 @@ object ModelModule {
 
     @Provides
     fun userCategoryVisits(database: AppDatabase): UserCategoryVisitsDao = database.userCategoryVisitsDao()
-
-    @Provides
-    fun playbackStatsDao(database: AppDatabase): PlaybackStatsDao = database.playbackStatsDao()
 
     @Provides
     fun provideEpisodeChatDao(database: AppDatabase): EpisodeChatDao = database.episodeChatDao()

@@ -1,7 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.widget.action
 
 import androidx.glance.action.Action
-import au.com.shiftyjelly.pocketcasts.analytics.SourceView
+import au.com.shiftyjelly.pocketcasts.utils.SourceView
 
 internal fun controlPlaybackAction(
     isPlaying: Boolean,

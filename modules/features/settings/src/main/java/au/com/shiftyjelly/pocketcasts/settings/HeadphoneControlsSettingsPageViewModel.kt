@@ -7,11 +7,6 @@ import au.com.shiftyjelly.pocketcasts.compose.plusGold
 import au.com.shiftyjelly.pocketcasts.images.R
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.HeadphoneAction
-import com.automattic.eventhorizon.EventHorizon
-import com.automattic.eventhorizon.SettingsHeadphoneControlsBookmarkSoundToggledEvent
-import com.automattic.eventhorizon.SettingsHeadphoneControlsNextChangedEvent
-import com.automattic.eventhorizon.SettingsHeadphoneControlsPreviousChangedEvent
-import com.automattic.eventhorizon.SettingsHeadphoneControlsShownEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +18,6 @@ import timber.log.Timber
 
 @HiltViewModel
 class HeadphoneControlsSettingsPageViewModel @Inject constructor(
-    private val eventHorizon: EventHorizon,
     private val settings: Settings,
 ) : ViewModel() {
 
@@ -64,26 +58,9 @@ class HeadphoneControlsSettingsPageViewModel @Inject constructor(
         }
     }
 
-    fun onShown() {
-        eventHorizon.track(SettingsHeadphoneControlsShownEvent)
-    }
-
-    fun onConfirmationSoundChanged(playConfirmationSound: Boolean) {
-        eventHorizon.track(
-            SettingsHeadphoneControlsBookmarkSoundToggledEvent(
-                enabled = playConfirmationSound,
-            ),
-        )
-    }
-
     fun onNextActionSave(action: HeadphoneAction) {
         if (action.canSave()) {
             settings.headphoneControlsNextAction.set(action, updateModifiedAt = true)
-            eventHorizon.track(
-                SettingsHeadphoneControlsNextChangedEvent(
-                    value = action.analyticsValue,
-                ),
-            )
         } else {
             _state.update { it.copy(startUpsellFromSource = UpsellSourceAction.NEXT) }
         }
@@ -92,11 +69,6 @@ class HeadphoneControlsSettingsPageViewModel @Inject constructor(
     fun onPreviousActionSave(action: HeadphoneAction) {
         if (action.canSave()) {
             settings.headphoneControlsPreviousAction.set(action, updateModifiedAt = true)
-            eventHorizon.track(
-                SettingsHeadphoneControlsPreviousChangedEvent(
-                    value = action.analyticsValue,
-                ),
-            )
         } else {
             _state.update { it.copy(startUpsellFromSource = UpsellSourceAction.PREVIOUS) }
         }
