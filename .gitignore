@@ -18,24 +18,6 @@ build/
 *.iws
 *.ipr
 
-### fastlane ###
-# fastlane - A streamlined workflow tool for Cocoa deployment
-
-# fastlane specific
-fastlane/report.xml
-
-# deliver temporary files
-fastlane/Preview.html
-
-# snapshot generated screenshots
-fastlane/screenshots/**/*.png
-fastlane/screenshots/screenshots.html
-
-# scan temporary files
-fastlane/test_output
-
-fastlane/README.md
-
 # Downloaded dependencies such as 'configure' plugin: https://github.com/Automattic/configure
 /vendor
 
