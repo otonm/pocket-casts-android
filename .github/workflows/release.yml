@@ -33,7 +33,7 @@ jobs:
 
       # JDK 21 (not 17): some dependencies ship Java 21 class files that JDK 17
       # cannot read.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
