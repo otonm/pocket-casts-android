@@ -18,7 +18,7 @@ if [ "${BUILDKITE_SOURCE:-}" = webhook ] &&
     force_full_build=1
   fi
 fi
-for job_type in validation lint unit-tests instrumented-tests app-build automotive-build wear-build tv-build; do
+for job_type in validation lint unit-tests app-build automotive-build wear-build tv-build; do
   skip_var="SKIP_$(echo "$job_type" | tr 'a-z-' 'A-Z_')"
   skip_reason=$(CI_MAIN_PUSH_BASE="$push_base" POCKET_CASTS_CI_FULL_BUILD="$force_full_build" \
     .buildkite/commands/should-skip-job.sh "$job_type") || skip_reason=false

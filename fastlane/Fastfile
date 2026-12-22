@@ -18,7 +18,6 @@ PROTOTYPE_BUILD_DOMAIN = 'https://cdn.a8c-ci.services'
 APP_PACKAGE_NAME = 'au.com.shiftyjelly.pocketcasts'
 # Mirrors `a8c-secrets which`, without spawning the command
 SECRETS_DIR = File.join(Dir.home, '.a8c-secrets', File.read(File.join(PROJECT_ROOT_FOLDER, '.a8c-secrets', 'repo-id')).strip)
-GOOGLE_FIREBASE_SECRETS_PATH = File.join(SECRETS_DIR, 'firebase.secrets.json')
 ORIGINALS_METADATA_DIR_PATH = File.join(PROJECT_ROOT_FOLDER, 'metadata')
 RELEASE_NOTES_SOURCE_PATH = File.join(PROJECT_ROOT_FOLDER, 'CHANGELOG.md')
 EXTRACTED_RELEASE_NOTES_PATH = File.join(ORIGINALS_METADATA_DIR_PATH, 'release_notes.txt')
@@ -92,12 +91,6 @@ UPLOAD_TO_PLAY_STORE_COMMON_OPTIONS = {
 # Slack
 ########################################################################
 SLACK_CHANNEL = '#pocket-casts-android'
-
-########################################################################
-# Firebase App Distribution (FAD)
-########################################################################
-FIREBASE_APP_ID = '1:124902176124:android:ad0ff1c7193b55ee1620f9'
-FIREBASE_TESTERS_GROUP = 'pocketcasts-android---prototype-builds'
 
 import 'lib/helpers.rb'
 
@@ -629,7 +622,6 @@ platform :android do
     )
 
     aab_file = File.join(PROJECT_ROOT_FOLDER, bundle_output_path(app))
-    annotate_sentry_mapping_uuid(app: app, aab_file: aab_file)
 
     Dir.chdir('..') do
       FileUtils.mkdir_p(build_dir)
@@ -638,87 +630,14 @@ platform :android do
     end
   end
 
-  # Build the application and instrumented tests, then run the tests in Firebase Test Lab
-  #
-  # The task names are deliberately scoped to `app`. Unscoped `assembleDebug` / `assembleDebugAndroidTest`
-  # run in *every* project, which builds debug APKs for `automotive` / `tv` / `wear` and
-  # an `androidTest` variant for all modules — even though Firebase Test Lab below only ever
-  # consumes `app-debug.apk` and `app-debug-androidTest.apk`.
-  lane :build_and_instrumented_test do
-    gradle(tasks: %w[:app:assembleDebug :app:assembleDebugAndroidTest])
-
-    # Run the instrumented tests in Firebase Test Lab
-    firebase_login(
-      key_file: GOOGLE_FIREBASE_SECRETS_PATH
-    )
-
-    apk_dir = File.join(PROJECT_ROOT_FOLDER, 'app', 'build', 'outputs', 'apk')
-
-    android_firebase_test(
-      project_id: firebase_secret(name: 'project_id'),
-      key_file: GOOGLE_FIREBASE_SECRETS_PATH,
-      model: 'MediumPhone.arm',
-      version: 30,
-      test_apk_path: File.join(apk_dir, 'androidTest', 'debug', 'app-debug-androidTest.apk'),
-      apk_path: File.join(apk_dir, 'debug', 'app-debug.apk'),
-      results_output_dir: File.join(PROJECT_ROOT_FOLDER, 'build', 'instrumented-tests')
-    )
-  end
-
-  # Compiles prototype builds and uploads to FAD (app) and S3 (wear/automotive/TV)
+  # Compiles prototype builds of Wear/Automotive/TV and uploads them to S3
   #
   lane :build_and_upload_prototype_build do
-    firebase_account_key = ENV.fetch('FIREBASE_APP_DISTRIBUTION_ACCOUNT_KEY', nil)
-    UI.user_error!("'FIREBASE_APP_DISTRIBUTION_ACCOUNT_KEY' must be defined as an environment variable.") unless firebase_account_key
-
     pr_number = pull_request_number
-    app_build_type = 'Prototype'
     other_builds_type = 'DebugProd'
-    gradle_properties = { 'skipSentryProguardMappingUpload' => true }
-
-    # Build app and upload to FAD
-    gradle(
-      task: 'app:assemble',
-      build_type: app_build_type,
-      properties: gradle_properties.merge(gradle_properties_for_app(app: APPS_APP))
-    )
-
-    app_apk = lane_context[SharedValues::GRADLE_ALL_APK_OUTPUT_PATHS].first
-    UI.user_error!('No app APK found in Gradle output.') unless app_apk
-
-    release_notes = <<~NOTES
-      Pull Request: ##{pr_number || 'N/A'}
-      Branch: `#{ENV.fetch('BUILDKITE_BRANCH', 'N/A')}`
-      Commit: #{ENV.fetch('BUILDKITE_COMMIT', 'N/A')[0...7]}
-    NOTES
-
-    fad_release = firebase_app_distribution(
-      app: FIREBASE_APP_ID,
-      apk_path: app_apk,
-      service_credentials_json_data: firebase_account_key,
-      release_notes: release_notes,
-      groups: FIREBASE_TESTERS_GROUP
-    )
-
-    if pr_number
-      comment_on_pr(
-        project: GITHUB_REPO,
-        pr_number: pr_number,
-        reuse_identifier: 'prototype-build-fad',
-        body: prototype_build_details_comment(
-          app_display_name: get_app_display_name(apk_path: app_apk),
-          download_url: fad_release[:testingUri],
-          metadata: { 'Build Type': app_build_type },
-          fold: false
-        )
-      )
-    end
 
     # Build wear/automotive/TV and upload to S3 (PRs only)
     next unless pr_number
-
-    # The comment action otherwise reuses the mobile build's Firebase URL and metadata for S3 builds.
-    lane_context.delete(SharedValues::FIREBASE_APP_DISTRO_RELEASE)
 
     UI.user_error!("'BUILDKITE_ARTIFACTS_S3_BUCKET' must be defined as an environment variable.") unless ENV['BUILDKITE_ARTIFACTS_S3_BUCKET']
 
@@ -729,7 +648,7 @@ platform :android do
       gradle(
         task: "#{platform}:assemble",
         build_type: other_builds_type,
-        properties: gradle_properties.merge(gradle_properties_for_app(app: platform))
+        properties: gradle_properties_for_app(app: platform)
       )
 
       generated_apk_paths = lane_context[SharedValues::GRADLE_ALL_APK_OUTPUT_PATHS]
@@ -867,32 +786,6 @@ platform :android do
     File.join(app.to_s, 'build', 'outputs', 'bundle', 'release', "#{app}-release.aab")
   end
 
-  def annotate_sentry_mapping_uuid(app:, aab_file:)
-    sentry_props = sh('unzip', '-p', aab_file, 'base/assets/sentry-debug-meta.properties', step_name: 'Extract sentry-debug-meta.properties') do |status, result, _|
-      status.success? ? result : nil
-    end
-    if sentry_props.nil?
-      UI.important("Unable to extract Sentry properties file from #{aab_file}. Skipping annotating the build with the mapping UUID.")
-      return
-    end
-
-    line = sentry_props.split("\n").find { |l| l.start_with?('io.sentry.ProguardUuids=') }
-    if line.nil?
-      UI.error("`io.sentry.ProguardUuids` line not found in #{aab_file}'s `sentry-debug-meta.properties` file")
-      return
-    end
-
-    uuid = line.split('=', 2).last.strip
-    buildkite_annotate(style: 'info', context: "sentry-mapping-uuid-#{app}", message: "Sentry mapping UUID for #{app}: #{uuid}")
-  end
-
-  def firebase_secret(name:)
-    UI.user_error!('Unable to locale Firebase Secrets File – did you run `a8c-secrets decrypt`?') unless File.file? GOOGLE_FIREBASE_SECRETS_PATH
-    key_file_secrets = JSON.parse(File.read(GOOGLE_FIREBASE_SECRETS_PATH))
-    UI.user_error!("Unable to find key `#{name}` in #{GOOGLE_FIREBASE_SECRETS_PATH}") if key_file_secrets[name].nil?
-    key_file_secrets[name]
-  end
-
   def beta_version?(version)
     version.include? '-rc-'
   end
@@ -982,7 +875,7 @@ platform :android do
     BUILD_CODE_FORMATTER.build_code(build_code: build_code_next)
   end
 
-  # Shared modules use these properties for versioning, platform metadata, and the runtime Sentry DSN.
+  # Shared modules use these properties for versioning and platform metadata.
   def gradle_properties_for_app(app:)
     {
       'IS_AUTOMOTIVE_BUILD' => app == APPS_AUTOMOTIVE,

@@ -11,7 +11,7 @@ skip_job() { echo "$1"; exit 0; }
 
 job="${1:-}"
 case "$job" in
-  validation|unit-tests|instrumented-tests|lint|app-build|automotive-build|wear-build|tv-build) ;;
+  validation|unit-tests|lint|app-build|automotive-build|wear-build|tv-build) ;;
   *) echo "Unknown job type: $job" >&2; exit 15 ;;
 esac
 if [[ "${POCKET_CASTS_CI_FULL_BUILD:-}" == 1 || -n "${BUILDKITE_TAG:-}" ]]; then
@@ -63,13 +63,6 @@ case "$job" in
     ;;
   unit-tests)
     SKIP_PATTERNS+=("${LOCALIZATION_PATTERNS[@]}" '*/src/androidTest/*')
-    ;;
-  instrumented-tests)
-    # Firebase builds and tests only the phone app. Shared test helpers still matter.
-    SKIP_PATTERNS+=(
-      "${LOCALIZATION_PATTERNS[@]}" '*/src/test/*'
-      'automotive/src/*' 'wear/src/*' 'tv/src/*'
-    )
     ;;
   app-build)
     SKIP_PATTERNS+=("${TEST_PATTERNS[@]}" 'automotive/src/*' 'wear/src/*' 'tv/src/*')

@@ -84,17 +84,6 @@ steps:
     skip: "$SKIP_VALIDATION"
     plugins: [ $CI_TOOLKIT ]
 
-  - label: "Instrumented tests"
-    command: ".buildkite/commands/run-instrumented-tests.sh"
-    skip: "$SKIP_INSTRUMENTED_TESTS"
-    plugins: [ $CI_TOOLKIT ]
-    artifact_paths:
-      - "**/build/instrumented-tests/**/*"
-    notify:
-      - github_commit_status:
-          context: buildkite/pocket-casts-android/instrumented-tests
-        even-if-skipped: true
-
   - group: "Assemble release APKs"
     steps:
       - label: "Assemble app release APK"
@@ -140,7 +129,7 @@ steps:
     ##########
     # Optional Prototype Builds
     #
-    # Builds all modules, uploads app to FAD and Wear, Automotive and TV to S3
+    # Builds Wear, Automotive and TV and uploads them to S3
     ##########
   - group: Prototype Builds
     if: "build.pull_request.id != null || build.branch == 'main'"

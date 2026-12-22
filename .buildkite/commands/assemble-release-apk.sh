@@ -1,7 +1,7 @@
 #!/bin/bash -eu
 
 APP="${1:?Expected an app module: app, automotive, wear, or tv}"
-GRADLE_PROPERTIES=(-PskipSentryProguardMappingUpload=true)
+GRADLE_PROPERTIES=()
 case "$APP" in
   app) ;;
   automotive) GRADLE_PROPERTIES+=(-PIS_AUTOMOTIVE_BUILD=true) ;;
