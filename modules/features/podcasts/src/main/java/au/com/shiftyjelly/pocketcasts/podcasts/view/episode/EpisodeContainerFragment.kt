@@ -56,7 +56,6 @@ class EpisodeContainerFragment :
             episode: PodcastEpisode,
             source: EpisodeViewSource,
             overridePodcastLink: Boolean = false,
-            fromListUuid: String? = null,
             forceDark: Boolean = false,
             autoPlay: Boolean = false,
         ) = newInstance(
@@ -64,7 +63,6 @@ class EpisodeContainerFragment :
             source = source,
             overridePodcastLink = overridePodcastLink,
             podcastUuid = episode.podcastUuid,
-            fromListUuid = fromListUuid,
             forceDark = forceDark,
             autoPlay = autoPlay,
         )
@@ -74,7 +72,6 @@ class EpisodeContainerFragment :
             source: EpisodeViewSource,
             overridePodcastLink: Boolean = false,
             podcastUuid: String? = null,
-            fromListUuid: String? = null,
             forceDark: Boolean = false,
             timestamp: Duration? = null,
             autoPlay: Boolean = false,
@@ -87,7 +84,6 @@ class EpisodeContainerFragment :
                         source = source,
                         overridePodcastLink = overridePodcastLink,
                         podcastUuid = podcastUuid,
-                        fromListUuid = fromListUuid,
                         forceDark = forceDark,
                         timestamp = timestamp,
                         autoPlay = autoPlay,
@@ -118,9 +114,6 @@ class EpisodeContainerFragment :
 
     val podcastUuid: String?
         get() = args.podcastUuid
-
-    val fromListUuid: String?
-        get() = args.fromListUuid
 
     private val forceDarkTheme: Boolean
         get() = args.forceDark
@@ -207,7 +200,6 @@ class EpisodeContainerFragment :
             episodeViewSource = episodeViewSource,
             overridePodcastLink = overridePodcastLink,
             podcastUuid = podcastUuid,
-            fromListUuid = fromListUuid,
             forceDarkTheme = forceDarkTheme,
             autoPlay = autoPlay,
         )
@@ -284,7 +276,6 @@ class EpisodeContainerFragment :
         private val episodeViewSource: EpisodeViewSource,
         private val overridePodcastLink: Boolean,
         private val podcastUuid: String?,
-        private val fromListUuid: String?,
         private val forceDarkTheme: Boolean,
         private val autoPlay: Boolean,
     ) : FragmentStateAdapter(fragmentManager, lifecycle) {
@@ -349,7 +340,6 @@ class EpisodeContainerFragment :
                             source = episodeViewSource,
                             overridePodcastLink = overridePodcastLink,
                             podcastUuid = podcastUuid,
-                            fromListUuid = fromListUuid,
                             forceDark = forceDarkTheme,
                             autoPlay = autoPlay,
                         )

@@ -22,7 +22,6 @@ import au.com.shiftyjelly.pocketcasts.reimagine.ui.rememberBackgroundAssetContro
 import au.com.shiftyjelly.pocketcasts.sharing.Clip
 import au.com.shiftyjelly.pocketcasts.sharing.SharingClient
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.utils.parceler.ColorParceler
@@ -87,7 +86,7 @@ class ShareClipFragment : BaseDialogFragment() {
         val isTalkbackOn = remember { Util.isTalkbackOn(requireContext()) }
 
         val assetController = rememberBackgroundAssetControler(shareColors)
-        val listener = remember { ShareClipListener(this@ShareClipFragment, viewModel, assetController, args.source) }
+        val listener = remember { ShareClipListener(this@ShareClipFragment, viewModel, assetController) }
         val snackbarHostState = remember { SnackbarHostState() }
 
         val uiState by viewModel.uiState.collectAsState()
@@ -132,7 +131,6 @@ class ShareClipFragment : BaseDialogFragment() {
         @TypeParceler<Duration, DurationParceler>() val clipStart: Duration,
         @TypeParceler<Duration, DurationParceler>() val clipEnd: Duration,
         @TypeParceler<Color, ColorParceler>() val baseColor: Color,
-        val source: SourceView,
     ) : Parcelable {
         val clipRange get() = Clip.Range(clipStart, clipEnd)
     }
@@ -143,7 +141,6 @@ class ShareClipFragment : BaseDialogFragment() {
         fun newInstance(
             episode: PodcastEpisode,
             @ColorInt baseColor: Int,
-            source: SourceView,
         ) = ShareClipFragment().apply {
             val clipRange = Clip.Range.fromPosition(
                 playbackPosition = episode.playedUpTo.seconds,
@@ -158,7 +155,6 @@ class ShareClipFragment : BaseDialogFragment() {
                         clipStart = clipRange.start,
                         clipEnd = clipRange.end,
                         baseColor = Color(baseColor),
-                        source = source,
                     ),
                 )
             }

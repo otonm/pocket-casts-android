@@ -12,7 +12,6 @@ import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.views.compose.MultiSelectRearrangePage
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
@@ -32,7 +31,6 @@ class MultiSelectFragment : BaseFragment() {
         MultiSelectRearrangeState(
             settings = settings,
             maxToolbarIcons = multiSelectEpisodesHelper.maxToolbarIcons,
-            source = args.source,
             shouldShowRemoveListeningHistory = args.shouldShowRemoveListeningHistory,
         ).apply { onSettingsChanged(settings.multiSelectItemsFlow.value) }
     }
@@ -57,7 +55,6 @@ class MultiSelectFragment : BaseFragment() {
 
     @Parcelize
     private class Args(
-        val source: SourceView,
         val shouldShowRemoveListeningHistory: Boolean,
     ) : Parcelable
 
@@ -65,13 +62,12 @@ class MultiSelectFragment : BaseFragment() {
         const val NEW_INSTANCE_KEY = "new_instance_key"
 
         fun newInstance(
-            source: SourceView,
             shouldShowRemoveListeningHistory: Boolean,
         ) = MultiSelectFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
                     NEW_INSTANCE_KEY,
-                    Args(source, shouldShowRemoveListeningHistory),
+                    Args(shouldShowRemoveListeningHistory),
                 )
             }
         }

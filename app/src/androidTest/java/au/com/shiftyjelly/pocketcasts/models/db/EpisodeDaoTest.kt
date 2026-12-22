@@ -7,11 +7,9 @@ import au.com.shiftyjelly.pocketcasts.models.db.dao.EpisodeDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PodcastDao
 import au.com.shiftyjelly.pocketcasts.models.di.ModelModule
 import au.com.shiftyjelly.pocketcasts.models.di.addTypeConverters
-import au.com.shiftyjelly.pocketcasts.models.entity.EpisodeDownloadFailureStatistics
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.DailyListenedTime
-import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.utils.extensions.escapeLike
 import com.squareup.moshi.Moshi
 import java.time.Instant
@@ -67,104 +65,6 @@ class EpisodeDaoTest {
 
         assertEquals(episodes[0], episodeDao.findByUuid(episodes[0].uuid))
         assertEquals(episodes[1], episodeDao.findByUuid(episodes[1].uuid))
-    }
-
-    @Test
-    fun getFailedDownloadStatisticsWithNoEpisodes() = runBlocking {
-        val statistics = episodeDao.getFailedDownloadsStatistics()
-
-        val expected = EpisodeDownloadFailureStatistics(
-            count = 0,
-            newestTimestamp = null,
-            oldestTimestamp = null,
-        )
-        assertEquals(expected, statistics)
-    }
-
-    @Test
-    fun getFailedDownloadStatisticsWithSingleEpisode() = runBlocking {
-        val episode = PodcastEpisode(
-            uuid = "1",
-            publishedDate = Date(),
-            downloadStatus = EpisodeDownloadStatus.DownloadFailed,
-            lastDownloadAttemptDate = Date.from(Instant.EPOCH),
-        )
-        episodeDao.insertBlocking(episode)
-
-        val statistics = episodeDao.getFailedDownloadsStatistics()
-
-        val expected = EpisodeDownloadFailureStatistics(
-            count = 1,
-            newestTimestamp = Instant.EPOCH,
-            oldestTimestamp = Instant.EPOCH,
-        )
-        assertEquals(expected, statistics)
-    }
-
-    @Test
-    fun getFailedDownloadStatisticsWithMultipleEpisodes() = runBlocking {
-        val episodes = List(10) { index ->
-            PodcastEpisode(
-                uuid = index.toString(),
-                publishedDate = Date(),
-                downloadStatus = EpisodeDownloadStatus.DownloadFailed,
-                lastDownloadAttemptDate = Date.from(Instant.EPOCH.plusMillis(index.toLong())),
-            )
-        }
-        episodeDao.insertAllBlocking(episodes)
-
-        val statistics = episodeDao.getFailedDownloadsStatistics()
-
-        val expected = EpisodeDownloadFailureStatistics(
-            count = episodes.size.toLong(),
-            newestTimestamp = Instant.EPOCH.plusMillis(episodes.size.toLong() - 1),
-            oldestTimestamp = Instant.EPOCH,
-        )
-        assertEquals(expected, statistics)
-    }
-
-    @Test
-    fun getFailedDownloadStatisticsWithMissingDownloadAttemptDate() = runBlocking {
-        val episodes = List(10) { index ->
-            PodcastEpisode(
-                uuid = index.toString(),
-                publishedDate = Date(),
-                downloadStatus = EpisodeDownloadStatus.DownloadFailed,
-                lastDownloadAttemptDate = null,
-            )
-        }
-        episodeDao.insertAllBlocking(episodes)
-
-        val statistics = episodeDao.getFailedDownloadsStatistics()
-
-        val expected = EpisodeDownloadFailureStatistics(
-            count = episodes.size.toLong(),
-            newestTimestamp = null,
-            oldestTimestamp = null,
-        )
-        assertEquals(expected, statistics)
-    }
-
-    @Test
-    fun getFailedDownloadStatisticsOnlyForFailedDownloads() = runBlocking {
-        val episodes = EpisodeDownloadStatus.entries.map { entry ->
-            PodcastEpisode(
-                uuid = entry.ordinal.toString(),
-                publishedDate = Date(),
-                downloadStatus = entry,
-                lastDownloadAttemptDate = Date.from(Instant.EPOCH.plusMillis(entry.ordinal.toLong())),
-            )
-        }
-        episodeDao.insertAllBlocking(episodes)
-
-        val statistics = episodeDao.getFailedDownloadsStatistics()
-
-        val expected = EpisodeDownloadFailureStatistics(
-            count = 1,
-            newestTimestamp = Instant.EPOCH.plusMillis(EpisodeDownloadStatus.DownloadFailed.ordinal.toLong()),
-            oldestTimestamp = Instant.EPOCH.plusMillis(EpisodeDownloadStatus.DownloadFailed.ordinal.toLong()),
-        )
-        assertEquals(expected, statistics)
     }
 
     @Test

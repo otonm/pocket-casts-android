@@ -33,7 +33,6 @@ import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.components.NoContentBanner
 import au.com.shiftyjelly.pocketcasts.compose.extensions.setContentWithViewCompositionStrategy
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
-import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.podcasts.view.podcast.EpisodeListAdapter
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -122,7 +121,7 @@ class CloudFilesFragment :
 
     private val onRowClick = { episode: BaseEpisode ->
         CloudFileBottomSheetFragment
-            .newInstance(episode.uuid, source = EpisodeViewSource.FILES)
+            .newInstance(episode.uuid)
             .show(parentFragmentManager, "cloud_bottom_sheet")
     }
 

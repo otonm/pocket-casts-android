@@ -8,7 +8,6 @@ import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.sharing.SharingResponse
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
 import au.com.shiftyjelly.pocketcasts.sharing.VisualCardType
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -17,7 +16,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 internal class ShareEpisodeListener @AssistedInject constructor(
     @Assisted private val fragment: ShareEpisodeFragment,
     @Assisted private val assetController: BackgroundAssetController,
-    @Assisted private val sourceView: SourceView,
     private val sharingClient: SharingClient,
 ) : ShareEpisodePageListener {
     override suspend fun onShare(podcast: Podcast, episode: PodcastEpisode, platform: SocialPlatform, cardType: VisualCardType): SharingResponse {
@@ -47,7 +45,6 @@ internal class ShareEpisodeListener @AssistedInject constructor(
         fun create(
             fragment: ShareEpisodeFragment,
             assetController: BackgroundAssetController,
-            sourceView: SourceView,
         ): ShareEpisodeListener
     }
 }

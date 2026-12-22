@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.views.multiselect
 
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,7 +15,6 @@ class MultiSelectRearrangeStateTest {
     private fun createState(showRemoveListeningHistory: Boolean = false) = MultiSelectRearrangeState(
         settings = settings,
         maxToolbarIcons = 4,
-        source = SourceView.PODCAST_SCREEN,
         shouldShowRemoveListeningHistory = showRemoveListeningHistory,
     ).apply { onSettingsChanged(emptyList()) }
 

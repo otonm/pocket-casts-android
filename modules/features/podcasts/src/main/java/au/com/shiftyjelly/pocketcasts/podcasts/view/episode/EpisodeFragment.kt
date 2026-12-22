@@ -110,7 +110,6 @@ class EpisodeFragment : BaseFragment() {
             source: EpisodeViewSource,
             overridePodcastLink: Boolean = false,
             podcastUuid: String? = null,
-            fromListUuid: String? = null,
             forceDark: Boolean = false,
             timestamp: Duration? = null,
             autoPlay: Boolean = false,
@@ -124,7 +123,6 @@ class EpisodeFragment : BaseFragment() {
                             source = source,
                             overridePodcastLink = overridePodcastLink,
                             podcastUuid = podcastUuid,
-                            fromListUuid = fromListUuid,
                             forceDark = forceDark,
                             timestamp = timestamp,
                             autoPlay = autoPlay,
@@ -697,7 +695,6 @@ class EpisodeFragment : BaseFragment() {
             ShareDialogFragment.newInstance(
                 state.podcast,
                 state.episode,
-                SourceView.EPISODE_DETAILS,
                 options = listOf(ShareDialogFragment.Options.Episode),
             ).show(parentFragmentManager, "share_dialog")
         } else {
@@ -722,7 +719,6 @@ class EpisodeFragment : BaseFragment() {
         val source: EpisodeViewSource,
         val overridePodcastLink: Boolean = false,
         val podcastUuid: String? = null,
-        val fromListUuid: String? = null,
         val forceDark: Boolean = false,
         val autoPlay: Boolean = false,
         @TypeParceler<Duration?, DurationParceler>() val timestamp: Duration? = null,

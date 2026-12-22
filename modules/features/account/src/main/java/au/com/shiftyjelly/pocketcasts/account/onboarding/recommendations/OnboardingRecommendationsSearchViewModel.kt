@@ -48,7 +48,6 @@ class OnboardingRecommendationsSearchViewModel @Inject constructor(
     )
 
     init {
-        searchHandler.setSource(SourceView.ONBOARDING_RECOMMENDATIONS_SEARCH)
         searchHandler.setOnlySearchRemote(true)
         viewModelScope.launch {
 

@@ -6,14 +6,12 @@ import au.com.shiftyjelly.pocketcasts.reimagine.ui.BackgroundAssetController
 import au.com.shiftyjelly.pocketcasts.sharing.CardType
 import au.com.shiftyjelly.pocketcasts.sharing.Clip
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import kotlin.time.Duration
 
 internal class ShareClipListener(
     private val fragment: ShareClipFragment,
     private val viewModel: ShareClipViewModel,
     private val assetController: BackgroundAssetController,
-    private val sourceView: SourceView,
 ) : ShareClipPageListener {
     override fun onShareClip(podcast: Podcast, episode: PodcastEpisode, clipRange: Clip.Range, platform: SocialPlatform, cardType: CardType) {
         viewModel.shareClip(
@@ -22,7 +20,6 @@ internal class ShareClipListener(
             clipRange = clipRange,
             platform = platform,
             cardType = cardType,
-            sourceView = sourceView,
             createBackgroundAsset = assetController::capture,
         )
     }

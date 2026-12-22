@@ -14,7 +14,6 @@ internal data class MultiSelectRearrangeTitle(@StringRes val title: Int)
 internal class MultiSelectRearrangeState(
     private val settings: Settings,
     private val maxToolbarIcons: Int,
-    private val source: SourceView,
     private val shouldShowRemoveListeningHistory: Boolean,
 ) {
     private val shortcutTitle = MultiSelectRearrangeTitle(LR.string.multiselect_actions_shown)

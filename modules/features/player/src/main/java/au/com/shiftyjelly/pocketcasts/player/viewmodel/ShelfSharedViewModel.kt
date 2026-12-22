@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.player.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.chat.ChatEntryPoint
 import au.com.shiftyjelly.pocketcasts.chat.EpisodeChatAccess
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
@@ -435,23 +434,22 @@ class ShelfSharedViewModel @Inject constructor(
         podcast: Podcast,
         episode: PodcastEpisode,
         isEpisodeChatAvailable: Boolean,
-        source: ShelfItemSource,
     ) {
         if (!isEpisodeChatAvailable) {
             viewModelScope.launch { _snackbarMessages.emit(SnackbarMessage.EpisodeChatNeedsTranscript) }
             return
         }
         dismissEpisodeChatTooltip()
-        showEpisodeChat(podcast, episode, source.chatEntryPoint)
+        showEpisodeChat(podcast, episode)
     }
 
-    private fun showEpisodeChat(podcast: Podcast, episode: PodcastEpisode, entryPoint: ChatEntryPoint) {
+    private fun showEpisodeChat(podcast: Podcast, episode: PodcastEpisode) {
         viewModelScope.launch {
             val access = EpisodeChatAccess.from(
                 isPlusUser = settings.cachedSubscription.value != null,
                 isSignedIn = syncManager.isLoggedIn(),
             )
-            _navigationState.emit(NavigationState.ShowEpisodeChat(podcast, episode, access, entryPoint))
+            _navigationState.emit(NavigationState.ShowEpisodeChat(podcast, episode, access))
         }
     }
 
@@ -544,7 +542,6 @@ class ShelfSharedViewModel @Inject constructor(
             val podcast: Podcast,
             val episode: PodcastEpisode,
             val access: EpisodeChatAccess,
-            val entryPoint: ChatEntryPoint,
         ) : NavigationState
         data object StartEpisodeChatSignIn : NavigationState
     }
@@ -555,17 +552,6 @@ class ShelfSharedViewModel @Inject constructor(
         data object TranscriptNotAvailable : SnackbarMessage
         data object EpisodeChatNeedsTranscript : SnackbarMessage
         data object ShareNotAvailable : SnackbarMessage
-    }
-
-    enum class ShelfItemSource(
-        val chatEntryPoint: ChatEntryPoint,
-    ) {
-        Shelf(
-            chatEntryPoint = ChatEntryPoint.PlayerShelf,
-        ),
-        OverflowMenu(
-            chatEntryPoint = ChatEntryPoint.MoreActions,
-        ),
     }
 
     companion object {

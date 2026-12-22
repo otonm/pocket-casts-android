@@ -17,7 +17,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.reimagine.ui.ShareColors
 import au.com.shiftyjelly.pocketcasts.reimagine.ui.rememberBackgroundAssetControler
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.utils.parceler.ColorParceler
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
@@ -53,7 +52,7 @@ class ShareEpisodeFragment : BaseDialogFragment() {
     ) = contentWithoutConsumedInsets {
         val platforms = remember { SocialPlatform.getAvailablePlatforms(requireContext()) }
         val assetController = rememberBackgroundAssetControler(shareColors)
-        val listener = remember { shareListenerFactory.create(this@ShareEpisodeFragment, assetController, args.source) }
+        val listener = remember { shareListenerFactory.create(this@ShareEpisodeFragment, assetController) }
 
         val uiState by viewModel.uiState.collectAsState()
         ShareEpisodePage(
@@ -77,7 +76,6 @@ class ShareEpisodeFragment : BaseDialogFragment() {
         val podcastUuid: String,
         val episodeUuid: String,
         @TypeParceler<Color, ColorParceler>() val baseColor: Color,
-        val source: SourceView,
     ) : Parcelable
 
     companion object {
@@ -86,7 +84,6 @@ class ShareEpisodeFragment : BaseDialogFragment() {
         fun newInstance(
             episode: PodcastEpisode,
             @ColorInt baseColor: Int,
-            source: SourceView,
         ) = ShareEpisodeFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
@@ -95,7 +92,6 @@ class ShareEpisodeFragment : BaseDialogFragment() {
                         podcastUuid = episode.podcastUuid,
                         episodeUuid = episode.uuid,
                         baseColor = Color(baseColor),
-                        source = source,
                     ),
                 )
             }

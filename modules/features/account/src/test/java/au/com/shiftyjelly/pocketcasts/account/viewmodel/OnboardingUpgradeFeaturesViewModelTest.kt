@@ -7,10 +7,7 @@ import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationManager
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
@@ -24,42 +21,23 @@ class OnboardingUpgradeFeaturesViewModelTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
 
-    @get:Rule
-    val featureFlagRule = InMemoryFeatureFlagRule()
-
     private val paymentDataSource = FakePaymentDataSource()
     private val paymentClient = PaymentClient.test(paymentDataSource)
     private val notificationManager = mock<NotificationManager>()
     private val flow = OnboardingFlow.InitialOnboarding
 
     @Test
-    fun `given feature flag off, when subscriptions load, then shouldUseInstallmentPlans is false`() = runTest {
-        FeatureFlag.setEnabled(Feature.NEW_INSTALLMENT_PLAN, false)
-
+    fun `when subscriptions load, then shouldUseInstallmentPlans is false`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.state.test {
             val state = awaitItem() as? OnboardingUpgradeFeaturesState.Loaded
-            assertFalse("Should not use installment plans when feature flag is disabled", state?.shouldUseInstallmentPlans ?: true)
+            assertFalse("Should not use installment plans", state?.shouldUseInstallmentPlans ?: true)
         }
     }
 
     @Test
-    fun `given feature flag on, when subscriptions load, then shouldUseInstallmentPlans is false`() = runTest {
-        FeatureFlag.setEnabled(Feature.NEW_INSTALLMENT_PLAN, true)
-
-        val viewModel = createViewModel()
-
-        viewModel.state.test {
-            val state = awaitItem() as? OnboardingUpgradeFeaturesState.Loaded
-            assertFalse("Should not use installment plans for control group", state?.shouldUseInstallmentPlans ?: true)
-        }
-    }
-
-    @Test
-    fun `given feature flag on, when plus yearly plan selected, then regular plan is used`() = runTest {
-        FeatureFlag.setEnabled(Feature.NEW_INSTALLMENT_PLAN, true)
-
+    fun `given plus yearly plan selected, then regular plan is used`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.state.test {
@@ -67,7 +45,7 @@ class OnboardingUpgradeFeaturesViewModelTest {
             val selectedPlan = state?.availablePlans?.firstOrNull {
                 it.key.tier == SubscriptionTier.Plus && it.key.billingCycle == BillingCycle.Yearly
             }
-            assertFalse("Plus yearly plan should not be installment in control group", selectedPlan?.key?.isInstallment ?: true)
+            assertFalse("Plus yearly plan should not be installment", selectedPlan?.key?.isInstallment ?: true)
         }
     }
 

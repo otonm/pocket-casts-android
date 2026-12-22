@@ -350,7 +350,7 @@ class PlayerHeaderFragment :
 
                         is NavigationState.ShowShareDialog -> {
                             ShareDialogFragment
-                                .newThemedInstance(navigationState.podcast, navigationState.episode, theme, SourceView.PLAYER)
+                                .newThemedInstance(navigationState.podcast, navigationState.episode, theme)
                                 .show(parentFragmentManager, "share_dialog")
                         }
 
@@ -518,7 +518,6 @@ class PlayerHeaderFragment :
                     episodeTitle = episode.title,
                     episodeDurationMs = episode.durationMs,
                     sourceView = SourceView.PLAYER,
-                    entryPoint = navigationState.entryPoint,
                     isBeta = (access as? EpisodeChatAccess.Chat)?.isBeta ?: true,
                     podcastColors = PodcastColors(navigationState.podcast),
                     requiresSignIn = access is EpisodeChatAccess.SignIn,

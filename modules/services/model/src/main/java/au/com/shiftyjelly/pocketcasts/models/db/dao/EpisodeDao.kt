@@ -14,7 +14,6 @@ import au.com.shiftyjelly.pocketcasts.models.db.helper.QueryHelper
 import au.com.shiftyjelly.pocketcasts.models.db.helper.UuidCount
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.ChapterIndices
-import au.com.shiftyjelly.pocketcasts.models.entity.EpisodeDownloadFailureStatistics
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.DailyListenedTime
@@ -507,20 +506,6 @@ abstract class EpisodeDao {
 
     @Query("UPDATE podcast_episodes SET playing_status = :playingStatus, playing_status_modified = :modified, played_up_to = 0, played_up_to_modified = :modified WHERE uuid IN (:episodesUUIDs)")
     abstract suspend fun markAllUnplayed(episodesUUIDs: List<String>, modified: Long, playingStatus: EpisodePlayingStatus = EpisodePlayingStatus.NOT_PLAYED)
-
-    @Query(
-        """
-        SELECT 
-          COUNT(*) AS count, 
-          MAX(last_download_attempt_date) AS newest_timestamp,
-          MIN(last_download_attempt_date) AS oldest_timestamp 
-        FROM 
-          podcast_episodes
-        WHERE
-          episode_status IS 3;
-        """,
-    )
-    abstract suspend fun getFailedDownloadsStatistics(): EpisodeDownloadFailureStatistics
 
     @Query("SELECT * FROM podcast_episodes LIMIT :limit OFFSET :offset")
     abstract suspend fun getAllPodcastEpisodes(limit: Int, offset: Int): List<PodcastEpisode>

@@ -42,7 +42,7 @@ class RatingsManagerImpl @Inject constructor(
             )
         } catch (e: Exception) {
             val message = "Failed to refresh podcast ratings"
-            // don't report missing rating or network errors to Sentry
+            // missing rating or network errors are logged only
             if (e is HttpException || e is IOException) {
                 Timber.i(e, message)
             } else {

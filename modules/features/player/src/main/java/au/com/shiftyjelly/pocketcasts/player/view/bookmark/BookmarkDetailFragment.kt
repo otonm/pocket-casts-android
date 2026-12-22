@@ -235,7 +235,7 @@ class BookmarkDetailFragment : BaseDialogFragment() {
         lifecycleScope.launch {
             val podcast = podcastManager.findPodcastByUuid(args.podcastUuid) ?: return@launch
             ShareEpisodeTimestampFragment
-                .forBookmark(episode, viewModel.uiState.value.timeSecs.seconds, podcast.backgroundColor, args.sourceView)
+                .forBookmark(episode, viewModel.uiState.value.timeSecs.seconds, podcast.backgroundColor)
                 .show(parentFragmentManager, "share_screen")
         }
     }

@@ -213,10 +213,8 @@ class Playback2026Activity : ComponentActivity() {
         private val BACKGROUND_COLOR = Color.rgb(0x2D, 0x00, 0x04)
         private const val SHARE_DIRECTORY = "playback_2026"
         private const val SHARE_FILE_NAME = "playback-2026.png"
-        private const val EXTRA_SOURCE = "source"
         private const val ACTION_SHARE_TARGET_CHOSEN = "au.com.shiftyjelly.pocketcasts.endofyear.playback2026.SHARE_TARGET_CHOSEN"
 
-        fun newIntent(context: Context, source: Playback2026.Source) = Intent(context, Playback2026Activity::class.java)
-            .putExtra(EXTRA_SOURCE, source.name)
+        fun newIntent(context: Context) = Intent(context, Playback2026Activity::class.java)
     }
 }

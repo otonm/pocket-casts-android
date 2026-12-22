@@ -8,17 +8,8 @@ import java.time.Year
 object Playback2026 {
     val YEAR: Year = Year.of(2026)
 
-    /** Where the stories were opened from. */
-    enum class Source {
-        Modal,
-        Profile,
-        UserLogin,
-        DeepLink,
-        WhatsNew,
-    }
-
-    fun start(context: Context, source: Source) {
+    fun start(context: Context) {
         if (!FeatureFlag.isEnabled(Feature.PLAYBACK_2026)) return
-        context.startActivity(Playback2026Activity.newIntent(context, source))
+        context.startActivity(Playback2026Activity.newIntent(context))
     }
 }

@@ -101,7 +101,7 @@ class MultiSelectBottomSheet : BaseDialogFragment() {
             val source = (multiSelectHelper?.source ?: SourceView.UNKNOWN)
 
             (activity as FragmentHostListener).showModal(
-                MultiSelectFragment.newInstance(source, shouldShowRemoveListeningHistory = hasPlayedAnyEpisode && source == SourceView.LISTENING_HISTORY),
+                MultiSelectFragment.newInstance(shouldShowRemoveListeningHistory = hasPlayedAnyEpisode && source == SourceView.LISTENING_HISTORY),
             )
             dismiss()
         }

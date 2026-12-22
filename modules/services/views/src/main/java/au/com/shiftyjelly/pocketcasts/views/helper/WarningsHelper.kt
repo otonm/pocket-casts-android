@@ -78,7 +78,7 @@ class WarningsHelper @Inject constructor(
             .setOnSecondary { download(episodeUuid, waitForWifi = true, source = source) }
     }
 
-    fun uploadWarning(episodeUuid: String, source: SourceView): ConfirmationDialog {
+    fun uploadWarning(episodeUuid: String): ConfirmationDialog {
         val titleRes =
             if (Network.isWifiConnection(activity)) LR.string.profile_cloud_upload_warning_title_metered_wifi else LR.string.profile_cloud_upload_warning_title_on_wifi
         return ConfirmationDialog()
@@ -86,12 +86,12 @@ class WarningsHelper @Inject constructor(
             .setTitle(activity.getString(titleRes))
             .setSummary(activity.getString(LR.string.profile_cloud_upload_warning_summary))
             .setButtonType(ConfirmationDialog.ButtonType.Normal(activity.getString(LR.string.profile_cloud_upload_warning_button)))
-            .setOnConfirm { upload(episodeUuid, waitForWifi = false, source = source) }
+            .setOnConfirm { upload(episodeUuid, waitForWifi = false) }
             .setSecondaryButtonType(ConfirmationDialog.ButtonType.Normal(activity.getString(LR.string.profile_cloud_upload_warning_later)))
-            .setOnSecondary { upload(episodeUuid, waitForWifi = true, source = source) }
+            .setOnSecondary { upload(episodeUuid, waitForWifi = true) }
     }
 
-    private fun upload(episodeUuid: String, waitForWifi: Boolean, source: SourceView) {
+    private fun upload(episodeUuid: String, waitForWifi: Boolean) {
         applicationScope.launch {
             episodeManager.findEpisodeByUuid(episodeUuid)?.let {
                 if (it !is UserEpisode) return@let

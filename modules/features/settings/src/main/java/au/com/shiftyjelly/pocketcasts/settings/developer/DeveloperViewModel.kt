@@ -187,10 +187,6 @@ class DeveloperViewModel
         settings.setEndOfYearShowModal(true)
     }
 
-    fun onSendCrash(crashMessage: String) {
-        Timber.d("Test crash message: \"$crashMessage\"")
-    }
-
     fun resetSuggestedFoldersSuggestion() {
         viewModelScope.launch {
             suggestedFoldersManager.deleteAllSuggestedFolders()

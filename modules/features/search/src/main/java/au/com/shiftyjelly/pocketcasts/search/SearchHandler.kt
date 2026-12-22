@@ -14,7 +14,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.servers.ServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.discover.GlobalServerSearch
 import au.com.shiftyjelly.pocketcasts.servers.podcast.PodcastCacheServiceManager
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.jakewharton.rxrelay2.BehaviorRelay
 import io.reactivex.Observable
 import io.reactivex.Single
@@ -392,10 +391,6 @@ class SearchHandler @Inject constructor(
 
     fun setOnlySearchRemote(remote: Boolean) {
         onlySearchRemoteObservable.accept(remote)
-    }
-
-    fun setSource(source: SourceView) {
-        // No-op: the source only fed analytics. Kept because the account module still calls it.
     }
 
     private sealed interface Query {

@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.views.multiselect
 
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.util.Date
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -17,14 +16,14 @@ class BookmarkDeleterTest {
 
     @Test
     fun `deletes every bookmark`() = runTest {
-        deleter.deleteConfirmed(listOf(bookmark("uuid-1")), SourceView.PLAYER)
+        deleter.deleteConfirmed(listOf(bookmark("uuid-1")))
 
         verifyBlocking(bookmarkManager) { deleteToSync("uuid-1") }
     }
 
     @Test
     fun `deletes every bookmark in a multi-bookmark list`() = runTest {
-        deleter.deleteConfirmed(listOf(bookmark("uuid-1"), bookmark("uuid-2")), SourceView.PROFILE)
+        deleter.deleteConfirmed(listOf(bookmark("uuid-1"), bookmark("uuid-2")))
 
         verifyBlocking(bookmarkManager) { deleteToSync("uuid-1") }
         verifyBlocking(bookmarkManager) { deleteToSync("uuid-2") }
@@ -32,7 +31,7 @@ class BookmarkDeleterTest {
 
     @Test
     fun `deletes nothing when the bookmark list is empty`() = runTest {
-        deleter.deleteConfirmed(emptyList(), SourceView.PODCAST_SCREEN)
+        deleter.deleteConfirmed(emptyList())
 
         verifyNoInteractions(bookmarkManager)
     }

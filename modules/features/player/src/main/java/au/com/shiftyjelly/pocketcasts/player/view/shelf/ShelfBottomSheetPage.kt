@@ -36,7 +36,6 @@ import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.PlayerViewModel
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel
-import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.ShelfItemSource
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfViewModel
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
@@ -149,7 +148,7 @@ fun ShelfBottomSheetPage(
                     ShelfItem.EpisodeChat -> {
                         val podcast = playerViewModel.podcast ?: return@MenuShelfItems
                         val episode = playerViewModel.episode as? PodcastEpisode ?: return@MenuShelfItems
-                        shelfSharedViewModel.onEpisodeChatClick(podcast, episode, enabled, ShelfItemSource.OverflowMenu)
+                        shelfSharedViewModel.onEpisodeChatClick(podcast, episode, enabled)
                     }
                 }
                 val keepsSheetOpen = item == ShelfItem.Cast || (item == ShelfItem.EpisodeChat && !enabled)

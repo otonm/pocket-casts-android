@@ -132,7 +132,7 @@ class TranscriptViewModelTest {
             .thenReturn(PodcastEpisode(uuid = "episode-id", podcastUuid = "podcast-id", publishedDate = Date()))
         whenever(fingerprintTimingManager.playbackTimeMs(any())).thenReturn(12_000)
         whenever(
-            bookmarkManager.add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
+            bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
         ).thenReturn(Bookmark(uuid = "bookmark-id"))
 
         viewModel.loadTranscript("episode-id")
@@ -171,7 +171,7 @@ class TranscriptViewModelTest {
         whenever(fingerprintTimingManager.playbackTimeMs(any())).thenReturn(12_000)
         whenever(bookmarkManager.findByEpisodeTime(any(), eq(12))).thenReturn(Bookmark(uuid = "bookmark-id"))
         whenever(
-            bookmarkManager.add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
+            bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
         ).thenReturn(Bookmark(uuid = "bookmark-id"))
 
         viewModel.loadTranscript("episode-id")
@@ -199,7 +199,7 @@ class TranscriptViewModelTest {
             .thenReturn(PodcastEpisode(uuid = "episode-id", podcastUuid = "podcast-id", publishedDate = Date()))
         whenever(fingerprintTimingManager.playbackTimeMs(any())).thenReturn(12_000)
         whenever(
-            bookmarkManager.add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
+            bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
         ).thenReturn(Bookmark(uuid = "bookmark-id"))
 
         viewModel.loadTranscript("episode-id")
@@ -230,7 +230,7 @@ class TranscriptViewModelTest {
             assertEquals(TranscriptMessage.BookmarkFailed, awaitItem())
         }
 
-        verify(bookmarkManager, never()).add(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())
+        verify(bookmarkManager, never()).add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull())
     }
 
     @Test
@@ -287,16 +287,6 @@ class TranscriptViewModelTest {
 
         viewModel.uiState.test {
             assertEquals(PaywallOffer.IntroOffer(discountPercent = 50), awaitItem().paywallOffer)
-        }
-    }
-
-    @Test
-    fun `paywall offer is free trial when new installment plan flag is enabled`() = runTest {
-        FeatureFlag.setEnabled(Feature.NEW_INSTALLMENT_PLAN, true)
-        viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            assertEquals(PaywallOffer.FreeTrial, awaitItem().paywallOffer)
         }
     }
 

@@ -144,14 +144,6 @@ enum class Feature(
         hasDevToggle = true,
         addedOn = LocalDate.parse("2026-08-19"),
     ),
-    NEW_INSTALLMENT_PLAN(
-        key = "new_installment_plan",
-        title = "New Installment Plan",
-        defaultValue = isDebugOrPrototypeBuild,
-        tier = FeatureTier.Free,
-        hasDevToggle = true,
-        addedOn = LocalDate.parse("2026-01-08"),
-    ),
 
     MEDIA3_SESSION(
         key = "media3_session",
@@ -200,14 +192,6 @@ enum class Feature(
         tier = FeatureTier.Free,
         hasDevToggle = true,
         addedOn = LocalDate.parse("2026-03-31"),
-    ),
-    IMPROVED_LISTENING_STATS(
-        key = "improved_listening_stats",
-        title = "Show improved listening stats",
-        defaultValue = isDebugOrPrototypeBuild,
-        tier = FeatureTier.Free,
-        hasDevToggle = true,
-        addedOn = LocalDate.parse("2026-04-28"),
     ),
     BLOGS(
         key = "blogs",

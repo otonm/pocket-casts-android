@@ -15,7 +15,6 @@ import au.com.shiftyjelly.pocketcasts.sharing.CardType
 import au.com.shiftyjelly.pocketcasts.sharing.Clip
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.util.Date
 import junit.framework.TestCase.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -164,7 +163,6 @@ class ShareClipViewModelTest {
             Clip.Range(start = 10.seconds, end = 10.seconds),
             SocialPlatform.PocketCasts,
             CardType.Vertical,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
 
@@ -179,7 +177,6 @@ class ShareClipViewModelTest {
             Clip.Range(start = 0.seconds, end = 11.seconds),
             SocialPlatform.PocketCasts,
             CardType.Vertical,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
 
@@ -197,7 +194,6 @@ class ShareClipViewModelTest {
                 clipRange,
                 SocialPlatform.PocketCasts,
                 CardType.Vertical,
-                SourceView.PLAYER,
                 createBackgroundAsset = { error("Unexpected operation") },
             )
 
@@ -214,7 +210,6 @@ class ShareClipViewModelTest {
             clipRange,
             SocialPlatform.PocketCasts,
             CardType.Vertical,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
         val request = sharingClient.request!!
@@ -230,7 +225,6 @@ class ShareClipViewModelTest {
             clipRange,
             SocialPlatform.PocketCasts,
             CardType.Audio,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
         val request = sharingClient.request!!
@@ -246,7 +240,6 @@ class ShareClipViewModelTest {
             clipRange,
             SocialPlatform.Instagram,
             CardType.Vertical,
-            SourceView.PLAYER,
             createBackgroundAsset = { error("Unexpected operation") },
         )
         val request = sharingClient.request!!
@@ -276,7 +269,6 @@ class ShareClipViewModelTest {
                 clipRange,
                 SocialPlatform.PocketCasts,
                 CardType.Vertical,
-                SourceView.PLAYER,
                 createBackgroundAsset = { error("Unexpected operation") },
             )
             skipItems(2)
@@ -313,7 +305,6 @@ class ShareClipViewModelTest {
                 clipRange,
                 SocialPlatform.PocketCasts,
                 CardType.Vertical,
-                SourceView.PLAYER,
                 createBackgroundAsset = { error("Unexpected operation") },
             )
             skipItems(3)

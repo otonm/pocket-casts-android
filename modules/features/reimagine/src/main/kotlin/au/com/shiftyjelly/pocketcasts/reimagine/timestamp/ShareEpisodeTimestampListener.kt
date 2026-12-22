@@ -9,7 +9,6 @@ import au.com.shiftyjelly.pocketcasts.sharing.SharingResponse
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
 import au.com.shiftyjelly.pocketcasts.sharing.TimestampType
 import au.com.shiftyjelly.pocketcasts.sharing.VisualCardType
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -20,7 +19,6 @@ internal class ShareEpisodeTimestampListener @AssistedInject constructor(
     @Assisted private val fragment: ShareEpisodeTimestampFragment,
     @Assisted private val assetController: BackgroundAssetController,
     @Assisted private val type: TimestampType,
-    @Assisted private val sourceView: SourceView,
     private val sharingClient: SharingClient,
 ) : ShareEpisodeTimestampPageListener {
     override suspend fun onShare(podcast: Podcast, episode: PodcastEpisode, timestamp: Duration, platform: SocialPlatform, cardType: VisualCardType): SharingResponse {
@@ -55,7 +53,6 @@ internal class ShareEpisodeTimestampListener @AssistedInject constructor(
             fragment: ShareEpisodeTimestampFragment,
             assetController: BackgroundAssetController,
             type: TimestampType,
-            sourceView: SourceView,
         ): ShareEpisodeTimestampListener
     }
 }

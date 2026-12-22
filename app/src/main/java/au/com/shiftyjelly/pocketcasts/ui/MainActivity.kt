@@ -1090,7 +1090,7 @@ class MainActivity :
                             Playback2026LaunchBottomSheet(
                                 parent = viewGroup,
                                 onClick = {
-                                    showPlayback2026OrAccount(Playback2026.Source.Modal.name)
+                                    showPlayback2026OrAccount()
                                 },
                                 onExpand = {
                                     settings.playback2026SheetShown.set(true, updateModifiedAt = false)
@@ -1119,9 +1119,9 @@ class MainActivity :
         }
     }
 
-    override fun showPlayback2026OrAccount(source: String) {
+    override fun showPlayback2026OrAccount() {
         if (viewModel.isSignedIn) {
-            Playback2026.start(this, Playback2026.Source.valueOf(source))
+            Playback2026.start(this)
         } else {
             viewModel.waitingForSignInToShowPlayback2026 = true
             openOnboardingFlow(OnboardingFlow.LoggedOut)
@@ -1219,7 +1219,7 @@ class MainActivity :
                     showStories(StoriesSource.USER_LOGIN)
                     viewModel.waitingForSignInToShowStories = false
                 } else if (viewModel.waitingForSignInToShowPlayback2026) {
-                    Playback2026.start(this@MainActivity, Playback2026.Source.UserLogin)
+                    Playback2026.start(this@MainActivity)
                     viewModel.waitingForSignInToShowPlayback2026 = false
                 } else if (settings.getEndOfYearShowModal()) {
                     if (isWhatsNewShowing()) return@observe
@@ -1926,7 +1926,7 @@ class MainActivity :
                     closePlayer()
                     openTab(VR.id.navigation_profile)
                     if (FeatureFlag.isEnabled(Feature.PLAYBACK_2026)) {
-                        showPlayback2026OrAccount(Playback2026.Source.DeepLink.name)
+                        showPlayback2026OrAccount()
                     }
                 }
 
@@ -2013,7 +2013,7 @@ class MainActivity :
         launch(Dispatchers.Main.immediate) {
             val fragment = when (val localEpisode = withContext(Dispatchers.Default) { episodeManager.findEpisodeByUuid(episodeUuid) }) {
                 is UserEpisode -> {
-                    CloudFileBottomSheetFragment.newInstance(localEpisode.uuid, forceDark = true, source)
+                    CloudFileBottomSheetFragment.newInstance(localEpisode.uuid, forceDark = true)
                 }
 
                 is PodcastEpisode -> {

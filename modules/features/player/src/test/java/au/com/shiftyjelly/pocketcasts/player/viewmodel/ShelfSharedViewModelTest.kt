@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.player.viewmodel
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.chat.ChatEntryPoint
 import au.com.shiftyjelly.pocketcasts.chat.EpisodeChatAccess
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -14,7 +13,6 @@ import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
 import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.NavigationState
-import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.ShelfItemSource
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.SnackbarMessage
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
@@ -588,13 +586,12 @@ class ShelfSharedViewModelTest {
         val podcast = Podcast(uuid = "podcastUuid")
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true, ShelfItemSource.OverflowMenu)
+            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
             assertEquals(
                 NavigationState.ShowEpisodeChat(
                     podcast = podcast,
                     episode = transcriptEpisode,
                     access = EpisodeChatAccess.Chat(isBeta = false),
-                    entryPoint = ChatEntryPoint.MoreActions,
                 ),
                 awaitItem(),
             )
@@ -609,13 +606,12 @@ class ShelfSharedViewModelTest {
         val podcast = Podcast(uuid = "podcastUuid")
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
             assertEquals(
                 NavigationState.ShowEpisodeChat(
                     podcast = podcast,
                     episode = transcriptEpisode,
                     access = EpisodeChatAccess.Chat(isBeta = true),
-                    entryPoint = ChatEntryPoint.PlayerShelf,
                 ),
                 awaitItem(),
             )
@@ -630,13 +626,12 @@ class ShelfSharedViewModelTest {
         val podcast = Podcast(uuid = "podcastUuid")
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
             assertEquals(
                 NavigationState.ShowEpisodeChat(
                     podcast = podcast,
                     episode = transcriptEpisode,
                     access = EpisodeChatAccess.SignIn,
-                    entryPoint = ChatEntryPoint.PlayerShelf,
                 ),
                 awaitItem(),
             )
@@ -651,13 +646,12 @@ class ShelfSharedViewModelTest {
         val podcast = Podcast(uuid = "podcastUuid")
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
             assertEquals(
                 NavigationState.ShowEpisodeChat(
                     podcast = podcast,
                     episode = transcriptEpisode,
                     access = EpisodeChatAccess.Paywall,
-                    entryPoint = ChatEntryPoint.PlayerShelf,
                 ),
                 awaitItem(),
             )
@@ -672,7 +666,7 @@ class ShelfSharedViewModelTest {
         val podcast = Podcast(uuid = "podcastUuid")
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true, ShelfItemSource.Shelf)
+            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
             skipItems(1)
             shelfSharedViewModel.onEpisodeChatSignInClick()
             assertEquals(NavigationState.StartEpisodeChatSignIn, awaitItem())
@@ -684,7 +678,7 @@ class ShelfSharedViewModelTest {
         initViewModel(subscription = plusSubscription)
 
         shelfSharedViewModel.snackbarMessages.test {
-            shelfSharedViewModel.onEpisodeChatClick(Podcast(uuid = "podcastUuid"), transcriptEpisode, isEpisodeChatAvailable = false, ShelfItemSource.OverflowMenu)
+            shelfSharedViewModel.onEpisodeChatClick(Podcast(uuid = "podcastUuid"), transcriptEpisode, isEpisodeChatAvailable = false)
             assertEquals(SnackbarMessage.EpisodeChatNeedsTranscript, awaitItem())
         }
     }
@@ -808,7 +802,7 @@ class ShelfSharedViewModelTest {
     fun `when episode chat clicked, then episode chat tooltip is dismissed`() = runTest {
         initViewModel()
 
-        shelfSharedViewModel.onEpisodeChatClick(Podcast(uuid = "podcastUuid"), transcriptEpisode, isEpisodeChatAvailable = true, ShelfItemSource.OverflowMenu)
+        shelfSharedViewModel.onEpisodeChatClick(Podcast(uuid = "podcastUuid"), transcriptEpisode, isEpisodeChatAvailable = true)
 
         verify(episodeChatTooltipDismissedSetting).set(true, updateModifiedAt = false)
     }

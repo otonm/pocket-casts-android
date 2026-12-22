@@ -316,7 +316,6 @@ class PodcastFragment : BaseFragment() {
             episode = episode,
             source = EpisodeViewSource.PODCAST_SCREEN,
             overridePodcastLink = true,
-            fromListUuid = fromListUuid,
         )
         episodeCard.show(parentFragmentManager, EPISODE_CARD)
     }
@@ -879,7 +878,7 @@ class PodcastFragment : BaseFragment() {
             val (podcast, episode, bookmark) = viewModel.getSharedBookmark() ?: return@launch
             val timestamp = bookmark.timeSecs.seconds
             ShareEpisodeTimestampFragment
-                .forBookmark(episode, timestamp, podcast.backgroundColor, SourceView.PODCAST_SCREEN)
+                .forBookmark(episode, timestamp, podcast.backgroundColor)
                 .show(parentFragmentManager, "share_screen")
         }
     }
@@ -890,7 +889,7 @@ class PodcastFragment : BaseFragment() {
             settleRow()
             val (podcast, episode, sharedBookmark) = shared ?: return@launch
             ShareEpisodeTimestampFragment
-                .forBookmark(episode, sharedBookmark.timeSecs.seconds, podcast.backgroundColor, SourceView.PODCAST_SCREEN)
+                .forBookmark(episode, sharedBookmark.timeSecs.seconds, podcast.backgroundColor)
                 .show(parentFragmentManager, "share_screen")
         }
     }
@@ -1168,7 +1167,7 @@ class PodcastFragment : BaseFragment() {
         }
 
         SharePodcastFragment
-            .newInstance(podcast, SourceView.PODCAST_SCREEN)
+            .newInstance(podcast)
             .show(parentFragmentManager, "share_screen")
     }
 

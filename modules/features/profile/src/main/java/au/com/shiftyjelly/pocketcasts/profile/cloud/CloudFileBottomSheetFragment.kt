@@ -15,7 +15,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
-import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
 import au.com.shiftyjelly.pocketcasts.player.view.bookmark.BookmarksContainerFragment
@@ -59,12 +58,11 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
         fun newInstance(
             userEpisodeId: String,
             forceDark: Boolean = false,
-            source: EpisodeViewSource = EpisodeViewSource.UNKNOWN,
         ) = CloudFileBottomSheetFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
                     NEW_INSTANCE_ARG,
-                    Args(userEpisodeId, forceDark, source),
+                    Args(userEpisodeId, forceDark),
                 )
             }
         }
@@ -74,7 +72,6 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
     private class Args(
         val episodeId: String,
         val forceDark: Boolean,
-        val source: EpisodeViewSource,
     ) : Parcelable
 
     @Inject lateinit var settings: Settings
@@ -368,7 +365,7 @@ class CloudFileBottomSheetFragment : BottomSheetDialogFragment() {
 
     private fun upload(episode: UserEpisode, isOnWifi: Boolean) {
         if (settings.warnOnMeteredNetwork.value && !isOnWifi) {
-            warningsHelper.uploadWarning(args.episodeId, source = SourceView.FILES)
+            warningsHelper.uploadWarning(args.episodeId)
                 .show(parentFragmentManager, "upload_warning")
         } else {
             viewModel.uploadEpisode(episode)

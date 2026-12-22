@@ -14,7 +14,6 @@ import au.com.shiftyjelly.pocketcasts.sharing.Clip
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
 import au.com.shiftyjelly.pocketcasts.sharing.VisualCardType
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -163,7 +162,6 @@ class ShareClipViewModel @AssistedInject constructor(
         clipRange: Clip.Range,
         platform: SocialPlatform,
         cardType: CardType,
-        sourceView: SourceView,
         createBackgroundAsset: suspend (VisualCardType) -> Result<File>,
     ) {
         if (sharingState.value.iSharing) {
@@ -186,7 +184,7 @@ class ShareClipViewModel @AssistedInject constructor(
                     delay(1.seconds)
                 }
             }
-            createClipRequest(podcast, episode, clipRange, platform, cardType, sourceView, createBackgroundAsset)
+            createClipRequest(podcast, episode, clipRange, platform, cardType, createBackgroundAsset)
                 .map { clipSharingClient.shareClip(it) }
                 .onSuccess { response ->
                     response.feedbackMessage?.let { _snackbarMessages.emit(SnackbarMessage.SharingResponse(it)) }
@@ -205,16 +203,15 @@ class ShareClipViewModel @AssistedInject constructor(
         clipRange: Clip.Range,
         platform: SocialPlatform,
         cardType: CardType,
-        sourceView: SourceView,
         createBackgroundAsset: suspend (VisualCardType) -> Result<File>,
     ): Result<SharingRequest> {
         return when (cardType) {
             is VisualCardType -> {
-                Result.success(clipLinkRequest(podcast, episode, clipRange, platform, cardType, sourceView))
+                Result.success(clipLinkRequest(podcast, episode, clipRange, platform, cardType))
             }
 
             is CardType.Audio -> {
-                Result.success(audioClipRequest(podcast, episode, clipRange, sourceView))
+                Result.success(audioClipRequest(podcast, episode, clipRange))
             }
         }
     }
@@ -225,7 +222,6 @@ class ShareClipViewModel @AssistedInject constructor(
         clipRange: Clip.Range,
         platform: SocialPlatform,
         cardType: CardType,
-        sourceView: SourceView,
     ): SharingRequest {
         return SharingRequest
             .clipLink(podcast, episode, clipRange, platform, cardType)
@@ -236,24 +232,9 @@ class ShareClipViewModel @AssistedInject constructor(
         podcast: Podcast,
         episode: PodcastEpisode,
         clipRange: Clip.Range,
-        sourceView: SourceView,
     ): SharingRequest {
         return SharingRequest
             .audioClip(podcast, episode, clipRange)
-            .build()
-    }
-
-    private fun videoClipRequest(
-        podcast: Podcast,
-        episode: PodcastEpisode,
-        clipRange: Clip.Range,
-        platform: SocialPlatform,
-        cardType: VisualCardType,
-        backgroundAsset: File,
-        sourceView: SourceView,
-    ): SharingRequest {
-        return SharingRequest
-            .videoClip(podcast, episode, clipRange, backgroundAsset, platform, cardType)
             .build()
     }
 

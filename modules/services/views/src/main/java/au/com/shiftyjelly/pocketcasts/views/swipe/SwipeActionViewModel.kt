@@ -87,7 +87,7 @@ class SwipeActionViewModel @AssistedInject constructor(
         }
     }
 
-    fun removeFromPlaylist(episodeUuid: String, podcastUuid: String) {
+    fun removeFromPlaylist(episodeUuid: String) {
         val playlistUuid = playlistUuid ?: return
         viewModelScope.launch {
             playlistManager.deleteManualEpisode(
@@ -106,7 +106,7 @@ class SwipeActionViewModel @AssistedInject constructor(
         val podcast = podcastManager.findPodcastByUuid(episode.podcastUuid) ?: return
 
         shareDialogFactory
-            .shareEpisode(podcast, episode, swipeSource.toSourceView())
+            .shareEpisode(podcast, episode)
             .show(fragmentManager, "share_dialog")
     }
 
@@ -181,10 +181,7 @@ suspend fun SwipeActionViewModel.handleAction(
 
     SwipeAction.Unarchive -> unarchive(episodeUuid = episodeUuid)
 
-    SwipeAction.RemoveFromPlaylist -> removeFromPlaylist(
-        episodeUuid = episodeUuid,
-        podcastUuid = podcastUuid,
-    )
+    SwipeAction.RemoveFromPlaylist -> removeFromPlaylist(episodeUuid = episodeUuid)
 
     SwipeAction.DeleteUserEpisode -> deleteUserEpisode(
         episodeUuid = episodeUuid,

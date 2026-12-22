@@ -17,7 +17,6 @@ import au.com.shiftyjelly.pocketcasts.reimagine.ui.ShareColors
 import au.com.shiftyjelly.pocketcasts.reimagine.ui.rememberBackgroundAssetControler
 import au.com.shiftyjelly.pocketcasts.sharing.SocialPlatform
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.utils.parceler.ColorParceler
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
@@ -54,7 +53,7 @@ class SharePodcastFragment : BaseDialogFragment() {
     ) = contentWithoutConsumedInsets {
         val platforms = remember { SocialPlatform.getAvailablePlatforms(requireContext()) }
         val assetController = rememberBackgroundAssetControler(shareColors)
-        val listener = remember { shareListenerFactory.create(this@SharePodcastFragment, assetController, args.source) }
+        val listener = remember { shareListenerFactory.create(this@SharePodcastFragment, assetController) }
 
         val uiState by viewModel.uiState.collectAsState()
         SharePodcastPage(
@@ -76,7 +75,6 @@ class SharePodcastFragment : BaseDialogFragment() {
     private class Args(
         val podcastUuid: String,
         @TypeParceler<Color, ColorParceler>() val baseColor: Color,
-        val source: SourceView,
     ) : Parcelable
 
     companion object {
@@ -84,7 +82,6 @@ class SharePodcastFragment : BaseDialogFragment() {
 
         fun newInstance(
             podcast: Podcast,
-            source: SourceView,
         ) = SharePodcastFragment().apply {
             arguments = Bundle().apply {
                 putParcelable(
@@ -92,7 +89,6 @@ class SharePodcastFragment : BaseDialogFragment() {
                     Args(
                         podcastUuid = podcast.uuid,
                         baseColor = Color(podcast.backgroundColor),
-                        source = source,
                     ),
                 )
             }

@@ -469,7 +469,7 @@ class MultiSelectEpisodesHelper @Inject constructor(
             }
 
             shareDialogFactory
-                .shareEpisode(podcast, episode, SourceView.MULTI_SELECT)
+                .shareEpisode(podcast, episode)
                 .show(fragmentManager, "share_dialog")
         }
 

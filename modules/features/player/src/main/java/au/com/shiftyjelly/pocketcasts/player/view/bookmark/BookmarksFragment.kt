@@ -235,7 +235,7 @@ class BookmarksFragment : BaseFragment() {
             val (podcast, episode, bookmark) = bookmarksViewModel.getSharedBookmark() ?: return@launch
             val timestamp = bookmark.timeSecs.seconds
             ShareEpisodeTimestampFragment
-                .forBookmark(episode, timestamp, podcast.backgroundColor, sourceView)
+                .forBookmark(episode, timestamp, podcast.backgroundColor)
                 .show(parentFragmentManager, "share_screen")
         }
     }
@@ -246,7 +246,7 @@ class BookmarksFragment : BaseFragment() {
             settleRow()
             val (podcast, episode, sharedBookmark) = shared ?: return@launch
             ShareEpisodeTimestampFragment
-                .forBookmark(episode, sharedBookmark.timeSecs.seconds, podcast.backgroundColor, sourceView)
+                .forBookmark(episode, sharedBookmark.timeSecs.seconds, podcast.backgroundColor)
                 .show(parentFragmentManager, "share_screen")
         }
     }

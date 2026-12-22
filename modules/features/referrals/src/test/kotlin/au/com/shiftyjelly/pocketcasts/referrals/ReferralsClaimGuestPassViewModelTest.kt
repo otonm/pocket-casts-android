@@ -21,11 +21,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.referrals.ReferralManager.Ref
 import au.com.shiftyjelly.pocketcasts.repositories.referrals.ReferralManager.ReferralResult.ErrorResult
 import au.com.shiftyjelly.pocketcasts.repositories.referrals.ReferralManager.ReferralResult.SuccessResult
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.exception.NoNetworkException
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import com.pocketcasts.service.api.ReferralValidationResponse
 import io.reactivex.Flowable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,9 +40,6 @@ class ReferralsClaimGuestPassViewModelTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
 
-    @get:Rule
-    val featureFlagRule = InMemoryFeatureFlagRule()
-
     private val paymentDataSource = FakePaymentDataSource()
     private val paymentClient = PaymentClient.test(paymentDataSource)
     private val referralManager = mock<ReferralManager>()
@@ -59,18 +53,7 @@ class ReferralsClaimGuestPassViewModelTest {
         .getOrNull()!!
 
     @Test
-    fun `given feature flag enabled, when vm init, then state is loaded with regular plan`() = runTest {
-        FeatureFlag.setEnabled(Feature.NEW_INSTALLMENT_PLAN, true)
-        initViewModel()
-
-        viewModel.state.test {
-            assertEquals(UiState.Loaded(regularReferralPlan), awaitItem())
-        }
-    }
-
-    @Test
-    fun `given feature flag disabled, when vm init, then state is loaded with regular plan`() = runTest {
-        FeatureFlag.setEnabled(Feature.NEW_INSTALLMENT_PLAN, false)
+    fun `given vm init, when subscriptions load, then state is loaded with regular plan`() = runTest {
         initViewModel()
 
         viewModel.state.test {

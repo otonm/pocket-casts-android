@@ -189,7 +189,7 @@ class AutomotiveSettingsActivity :
     override fun showStoriesOrAccount(source: String) {
     }
 
-    override fun showPlayback2026OrAccount(source: String) {
+    override fun showPlayback2026OrAccount() {
     }
 
     override fun whatsNewDismissed(fromConfirmAction: Boolean) {

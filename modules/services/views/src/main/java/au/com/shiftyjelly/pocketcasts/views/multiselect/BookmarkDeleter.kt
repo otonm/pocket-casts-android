@@ -62,7 +62,7 @@ class BookmarkDeleter @Inject constructor(
             .setIconTint(UR.attr.support_05)
             .setOnConfirm {
                 scope.launch {
-                    deleteConfirmed(bookmarks, source)
+                    deleteConfirmed(bookmarks)
                     withContext(Dispatchers.Main) { onDeleted(count) }
                 }
                 onConfirmed()
@@ -93,7 +93,7 @@ class BookmarkDeleter @Inject constructor(
         }
     }
 
-    internal suspend fun deleteConfirmed(bookmarks: List<Bookmark>, source: SourceView) {
+    internal suspend fun deleteConfirmed(bookmarks: List<Bookmark>) {
         if (bookmarks.isEmpty()) {
             return
         }

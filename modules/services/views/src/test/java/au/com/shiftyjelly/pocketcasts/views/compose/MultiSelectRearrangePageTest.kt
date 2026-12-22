@@ -18,7 +18,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectRearrangeState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,7 +40,6 @@ class MultiSelectRearrangePageTest {
     private val state = MultiSelectRearrangeState(
         settings = mock<Settings>(),
         maxToolbarIcons = 4,
-        source = SourceView.PODCAST_SCREEN,
         shouldShowRemoveListeningHistory = false,
     ).apply { onSettingsChanged(emptyList()) }
 

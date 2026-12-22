@@ -111,7 +111,6 @@ class DiscoverFragment :
             episodeUuid = episode.uuid,
             source = EpisodeViewSource.DISCOVER,
             podcastUuid = episode.podcast_uuid,
-            fromListUuid = listUuid,
         )
         fragment.show(parentFragmentManager, "episode_card")
     }
