@@ -39,6 +39,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
+import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdatePreferences
+import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateCheckInterval
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateNotifier
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateState
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpstreamUpdateChecker
@@ -157,6 +159,8 @@ class PocketCastsApplication :
 
     @Inject lateinit var upstreamUpdateChecker: UpstreamUpdateChecker
 
+    @Inject lateinit var selfUpdatePreferences: SelfUpdatePreferences
+
     override fun onCreate() {
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
@@ -253,13 +257,22 @@ class PocketCastsApplication :
             }
         }
 
-        // Silent launch checks: fork self-update (throttled once/day) and upstream releases.
+        // Silent launch checks: fork self-update (throttled by the configured interval)
+        // and upstream releases (skipped entirely when the interval is NEVER).
         applicationScope.launch {
-            val state = selfUpdateManager.checkIfStale()
-            if (state is UpdateState.Available) {
-                updateNotifier.showUpdateAvailable(state.update)
+            try {
+                val state = selfUpdateManager.checkIfStale()
+                if (state is UpdateState.Available) {
+                    updateNotifier.showUpdateAvailable(state.update)
+                }
+                if (selfUpdatePreferences.getInterval() != UpdateCheckInterval.NEVER) {
+                    upstreamUpdateChecker.check()?.let { updateNotifier.showUpstreamUpdateAvailable(it) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "Silent update check failed")
             }
-            upstreamUpdateChecker.check()?.let { updateNotifier.showUpstreamUpdateAvailable(it) }
         }
 
         runBlocking {

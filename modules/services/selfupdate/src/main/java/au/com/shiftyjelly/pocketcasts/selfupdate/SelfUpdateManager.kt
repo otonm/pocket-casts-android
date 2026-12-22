@@ -6,6 +6,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,7 +67,8 @@ class SelfUpdateManager @Inject constructor(
     /**
      * Downloads [info]'s APK into the cache and verifies its SHA-256 — the asset's
      * `digest` when GitHub provides one, else the sibling `.sha256` asset. Returns
-     * the verified file, or null on any failure (partial/bad files are deleted).
+     * the verified file, or null on any failure (partial/bad files are deleted);
+     * cancellation propagates.
      */
     suspend fun download(info: UpdateInfo): File? {
         _downloadProgress.value = 0f
@@ -88,6 +90,8 @@ class SelfUpdateManager @Inject constructor(
             } else {
                 file
             }
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             Timber.e(exception, "Update download failed")
             null
@@ -106,14 +110,17 @@ class SelfUpdateManager @Inject constructor(
         info.sha256?.let { return it }
         val url = info.checksumUrl ?: return null
         return withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val request = Request.Builder().url(url).build()
                 okHttpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) null else response.body.string().trim().substringBefore(' ')
                 }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Timber.w(exception, "Could not fetch checksum from %s", url)
+                null
             }
-                .onFailure { Timber.w(it, "Could not fetch checksum from %s", url) }
-                .getOrNull()
         }
     }
 

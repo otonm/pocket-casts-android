@@ -69,8 +69,9 @@ jobs:
             echo "signingKeyAlias=$KEY_ALIAS"
             echo "signingKeyPassword=$KEY_PASSWORD"
           } > "$SECRETS_DIR/secrets.properties"
-          # settings.gradle.kts reads developer.properties at configuration time; a
-          # fresh clone without it fails.
+          # settings.gradle.kts resolves use_remote_build_cache_locally from this file
+          # at configuration time; pinning it off keeps CI from consulting a8c-secrets
+          # for the remote build cache node.
           echo "use_remote_build_cache_locally=false" > developer.properties
 
       - name: Verify tag matches version

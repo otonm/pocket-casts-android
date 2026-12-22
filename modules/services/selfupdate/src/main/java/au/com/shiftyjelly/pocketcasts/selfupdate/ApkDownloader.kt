@@ -4,6 +4,7 @@ import au.com.shiftyjelly.pocketcasts.selfupdate.github.SelfUpdateOkHttp
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -14,7 +15,8 @@ import okhttp3.Request
 /**
  * Streams [url] into [directory]/[fileName], emitting the download fraction (0f..1f)
  * as it goes. Writes to a `.tmp` file and renames on success, so a partial download
- * is never mistaken for a complete APK. Throws [IOException] on HTTP/network failure.
+ * is never mistaken for a complete APK. Throws [IOException] on HTTP/network failure;
+ * cancellation removes the partial file and propagates.
  */
 class ApkDownloader @Inject constructor(
     @SelfUpdateOkHttp private val client: OkHttpClient,
@@ -51,6 +53,9 @@ class ApkDownloader @Inject constructor(
                 if (!temp.renameTo(target)) {
                     throw IOException("Could not finalize download: ${temp.absolutePath}")
                 }
+            } catch (exception: CancellationException) {
+                temp.delete()
+                throw exception
             } catch (exception: IOException) {
                 temp.delete()
                 throw exception
