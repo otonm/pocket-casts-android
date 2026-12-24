@@ -1,6 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.payment
 
 import android.app.Activity
+import au.com.shiftyjelly.pocketcasts.models.type.BillingCycle
+import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject

@@ -1,7 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.servers.sync
 
-import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
+import au.com.shiftyjelly.pocketcasts.models.type.BillingCycle
+import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import java.time.Instant
 import java.util.Date
 import org.junit.Assert.assertEquals

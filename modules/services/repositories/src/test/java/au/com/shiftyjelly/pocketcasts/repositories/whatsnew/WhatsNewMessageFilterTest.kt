@@ -1,6 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.whatsnew
 
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
+import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewAudience
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewContent
 import au.com.shiftyjelly.pocketcasts.servers.whatsnew.WhatsNewMessage

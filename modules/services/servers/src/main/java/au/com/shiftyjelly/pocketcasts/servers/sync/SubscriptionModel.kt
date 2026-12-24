@@ -1,11 +1,11 @@
 package au.com.shiftyjelly.pocketcasts.servers.sync
 
+import au.com.shiftyjelly.pocketcasts.models.type.BillingCycle
 import au.com.shiftyjelly.pocketcasts.models.type.Membership
 import au.com.shiftyjelly.pocketcasts.models.type.MembershipFeature
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
-import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
+import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import java.time.Instant

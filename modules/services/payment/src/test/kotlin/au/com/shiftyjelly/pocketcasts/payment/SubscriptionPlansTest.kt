@@ -1,5 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.payment
 
+import au.com.shiftyjelly.pocketcasts.models.type.BillingCycle
+import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

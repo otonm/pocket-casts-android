@@ -1,6 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.payment
 
-import androidx.annotation.Keep
+import au.com.shiftyjelly.pocketcasts.models.type.BillingCycle
+import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.payment.PricingSchedule.RecurrenceMode
 import java.math.BigDecimal
 
@@ -394,18 +395,6 @@ sealed interface SubscriptionPlan {
             }
         }
     }
-}
-
-@Keep
-enum class SubscriptionTier {
-    Plus,
-    Patron,
-}
-
-@Keep
-enum class BillingCycle {
-    Monthly,
-    Yearly,
 }
 
 enum class SubscriptionOffer {

@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.models.type
 
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import java.time.Instant
 
 sealed interface SignInState {

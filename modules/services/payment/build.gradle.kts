@@ -18,6 +18,7 @@ dependencies {
 
     api(libs.coroutines.core)
     api(libs.dagger.hilt.android)
+    api(projects.modules.services.model)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.billing.ktx)
