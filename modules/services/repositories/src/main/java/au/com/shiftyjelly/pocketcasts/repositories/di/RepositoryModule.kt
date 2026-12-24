@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.di
 
 import android.content.Context
-import androidx.work.WorkerFactory
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
 import au.com.shiftyjelly.pocketcasts.payment.PurchaseApprover
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -100,10 +99,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
-
-    @Binds
-    @Singleton
-    abstract fun provideWorkerFactory(castsWorkerFactory: CastsWorkerFactory): WorkerFactory
 
     @Binds
     @Singleton

@@ -9,7 +9,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.work.Configuration
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.discover.worker.CuratedPodcastsSyncWorker
-import au.com.shiftyjelly.pocketcasts.endofyear.playback2026.Playback2026
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextDao
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -17,8 +16,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewExceptionH
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
 import au.com.shiftyjelly.pocketcasts.repositories.di.ProcessLifecycle
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadStatusObserver
-import au.com.shiftyjelly.pocketcasts.repositories.endofyear.EndOfYearManager
-import au.com.shiftyjelly.pocketcasts.repositories.endofyear.EndOfYearSync
 import au.com.shiftyjelly.pocketcasts.repositories.file.FileStorage
 import au.com.shiftyjelly.pocketcasts.repositories.file.StorageOptions
 import au.com.shiftyjelly.pocketcasts.repositories.jobs.VersionMigrationsWorker
@@ -47,8 +44,6 @@ import au.com.shiftyjelly.pocketcasts.shared.AppLifecycleObserver
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
 import au.com.shiftyjelly.pocketcasts.utils.ChainedExceptionHandler
 import au.com.shiftyjelly.pocketcasts.utils.TimberDebugTree
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBufferUncaughtExceptionHandler
 import au.com.shiftyjelly.pocketcasts.utils.log.RxJavaUncaughtExceptionHandling
@@ -131,8 +126,6 @@ class PocketCastsApplication :
     @Inject lateinit var sleepTimerRestartWhenShakingDevice: SleepTimerRestartWhenShakingDevice
 
     @Inject lateinit var databaseExportHelper: DatabaseExportHelper
-
-    @Inject lateinit var endOfYearSync: EndOfYearSync
 
     @Inject lateinit var notificationManager: NotificationManager
 
@@ -371,11 +364,6 @@ class PocketCastsApplication :
         applicationScope.launch { appReviewManager.monitorAppReviewReasons() }
 
         keepPlayerWidgetsUpdated()
-
-        if (FeatureFlag.isEnabled(Feature.SYNC_EOY_DATA_ON_STARTUP)) {
-            val year = if (FeatureFlag.isEnabled(Feature.PLAYBACK_2026)) Playback2026.YEAR else EndOfYearManager.YEAR_TO_SYNC
-            applicationScope.launch { endOfYearSync.sync(year) }
-        }
 
         Timber.i("Launched ${BuildConfig.APPLICATION_ID}")
     }

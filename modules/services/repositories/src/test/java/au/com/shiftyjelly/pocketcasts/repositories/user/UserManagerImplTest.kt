@@ -93,7 +93,6 @@ class UserManagerImplTest {
         playlistDao = mock(),
         playlistsInitializer = mock(),
         applicationScope = CoroutineScope(StandardTestDispatcher(testScheduler)),
-        endOfYearSync = mock(),
         notificationScheduler = notificationScheduler,
         whatsNewManager = { whatsNewManager },
         chatManager = { chatManager },

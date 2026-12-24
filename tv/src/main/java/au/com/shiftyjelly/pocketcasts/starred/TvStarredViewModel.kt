@@ -1,16 +1,12 @@
 package au.com.shiftyjelly.pocketcasts.starred
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.StarredSyncWorker
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -25,9 +21,7 @@ import timber.log.Timber
 
 @HiltViewModel
 class TvStarredViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val episodeManager: EpisodeManager,
-    private val syncManager: SyncManager,
     private val playbackManager: PlaybackManager,
 ) : ViewModel() {
 
@@ -44,10 +38,6 @@ class TvStarredViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(stopTimeout = 300.milliseconds, replayExpiration = Duration.ZERO),
             TvStarredUiState.Loading,
         )
-
-    fun onShown() {
-        StarredSyncWorker.enqueue(syncManager, context)
-    }
 
     fun play(episode: PodcastEpisode) {
         viewModelScope.launch {

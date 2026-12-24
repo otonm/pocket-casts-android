@@ -51,14 +51,13 @@ class UpNextQueueImplPlayNowTest {
             on { isLoggedIn() } doReturn true
         }
 
-        // setupBlocking() is not called: it only loads the saved queue, which is empty here, and starts the sync job.
+        // setupBlocking() is not called: it only loads the saved queue, which is empty here.
         upNextQueue = UpNextQueueImpl(
             appDatabase = appDatabase,
             settings = settings,
             episodeManager = mock(),
             syncManager = syncManager,
             downloadQueue = mock(),
-            application = context,
         )
     }
 

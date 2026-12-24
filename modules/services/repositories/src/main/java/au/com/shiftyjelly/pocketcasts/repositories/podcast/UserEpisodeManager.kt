@@ -15,7 +15,6 @@ import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
 import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
-import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadType
 import au.com.shiftyjelly.pocketcasts.repositories.download.task.UploadEpisodeTask
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
@@ -76,9 +75,7 @@ interface UserEpisodeManager {
     fun accountUsageFlow(): Flow<Optional<FileAccount>>
     fun userEpisodesSortedFlow(sortOrder: Settings.CloudSortOrder): Flow<List<UserEpisode>>
     suspend fun deletePlayedEpisodeIfReq(episode: UserEpisode, playbackManager: PlaybackManager)
-    fun autoUploadToCloudIfReq(episode: UserEpisode)
     suspend fun downloadMissingUserEpisode(uuid: String, placeholderTitle: String?, placeholderPublished: Date?): UserEpisode?
-    fun syncFilesInBackground(playbackManager: PlaybackManager)
     suspend fun uploadImageToServer(userEpisode: UserEpisode, imageFile: File)
     suspend fun updateFiles(files: List<UserEpisode>)
     suspend fun deleteImageFromServer(userEpisode: UserEpisode)
@@ -230,16 +227,6 @@ class UserEpisodeManagerImpl @Inject constructor(
         userEpisodeDao.findEpisodeByUuid(uuid)
     }
 
-    override fun syncFilesInBackground(playbackManager: PlaybackManager) {
-        launch {
-            try {
-                syncFiles(playbackManager)
-            } catch (e: Exception) {
-                Timber.e("Could not sync cloud files: ${e.message}")
-            }
-        }
-    }
-
     override suspend fun updateFiles(files: List<UserEpisode>) = withContext(Dispatchers.IO) {
         val response = syncManager.postFiles(files.toServerPost())
         if (!response.isSuccessful) {
@@ -346,10 +333,6 @@ class UserEpisodeManagerImpl @Inject constructor(
             } else {
                 val newEpisode = it.toUserEpisode()
                 add(newEpisode, playbackManager)
-
-                if (newEpisode.canQueueForAutoDownload && settings.cloudAutoDownload.value && settings.cachedSubscription.value != null) {
-                    downloadQueue.enqueue(newEpisode.uuid, DownloadType.Automatic(bypassAutoDownloadStatus = false), SourceView.UNKNOWN)
-                }
             }
         }
 
@@ -520,12 +503,6 @@ class UserEpisodeManagerImpl @Inject constructor(
             if (!episode.isDownloaded) {
                 delete(episode, playbackManager)
             }
-        }
-    }
-
-    override fun autoUploadToCloudIfReq(episode: UserEpisode) {
-        if (settings.cloudAutoUpload.value && settings.cachedSubscription.value != null) {
-            uploadToServer(episode, settings.cloudDownloadOnlyOnWifi.value)
         }
     }
 
