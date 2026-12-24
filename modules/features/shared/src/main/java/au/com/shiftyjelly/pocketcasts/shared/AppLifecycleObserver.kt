@@ -7,7 +7,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationScheduler
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
@@ -25,7 +24,6 @@ class AppLifecycleObserver(
     private val appLifecycleOwner: LifecycleOwner = ProcessLifecycleOwner.get(),
     private val appLifecycleProviderImpl: AppLifecycleProviderImpl,
     private val applicationScope: CoroutineScope,
-    private val blazeAdsManager: BlazeAdsManager,
     private val defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider,
     private val networkConnectionWatcher: NetworkConnectionWatcherImpl,
     private val preferencesFeatureProvider: PreferencesFeatureProvider,
@@ -38,7 +36,6 @@ class AppLifecycleObserver(
         @ApplicationContext appContext: Context,
         @ApplicationScope applicationScope: CoroutineScope,
         appLifecycleProviderImpl: AppLifecycleProviderImpl,
-        blazeAdsManager: BlazeAdsManager,
         defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider,
         networkConnectionWatcher: NetworkConnectionWatcherImpl,
         preferencesFeatureProvider: PreferencesFeatureProvider,
@@ -49,7 +46,6 @@ class AppLifecycleObserver(
         applicationScope = applicationScope,
         appLifecycleOwner = ProcessLifecycleOwner.get(),
         appLifecycleProviderImpl = appLifecycleProviderImpl,
-        blazeAdsManager = blazeAdsManager,
         defaultReleaseFeatureProvider = defaultReleaseFeatureProvider,
         networkConnectionWatcher = networkConnectionWatcher,
         preferencesFeatureProvider = preferencesFeatureProvider,
@@ -65,14 +61,6 @@ class AppLifecycleObserver(
         networkConnectionWatcher.startWatching()
         applicationScope.launch {
             notificationScheduler.setupReEngagementNotification()
-            notificationScheduler.setupTrendingAndRecommendationsNotifications()
-        }
-    }
-
-    override fun onStart(owner: LifecycleOwner) {
-        super.onStart(owner)
-        applicationScope.launch {
-            blazeAdsManager.updateAds()
         }
     }
 
@@ -125,9 +113,6 @@ class AppLifecycleObserver(
                     // For new users we want to enable all notifications by default
                     settings.notifyRefreshPodcast.set(true, updateModifiedAt = false)
                     settings.dailyRemindersNotification.set(true, updateModifiedAt = false)
-                    settings.recommendationsNotification.set(true, updateModifiedAt = false)
-                    settings.newFeaturesNotification.set(true, updateModifiedAt = false)
-                    settings.offersNotification.set(true, updateModifiedAt = false)
 
                     notificationScheduler.setupOnboardingNotifications()
                 }

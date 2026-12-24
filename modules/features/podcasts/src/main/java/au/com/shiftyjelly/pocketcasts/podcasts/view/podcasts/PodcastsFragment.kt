@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.view.podcasts
 
-import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
@@ -24,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +36,6 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -48,20 +45,15 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import au.com.shiftyjelly.pocketcasts.ads.AdReportFragment
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
-import au.com.shiftyjelly.pocketcasts.compose.ad.AdBanner
-import au.com.shiftyjelly.pocketcasts.compose.ad.rememberAdColors
 import au.com.shiftyjelly.pocketcasts.compose.components.NoContentBanner
 import au.com.shiftyjelly.pocketcasts.compose.components.TipPosition
 import au.com.shiftyjelly.pocketcasts.compose.components.Tooltip
 import au.com.shiftyjelly.pocketcasts.compose.extensions.setContentWithViewCompositionStrategy
-import au.com.shiftyjelly.pocketcasts.models.entity.BlazeAd
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
 import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortType
@@ -84,7 +76,6 @@ import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.hideShadow
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import au.com.shiftyjelly.pocketcasts.views.adapter.LockingDragAndDropCallback
 import au.com.shiftyjelly.pocketcasts.views.extensions.quickScrollToTop
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
@@ -128,8 +119,7 @@ class PodcastsFragment :
     private var podcastOptionsDialog: PodcastsOptionsDialog? = null
     private var folderOptionsDialog: FolderOptionsDialog? = null
     private var folderAdapter: FolderAdapter? = null
-    private var bannerAdAdapter: BannerAdAdapter? = null
-    private var adapter: ConcatAdapter? = null
+    private var adapter: FolderAdapter? = null
 
     private var realBinding: FragmentPodcastsBinding? = null
     private val binding: FragmentPodcastsBinding get() = realBinding ?: throw IllegalStateException("Trying to access the binding outside of the view lifecycle.")
@@ -161,18 +151,7 @@ class PodcastsFragment :
             theme = theme,
         )
         this.folderAdapter = folderAdapter
-        val bannerAdAdapter = BannerAdAdapter(
-            themeType = theme.activeTheme,
-            onAdClick = ::openAd,
-            onAdOptionsClick = ::openAdReportFlow,
-        )
-        this.bannerAdAdapter = bannerAdAdapter
-
-        val config = ConcatAdapter.Config.Builder()
-            .setIsolateViewTypes(false)
-            .build()
-        val adapter = ConcatAdapter(config, bannerAdAdapter, folderAdapter)
-        this.adapter = adapter
+        this.adapter = folderAdapter
 
         binding.appBarLayout.hideShadow()
 
@@ -252,12 +231,6 @@ class PodcastsFragment :
                     binding.emptyView.isVisible = isEmpty && !uiState.isLoadingItems
                     binding.swipeRefreshLayout.isGone = isEmpty
                 }
-            }
-        }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.activeAd.collect { activeAd ->
-                bannerAdAdapter?.submitList(listOfNotNull(activeAd))
             }
         }
 
@@ -454,8 +427,6 @@ class PodcastsFragment :
         val folderUuid = folderUuid
 
         binding.emptyView.setContentWithViewCompositionStrategy {
-            val activeAd by viewModel.activeAd.collectAsState()
-
             AppTheme(themeType = theme.activeTheme) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -465,15 +436,6 @@ class PodcastsFragment :
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                 ) {
-                    activeAd?.let { ad ->
-                        AdBanner(
-                            ad = ad,
-                            colors = rememberAdColors().bannerAd,
-                            onAdClick = { openAd(ad) },
-                            onOptionsClick = { openAdReportFlow(ad) },
-                        )
-                    }
-
                     Spacer(
                         modifier = Modifier.weight(1f),
                     )
@@ -502,8 +464,8 @@ class PodcastsFragment :
 
     private fun setupGridView(savedInstanceState: Parcelable? = listState) {
         val layoutManager = when (settings.podcastGridLayout.value) {
-            PodcastGridLayoutType.LARGE_ARTWORK -> createAdGridLayoutManager(UiUtil.getGridColumnCount(false, context))
-            PodcastGridLayoutType.SMALL_ARTWORK -> createAdGridLayoutManager(UiUtil.getGridColumnCount(true, context))
+            PodcastGridLayoutType.LARGE_ARTWORK -> GridLayoutManager(requireActivity(), UiUtil.getGridColumnCount(false, context))
+            PodcastGridLayoutType.SMALL_ARTWORK -> GridLayoutManager(requireActivity(), UiUtil.getGridColumnCount(true, context))
             PodcastGridLayoutType.LIST_VIEW -> LinearLayoutManager(activity, RecyclerView.VERTICAL, false)
         }
         val badgeType = settings.podcastBadgeType.value
@@ -532,21 +494,6 @@ class PodcastsFragment :
 
         realBinding?.recyclerView?.layoutManager = layoutManager
         layoutManager.onRestoreInstanceState(savedInstanceState)
-    }
-
-    private fun createAdGridLayoutManager(spanCount: Int): GridLayoutManager {
-        return GridLayoutManager(requireActivity(), spanCount).apply {
-            val defaultLookup = GridLayoutManager.DefaultSpanSizeLookup()
-            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                override fun getSpanSize(position: Int): Int {
-                    val itemViewTtype = adapter?.getItemViewType(position)
-                    return when (itemViewTtype) {
-                        AdapterViewTypeIds.BANNER_AD_ID -> spanCount
-                        else -> defaultLookup.getSpanSize(position)
-                    }
-                }
-            }
-        }
     }
 
     override fun onPodcastClick(podcast: Podcast, view: View) {
@@ -615,21 +562,6 @@ class PodcastsFragment :
         binding.tooltipComposeView.isGone = true
         binding.tooltipComposeView.disposeComposition()
         viewModel.onTooltipClosed()
-    }
-
-    private fun openAd(ad: BlazeAd) {
-        runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, ad.url.toUri())
-            startActivity(intent)
-        }.onFailure { LogBuffer.e("Ads", it, "Failed to open an ad: ${ad.id}") }
-    }
-
-    private fun openAdReportFlow(ad: BlazeAd) {
-        if (parentFragmentManager.findFragmentByTag("ad_report") == null) {
-            AdReportFragment
-                .newInstance(ad, podcastColors = null)
-                .show(parentFragmentManager, "ad_report")
-        }
     }
 
     inner class SpaceItemDecoration : RecyclerView.ItemDecoration() {

@@ -80,7 +80,6 @@ class PocketCastsAccountAuthenticatorTest {
             syncAccountManager = syncAccountManager,
             syncServiceManager = syncServiceManager,
             moshi = moshi,
-            notificationManager = mock(),
         )
         // make sure the test account is signed out
         runBlocking { syncManager.signOut() }

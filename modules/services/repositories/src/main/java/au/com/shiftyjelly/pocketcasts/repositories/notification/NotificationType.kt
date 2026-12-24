@@ -6,13 +6,11 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import au.com.shiftyjelly.pocketcasts.deeplink.DownloadsDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ImportDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.RecommendationsDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowFiltersDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowUpNextTabDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.SmartFoldersDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.StaffPicksDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ThemesDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.TrendingDeepLink
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.Settings.NotificationId
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -46,9 +44,7 @@ sealed interface NotificationType {
             val allSupportedNotifications = buildList {
                 addAll(OnboardingNotificationType.values)
                 addAll(ReEngagementNotificationType.values)
-                addAll(TrendingAndRecommendationsNotificationType.values)
                 addAll(NewFeaturesAndTipsNotificationType.values)
-                addAll(OffersNotificationType.values)
             }
             return allSupportedNotifications.find { it.subcategory == subCategory }
         }
@@ -69,19 +65,6 @@ sealed class OnboardingNotificationType(
     }
 
     override val messagePluralRes: Int? get() = null
-
-    data object Sync : OnboardingNotificationType(
-        notificationId = NotificationId.ONBOARDING_SYNC.value,
-        subcategory = SUBCATEGORY_SYNC,
-        titleRes = LR.string.notification_sync_title,
-        dayOffset = 0,
-        analyticsType = "onboardingSignUp",
-    ) {
-        override val messageRes get() = LR.string.notification_sync_message
-
-        // shortcut: sign-up page removed, notification just opens the app, remove with the notification types in a later cleanup
-        override fun toIntent(context: Context): Intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
-    }
 
     data object Import : OnboardingNotificationType(
         notificationId = NotificationId.ONBOARDING_IMPORT.value,
@@ -143,37 +126,20 @@ sealed class OnboardingNotificationType(
         override fun toIntent(context: Context) = StaffPicksDeepLink.toIntent(context)
     }
 
-    data object PlusUpsell : OnboardingNotificationType(
-        notificationId = NotificationId.ONBOARDING_UPSELL.value,
-        subcategory = SUBCATEGORY_PLUS_UP_SELL,
-        titleRes = LR.string.notification_plus_upsell_title,
-        dayOffset = 6,
-        analyticsType = "onboardingUpsell",
-    ) {
-        override val messageRes get() = LR.string.notification_plus_upsell_message
-
-        // shortcut: upsell UI removed, notification just opens the app
-        override fun toIntent(context: Context): Intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
-    }
-
     companion object {
-        const val SUBCATEGORY_SYNC = "sync"
         const val SUBCATEGORY_IMPORT = "import"
         const val SUBCATEGORY_UP_NEXT = "up_next"
         const val SUBCATEGORY_FILTERS = "filters"
         const val SUBCATEGORY_THEMES = "themes"
         const val SUBCATEGORY_STAFF_PICKS = "staff_picks"
-        const val SUBCATEGORY_PLUS_UP_SELL = "plus_upsell"
 
         val values: List<OnboardingNotificationType>
             get() = listOf(
-                Sync,
                 Import,
                 UpNext,
                 Filters,
                 Themes,
                 StaffPicks,
-                PlusUpsell,
             )
     }
 }
@@ -226,48 +192,6 @@ sealed class ReEngagementNotificationType(
     }
 }
 
-sealed class TrendingAndRecommendationsNotificationType(
-    override val notificationId: Int,
-    override val subcategory: String,
-    override val analyticsType: String,
-    @StringRes override val titleRes: Int,
-    @StringRes override val messageRes: Int? = null,
-    @PluralsRes override val messagePluralRes: Int? = null,
-) : NotificationType {
-
-    override fun isSettingsToggleOn(settings: Settings) = settings.recommendationsNotification.value
-
-    data object Trending : TrendingAndRecommendationsNotificationType(
-        notificationId = NotificationId.CONTENT_RECOMMENDATIONS.value,
-        subcategory = SUBCATEGORY_TRENDING,
-        titleRes = LR.string.notification_content_recommendations_trending_title,
-        messageRes = LR.string.notification_content_recommendations_trending_message,
-        analyticsType = "recommendationsTrending",
-    ) {
-        override fun toIntent(context: Context) = TrendingDeepLink.toIntent(context)
-    }
-
-    data object Recommendations : TrendingAndRecommendationsNotificationType(
-        notificationId = NotificationId.CONTENT_RECOMMENDATIONS.value,
-        subcategory = SUBCATEGORY_RECOMMENDATIONS,
-        titleRes = LR.string.notification_content_recommendations_title,
-        messageRes = LR.string.notification_content_recommendations_message,
-        analyticsType = "recommendationsYouMightLike",
-    ) {
-        override fun toIntent(context: Context) = RecommendationsDeepLink.toIntent(context)
-    }
-
-    companion object {
-        const val SUBCATEGORY_RECOMMENDATIONS = "recommendations"
-        const val SUBCATEGORY_TRENDING = "trending"
-
-        val values: List<TrendingAndRecommendationsNotificationType> get() = listOf(
-            Trending,
-            Recommendations,
-        )
-    }
-}
-
 sealed class NewFeaturesAndTipsNotificationType(
     override val notificationId: Int,
     override val subcategory: String,
@@ -294,37 +218,6 @@ sealed class NewFeaturesAndTipsNotificationType(
 
         val values: List<NotificationType> get() = listOf(
             SmartFolders,
-        )
-    }
-}
-
-sealed class OffersNotificationType(
-    override val notificationId: Int,
-    override val subcategory: String,
-    override val analyticsType: String,
-    @StringRes override val titleRes: Int,
-    @StringRes override val messageRes: Int? = null,
-    @PluralsRes override val messagePluralRes: Int? = null,
-) : NotificationType {
-
-    override fun isSettingsToggleOn(settings: Settings) = settings.offersNotification.value
-
-    data object UpgradeNow : OffersNotificationType(
-        notificationId = NotificationId.OFFERS.value,
-        subcategory = UPGRADE_NOW,
-        titleRes = LR.string.notification_offers_upgrade_title,
-        messageRes = LR.string.notification_offers_upgrade_message,
-        analyticsType = "upsell",
-    ) {
-        // shortcut: upsell UI removed, notification just opens the app
-        override fun toIntent(context: Context): Intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
-    }
-
-    companion object {
-        const val UPGRADE_NOW = "upgrade_now"
-
-        val values: List<NotificationType> get() = listOf(
-            UpgradeNow,
         )
     }
 }

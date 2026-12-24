@@ -12,8 +12,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
 import au.com.shiftyjelly.pocketcasts.preferences.AccountConstants
 import au.com.shiftyjelly.pocketcasts.preferences.RefreshToken
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationManager
-import au.com.shiftyjelly.pocketcasts.repositories.notification.OnboardingNotificationType
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UploadProgressManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.toUploadData
 import au.com.shiftyjelly.pocketcasts.servers.model.AuthResultModel
@@ -87,7 +85,6 @@ class SyncManagerImpl @Inject constructor(
     private val syncAccountManager: SyncAccountManager,
     private val syncServiceManager: SyncServiceManager,
     private val moshi: Moshi,
-    private val notificationManager: NotificationManager,
 ) : NamedSettingsCaller,
     SyncManager {
 
@@ -228,9 +225,6 @@ class SyncManagerImpl @Inject constructor(
                 uuid = uuid,
                 isNewAccount = isNewAccount,
             )
-            if (signInSource is SignInSource.UserInitiated && result.isNewAccount) {
-                notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Sync)
-            }
             LoginResult.Success(result)
         } catch (ex: HttpException) {
             val tokenError = ex.parseTokenErrorResponse(moshi)
@@ -260,13 +254,6 @@ class SyncManagerImpl @Inject constructor(
             exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.error_login_failed)
         }
 
-        if (loginResult is LoginResult.Success &&
-            signInSource is SignInSource.UserInitiated &&
-            loginResult.result.isNewAccount
-        ) {
-            notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Sync)
-        }
-
         return loginResult
     }
 
@@ -282,9 +269,6 @@ class SyncManagerImpl @Inject constructor(
         } catch (ex: Exception) {
             Timber.e(ex, "Failed to create a Pocket Casts account")
             exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.server_login_unable_to_create_account)
-        }
-        if (loginResult is LoginResult.Success) {
-            notificationManager.updateUserFeatureInteraction(OnboardingNotificationType.Sync)
         }
         return loginResult
     }

@@ -26,24 +26,20 @@ class NotificationSchedulerImpl @Inject constructor(
 ) : NotificationScheduler {
 
     companion object {
-        const val TAG_TRENDING_RECOMMENDATIONS = "trending_and_recommendations"
         private const val TAG_REENGAGEMENT = "daily_re_engagement_check"
         private const val TAG_ONBOARDING = "onboarding_notification"
         private const val TAG_FEATURES = "features_and_tips"
-        private const val TAG_OFFERS = "offers"
     }
 
     override fun setupOnboardingNotifications(delayProvider: ((OnboardingNotificationType) -> Duration)?) {
         if (!isRunningOnPhone) return
 
         listOf(
-            OnboardingNotificationType.Sync,
             OnboardingNotificationType.Import,
             OnboardingNotificationType.UpNext,
             OnboardingNotificationType.Filters,
             OnboardingNotificationType.Themes,
             OnboardingNotificationType.StaffPicks,
-            OnboardingNotificationType.PlusUpsell,
         ).forEach { type ->
             val delay = delayProvider?.invoke(type)?.inWholeMilliseconds ?: delayCalculator.calculateDelayForOnboardingNotification(type)
 
@@ -88,30 +84,6 @@ class NotificationSchedulerImpl @Inject constructor(
         )
     }
 
-    override suspend fun setupTrendingAndRecommendationsNotifications(delayProvider: ((TrendingAndRecommendationsNotificationType) -> Duration)?) {
-        if (!isRunningOnPhone) return
-
-        TrendingAndRecommendationsNotificationType.values.forEachIndexed { index, notification ->
-            val initialDelay = delayProvider?.invoke(notification)?.inWholeMilliseconds ?: delayCalculator.calculateDelayForRecommendations(index)
-            val workData = workDataOf(
-                SUBCATEGORY to notification.subcategory,
-            )
-
-            val tag = "$TAG_TRENDING_RECOMMENDATIONS-${notification.subcategory}"
-            val notificationWork = PeriodicWorkRequest.Builder(NotificationWorker::class.java, 7, TimeUnit.DAYS)
-                .setInputData(workData)
-                .setInitialDelay(initialDelay, TimeUnit.MILLISECONDS)
-                .addTag(tag)
-                .build()
-
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                tag,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                notificationWork,
-            )
-        }
-    }
-
     override suspend fun setupNewFeaturesAndTipsNotifications(delayProvider: ((NewFeaturesAndTipsNotificationType) -> Duration)?) {
         if (!isRunningOnPhone) return
 
@@ -132,25 +104,6 @@ class NotificationSchedulerImpl @Inject constructor(
         )
     }
 
-    override suspend fun setupOffersNotifications(delayProvider: ((OffersNotificationType) -> Duration)?) {
-        if (!isRunningOnPhone) return
-
-        val workData = workDataOf(
-            SUBCATEGORY to OffersNotificationType.UpgradeNow.subcategory,
-        )
-        val notificationWork = PeriodicWorkRequest.Builder(NotificationWorker::class.java, 14, TimeUnit.DAYS)
-            .setInputData(workData)
-            .setInitialDelay(delayProvider?.invoke(OffersNotificationType.UpgradeNow)?.inWholeMilliseconds ?: delayCalculator.calculateDelayForOffers(), TimeUnit.MILLISECONDS)
-            .addTag(TAG_OFFERS)
-            .build()
-
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            TAG_OFFERS,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            notificationWork,
-        )
-    }
-
     override fun cancelScheduledReEngagementNotifications() {
         WorkManager.getInstance(context).cancelUniqueWork(TAG_REENGAGEMENT)
     }
@@ -161,18 +114,8 @@ class NotificationSchedulerImpl @Inject constructor(
         }
     }
 
-    override fun cancelScheduledTrendingAndRecommendationsNotifications() {
-        TrendingAndRecommendationsNotificationType.values.forEach {
-            WorkManager.getInstance(context).cancelUniqueWork("$TAG_TRENDING_RECOMMENDATIONS-${it.subcategory}")
-        }
-    }
-
     override fun cancelScheduledNewFeaturesAndTipsNotifications() {
         WorkManager.getInstance(context).cancelAllWorkByTag(TAG_FEATURES)
-    }
-
-    override fun cancelScheduledOffersNotifications() {
-        WorkManager.getInstance(context).cancelAllWorkByTag(TAG_OFFERS)
     }
 
     override fun cancelScheduledWorksByTag(tags: List<String>) {

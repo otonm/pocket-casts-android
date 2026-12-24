@@ -128,14 +128,6 @@ class NotificationHelperImpl @Inject constructor(@ApplicationContext private val
         }
         channelList.add(dailyRemindersChannel)
 
-        val trendingAndRecommendationsChannel = NotificationChannel(Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_TRENDING_AND_RECOMMENDATIONS.id, "Trending & Recommendations", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = context.getString(LR.string.notification_channel_description_trending_and_recommendations)
-            setShowBadge(false)
-            enableVibration(true)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        }
-        channelList.add(trendingAndRecommendationsChannel)
-
         val newFeaturesAndTipsChannel = NotificationChannel(Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_NEW_FEATURES_AND_TIPS.id, "New Features & Tips", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = context.getString(LR.string.notification_channel_description_new_features_and_tips)
             setShowBadge(false)
@@ -143,14 +135,6 @@ class NotificationHelperImpl @Inject constructor(@ApplicationContext private val
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         channelList.add(newFeaturesAndTipsChannel)
-
-        val offersChannel = NotificationChannel(Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_OFFERS.id, "Offers", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = context.getString(LR.string.notification_channel_description_offers)
-            setShowBadge(false)
-            enableVibration(true)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        }
-        channelList.add(offersChannel)
 
         notificationManager.createNotificationChannels(channelList)
     }
@@ -191,16 +175,8 @@ class NotificationHelperImpl @Inject constructor(@ApplicationContext private val
         return NotificationCompat.Builder(context, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_DAILY_REMINDERS.id)
     }
 
-    override fun trendingAndRecommendationsChannelBuilder(): NotificationCompat.Builder {
-        return NotificationCompat.Builder(context, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_TRENDING_AND_RECOMMENDATIONS.id)
-    }
-
     override fun featuresAndTipsChannelBuilder(): NotificationCompat.Builder {
         return NotificationCompat.Builder(context, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_NEW_FEATURES_AND_TIPS.id)
-    }
-
-    override fun offersChannelBuilder(): NotificationCompat.Builder {
-        return NotificationCompat.Builder(context, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_OFFERS.id)
     }
 
     /**
@@ -214,16 +190,8 @@ class NotificationHelperImpl @Inject constructor(@ApplicationContext private val
         openNotificationChannelSettings(activity, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_DAILY_REMINDERS.id)
     }
 
-    override fun openTrendingAndRecommendationsNotificationSettings(activity: Activity?) {
-        openNotificationChannelSettings(activity, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_TRENDING_AND_RECOMMENDATIONS.id)
-    }
-
     override fun openNewFeaturesAndTipsNotificationSettings(activity: Activity?) {
         openNotificationChannelSettings(activity, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_NEW_FEATURES_AND_TIPS.id)
-    }
-
-    override fun openOffersNotificationSettings(activity: Activity?) {
-        openNotificationChannelSettings(activity, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_OFFERS.id)
     }
 
     override fun removeNotification(intentExtras: Bundle?, notificationId: Int) {

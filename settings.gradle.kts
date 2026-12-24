@@ -55,7 +55,6 @@ include(":tv")
 include(":wear")
 
 // features
-include(":modules:features:ads")
 include(":modules:features:appreview")
 include(":modules:features:cartheme")
 include(":modules:features:chat")

@@ -611,20 +611,8 @@ class SettingsImpl @Inject constructor(
         sharedPrefs = sharedPreferences,
     )
 
-    override val recommendationsNotification = UserSetting.BoolPref(
-        sharedPrefKey = "trendingAndRecommendationsNotification",
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
     override val newFeaturesNotification = UserSetting.BoolPref(
         sharedPrefKey = "newFeaturesAndTipsNotification",
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val offersNotification = UserSetting.BoolPref(
-        sharedPrefKey = "offersNotification",
         defaultValue = false,
         sharedPrefs = sharedPreferences,
     )

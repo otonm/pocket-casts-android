@@ -15,16 +15,13 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.R
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationOpenReceiverActivity.Companion.toIntentRelayed
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.SuggestedFoldersManager
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import java.time.Instant
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.reactive.awaitFirstOrNull
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 
 @HiltWorker
@@ -35,7 +32,6 @@ class NotificationWorker @AssistedInject constructor(
     private val notificationHelper: NotificationHelper,
     private val notificationManager: NotificationManager,
     private val suggestedFoldersManager: SuggestedFoldersManager,
-    private val userManager: UserManager,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (Util.getAppPlatform(applicationContext) != AppPlatform.Phone) return Result.failure()
@@ -66,25 +62,10 @@ class NotificationWorker @AssistedInject constructor(
 
     private suspend fun shouldSchedule(type: NotificationType): Boolean {
         return when (type) {
-            is OnboardingNotificationType.Sync -> {
-                userManager.getSignInState().awaitFirstOrNull()?.isSignedIn != true
-            }
-
-            is TrendingAndRecommendationsNotificationType.Recommendations -> {
-                userManager.getSignInState().awaitFirstOrNull()?.isSignedIn == true
-            }
-
             is NewFeaturesAndTipsNotificationType.SmartFolders -> {
                 suggestedFoldersManager.refreshSuggestedFolders()
                 val folders = suggestedFoldersManager.observeSuggestedFolders().firstOrNull()
                 !folders.isNullOrEmpty()
-            }
-
-            is OnboardingNotificationType.PlusUpsell,
-            is OffersNotificationType.UpgradeNow,
-            -> {
-                val subscription = settings.cachedSubscription.value
-                subscription == null || subscription.expiryDate.isBefore(Instant.now())
             }
 
             else -> true
@@ -95,16 +76,8 @@ class NotificationWorker @AssistedInject constructor(
         val downloadedEpisodes = inputData.getInt(DOWNLOADED_EPISODES, 0)
 
         val builder = when (type) {
-            is TrendingAndRecommendationsNotificationType -> {
-                notificationHelper.trendingAndRecommendationsChannelBuilder()
-            }
-
             is NewFeaturesAndTipsNotificationType -> {
                 notificationHelper.featuresAndTipsChannelBuilder()
-            }
-
-            is OffersNotificationType -> {
-                notificationHelper.offersChannelBuilder()
             }
 
             else -> notificationHelper.dailyRemindersChannelBuilder()

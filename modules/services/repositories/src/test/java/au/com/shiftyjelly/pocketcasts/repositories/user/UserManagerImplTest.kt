@@ -22,7 +22,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -59,7 +58,6 @@ class UserManagerImplTest {
 
         userManager.getSignInState().blockingSingle()
 
-        verify(notificationScheduler, never()).setupTrendingAndRecommendationsNotifications(anyOrNull())
         verify(subscriptionManager, never()).fetchFreshSubscriptionResult()
     }
 

@@ -625,14 +625,6 @@ private class DiscoverAdapter : DeepLinkAdapter {
                     StaffPicksDeepLink
                 }
 
-                "/trending" -> {
-                    TrendingDeepLink
-                }
-
-                "/recommendations" -> {
-                    RecommendationsDeepLink
-                }
-
                 else -> {
                     null
                 }
