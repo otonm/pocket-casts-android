@@ -31,8 +31,8 @@ class AppDatabaseTest {
         private const val MIGRATION_DB_136_137 = "migration-test-136-137"
         private const val MIGRATION_DB_137_138 = "migration-test-137-138"
         private const val MIGRATION_DB_138_139 = "migration-test-138-139"
-        private const val MIGRATION_DB_139_140 = "migration-test-139-140"
         private const val MIGRATION_DB_140_141 = "migration-test-140-141"
+        private const val MIGRATION_DB_141_142 = "migration-test-141-142"
     }
 
     @Rule @JvmField
@@ -282,29 +282,6 @@ class AppDatabaseTest {
     }
 
     @Test
-    fun migrate139To140AddsEpisodeChatMessageRating() {
-        migrationTestHelper.createDatabase(MIGRATION_DB_139_140, 139).use {
-            it.execSQL(
-                "INSERT INTO podcast_episodes (uuid, episode_description, published_date, title, size_in_bytes, episode_status, " +
-                    "duration, played_up_to, playing_status, podcast_id, added_date, auto_download_status, starred, " +
-                    "thumbnail_status, archived, last_playback_interaction_sync_status, exclude_from_episode_limit, " +
-                    "deselected_chapters, slug, has_generated_transcript) " +
-                    "VALUES ('episode-uuid', '', 0, '', 0, 0, 0, 0, 0, 'podcast-uuid', 0, 0, 0, 0, 0, 0, 0, '', '', 0)",
-            )
-            it.execSQL("INSERT INTO episode_chats (episode_uuid, podcast_uuid, created_at) VALUES ('episode-uuid', 'podcast-uuid', 0)")
-            it.execSQL(
-                "INSERT INTO episode_chat_messages (uuid, episode_uuid, text, role, created_at) " +
-                    "VALUES ('message-uuid', 'episode-uuid', 'Answer', 'assistant', 0)",
-            )
-        }
-
-        val db = migrationTestHelper.runMigrationsAndValidate(MIGRATION_DB_139_140, 140, true, AppDatabase.MIGRATION_139_140)
-
-        assertEquals("Existing chat messages should be kept", 1, countRows(db, "episode_chat_messages"))
-        assertEquals("Existing chat messages should have no rating", 1, countWhere(db, "episode_chat_messages", "rating IS NULL"))
-    }
-
-    @Test
     fun migrate140To141DropsStatsTables() {
         migrationTestHelper.createDatabase(MIGRATION_DB_140_141, 140).use {
             it.execSQL(
@@ -319,6 +296,23 @@ class AppDatabaseTest {
         assertEquals("Database should open at version 141", 141, db.version)
         assertEquals("playback_stats_events dropped", emptyList<Any>(), tableColumns(db, "playback_stats_events"))
         assertEquals("bump_stats dropped", emptyList<Any>(), tableColumns(db, "bump_stats"))
+    }
+
+    @Test
+    fun migrate141To142DropsEpisodeChatTables() {
+        migrationTestHelper.createDatabase(MIGRATION_DB_141_142, 141).use {
+            it.execSQL("INSERT INTO episode_chats (episode_uuid, podcast_uuid, created_at) VALUES ('episode-uuid', 'podcast-uuid', 0)")
+            it.execSQL(
+                "INSERT INTO episode_chat_messages (uuid, episode_uuid, text, role, created_at) " +
+                    "VALUES ('message-uuid', 'episode-uuid', 'Answer', 'assistant', 0)",
+            )
+        }
+
+        val db = migrationTestHelper.runMigrationsAndValidate(MIGRATION_DB_141_142, 142, true, AppDatabase.MIGRATION_141_142)
+
+        assertEquals("Database should open at version 142", 142, db.version)
+        assertEquals("episode_chats dropped", emptyList<Any>(), tableColumns(db, "episode_chats"))
+        assertEquals("episode_chat_messages dropped", emptyList<Any>(), tableColumns(db, "episode_chat_messages"))
     }
 
     private fun tableColumns(db: SupportSQLiteDatabase?, tableName: String): List<String> {

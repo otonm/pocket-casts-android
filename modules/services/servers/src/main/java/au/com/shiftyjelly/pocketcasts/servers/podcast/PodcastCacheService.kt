@@ -126,18 +126,6 @@ interface PodcastCacheService {
         @Body request: CombinedSearchRequest,
     ): CombinedSearchResponse
 
-    @POST("mobile/episode/chat")
-    suspend fun episodeChat(
-        @Header("Authorization") authorization: String,
-        @Body request: EpisodeChatRequest,
-    ): EpisodeChatResponse
-
-    @POST("mobile/episode/chat/starter_questions")
-    suspend fun episodeChatStarterQuestions(
-        @Header("Authorization") authorization: String,
-        @Body request: EpisodeChatStarterQuestionsRequest,
-    ): EpisodeChatStarterQuestionsResponse
-
     @POST("/mobile/bookmark/enrich")
     suspend fun enrichBookmark(
         @Header("Authorization") authorization: String,

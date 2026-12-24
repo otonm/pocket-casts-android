@@ -91,7 +91,6 @@ class SettingsImpl @Inject constructor(
         private const val NEEDS_LOGIN_PROMPT_AFTER_RESTORE_KEY = "NeedsLoginPromptAfterRestore"
         private val newShelfItemPositions = mapOf(
             ShelfItem.Transcript to 3,
-            ShelfItem.EpisodeChat to 4,
         )
     }
 
@@ -1547,24 +1546,6 @@ class SettingsImpl @Inject constructor(
 
     override val smartBookmarksTooltipDismissed: UserSetting<Boolean> = UserSetting.BoolPref(
         sharedPrefKey = Settings.SMART_BOOKMARKS_TOOLTIP_DISMISSED,
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val episodeChatTooltipDismissed: UserSetting<Boolean> = UserSetting.BoolPref(
-        sharedPrefKey = Settings.EPISODE_CHAT_TOOLTIP_DISMISSED,
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val episodeChatBetaSheetSeen: UserSetting<Boolean> = UserSetting.BoolPref(
-        sharedPrefKey = Settings.EPISODE_CHAT_BETA_SHEET_SEEN,
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val episodeChatSurveySeen: UserSetting<Boolean> = UserSetting.BoolPref(
-        sharedPrefKey = Settings.EPISODE_CHAT_SURVEY_SEEN,
         defaultValue = false,
         sharedPrefs = sharedPreferences,
     )

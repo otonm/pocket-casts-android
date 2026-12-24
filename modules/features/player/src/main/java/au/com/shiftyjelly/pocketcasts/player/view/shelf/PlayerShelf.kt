@@ -4,7 +4,6 @@ import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,14 +20,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.map
@@ -90,7 +85,6 @@ fun PlayerShelf(
     PlayerShelfContent(
         shelfItems = shelfItemsState.playerShelfItems,
         isTranscriptAvailable = shelfItemsState.isTranscriptAvailable,
-        isEpisodeChatAvailable = shelfItemsState.isEpisodeChatAvailable,
         isVideoEnabled = shelfItemsState.isVideoRenderingEnabled,
         playerShelfData = playerShelfData,
         playerColors = playerColors,
@@ -153,16 +147,9 @@ fun PlayerShelf(
                 podcastUuid = episode.podcastOrSubstituteUuid,
             )
         },
-        onEpisodeChatClick = {
-            val podcast = playerViewModel.podcast ?: return@PlayerShelfContent
-            val episode = playerViewModel.episode as? PodcastEpisode ?: return@PlayerShelfContent
-            shelfSharedViewModel.onEpisodeChatClick(podcast, episode, shelfItemsState.isEpisodeChatAvailable)
-        },
         showBookmarkTooltip = shelfItemsState.showBookmarkTooltip,
         showBookmarkOverflowTooltip = shelfItemsState.showBookmarkOverflowTooltip,
         onBookmarkTooltipDismiss = { shelfSharedViewModel.dismissBookmarkTooltip() },
-        showEpisodeChatTooltip = shelfItemsState.showEpisodeChatTooltip,
-        onEpisodeChatTooltipClick = { shelfSharedViewModel.onEpisodeChatTooltipTapped() },
         modifier = modifier,
     )
 }
@@ -171,7 +158,6 @@ fun PlayerShelf(
 private fun PlayerShelfContent(
     shelfItems: List<ShelfItem>,
     isTranscriptAvailable: Boolean,
-    isEpisodeChatAvailable: Boolean,
     isVideoEnabled: Boolean,
     playerShelfData: PlayerShelfData,
     onEffectsClick: () -> Unit,
@@ -186,14 +172,11 @@ private fun PlayerShelfContent(
     onTranscriptClick: (Boolean) -> Unit,
     onVideoToggleClick: () -> Unit,
     onAddToPlaylistClick: () -> Unit,
-    onEpisodeChatClick: () -> Unit,
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
     showBookmarkTooltip: Boolean = false,
     showBookmarkOverflowTooltip: Boolean = false,
     onBookmarkTooltipDismiss: () -> Unit = {},
-    showEpisodeChatTooltip: Boolean = false,
-    onEpisodeChatTooltipClick: () -> Unit = {},
     playerColors: PlayerColors = MaterialTheme.theme.rememberPlayerColorsOrDefault(),
 ) {
     Row(
@@ -293,12 +276,6 @@ private fun PlayerShelfContent(
                     playerColors = playerColors,
                     onClick = onVideoToggleClick,
                 )
-
-                ShelfItem.EpisodeChat -> EpisodeChatButton(
-                    isEpisodeChatAvailable = isEpisodeChatAvailable,
-                    playerColors = playerColors,
-                    onClick = onEpisodeChatClick,
-                )
             }
         }
         Box {
@@ -316,25 +293,6 @@ private fun PlayerShelfContent(
                     clickableElevationPadding = true,
                     onClick = onBookmarkTooltipDismiss,
                 )
-            }
-            if (showEpisodeChatTooltip) {
-                AppTheme(Theme.ThemeType.LIGHT) {
-                    TooltipPopup(
-                        title = stringResource(LR.string.episode_chat_tooltip_ask_anything),
-                        tipPosition = TipPosition.BottomEnd,
-                        maxWidth = 300.dp,
-                        anchorOffset = DpOffset(0.dp, (-4).dp),
-                        clickableElevationPadding = true,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        titleStyle = TextStyle(
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineBreak = LineBreak.Heading,
-                        ),
-                        onClick = onEpisodeChatTooltipClick,
-                    )
-                }
             }
         }
     }
@@ -511,23 +469,6 @@ private fun AddToPlaylistButton(
 }
 
 @Composable
-private fun EpisodeChatButton(
-    isEpisodeChatAvailable: Boolean,
-    playerColors: PlayerColors,
-    onClick: () -> Unit,
-) {
-    val alpha = if (isEpisodeChatAvailable) 1f else 0.4f
-    IconButton(onClick = onClick) {
-        Icon(
-            painterResource(id = IR.drawable.ic_episode_chat),
-            contentDescription = stringResource(LR.string.episode_chat_shelf_title),
-            tint = playerColors.contrast03,
-            modifier = Modifier.alpha(alpha),
-        )
-    }
-}
-
-@Composable
 private fun BookmarkButton(
     playerColors: PlayerColors,
     onClick: () -> Unit,
@@ -607,7 +548,6 @@ private fun PlayerShelfPreview(
         PlayerShelfContent(
             shelfItems = ShelfItem.entries.toList().take(4),
             isTranscriptAvailable = false,
-            isEpisodeChatAvailable = false,
             isVideoEnabled = true,
             playerShelfData = PlayerShelfData(),
             onEffectsClick = {},
@@ -622,7 +562,6 @@ private fun PlayerShelfPreview(
             onTranscriptClick = {},
             onVideoToggleClick = {},
             onAddToPlaylistClick = {},
-            onEpisodeChatClick = {},
             onMoreClick = {},
         )
     }

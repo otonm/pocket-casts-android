@@ -8,7 +8,6 @@ import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.db.dao.AlternateEnclosureDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.ChapterDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.EndOfYearDao
-import au.com.shiftyjelly.pocketcasts.models.db.dao.EpisodeChatDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.EpisodeDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.ExternalDataDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaylistDao
@@ -81,9 +80,6 @@ object ModelModule {
 
     @Provides
     fun userCategoryVisits(database: AppDatabase): UserCategoryVisitsDao = database.userCategoryVisitsDao()
-
-    @Provides
-    fun provideEpisodeChatDao(database: AppDatabase): EpisodeChatDao = database.episodeChatDao()
 
     @Provides
     fun provideAlternateEnclosureDao(database: AppDatabase): AlternateEnclosureDao = database.alternateEnclosureDao()

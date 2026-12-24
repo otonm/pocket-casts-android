@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.player.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.chat.EpisodeChatAccess
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -19,7 +18,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.shownotes.ShowNotesManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
@@ -64,7 +62,6 @@ class ShelfSharedViewModel @Inject constructor(
     private val transcriptManager: TranscriptManager,
     private val showNotesManager: ShowNotesManager,
     private val downloadQueue: DownloadQueue,
-    private val syncManager: SyncManager,
     @IoDispatcher ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val shelfUpNextFlow: SharedFlow<UpNextQueue.State> = playbackManager.upNextQueue
@@ -114,40 +111,16 @@ class ShelfSharedViewModel @Inject constructor(
         showTooltip && isPlayerOpen && !isDismissed && isSmartBookmarksEnabled
     }
 
-    private val episodeChatPromoActiveFlow = combine(
-        playerOpenState,
-        settings.episodeChatTooltipDismissed.flow,
-    ) { isPlayerOpen, isDismissed ->
-        isPlayerOpen && !isDismissed
-    }
-
-    private val promoStateFlow = combine(
-        smartBookmarksPromoActiveFlow,
-        episodeChatPromoActiveFlow,
-        ::PromoState,
-    )
-
-    private val shelfItemsFlow = combine(
-        settings.shelfItems.flow,
-        FeatureFlag.isEnabledFlow(Feature.EPISODE_CHAT),
-    ) { shelfItems, isEpisodeChatEnabled ->
-        if (isEpisodeChatEnabled) shelfItems else shelfItems - ShelfItem.EpisodeChat
-    }
-
     val uiState = combine(
-        shelfItemsFlow,
+        settings.shelfItems.flow,
         shelfUpNextFlow,
         shelfUpNextFlow
             .mapNotNull { state -> (state as? UpNextQueue.State.Loaded)?.episode?.uuid }
             .flatMapLatest { episodeUuid ->
-                combine(
-                    transcriptManager.observeIsTranscriptAvailable(episodeUuid),
-                    transcriptManager.observeIsGeneratedTranscriptAvailable(episodeUuid),
-                    ::TranscriptAvailability,
-                )
+                transcriptManager.observeIsTranscriptAvailable(episodeUuid)
             },
         videoStateFlow,
-        promoStateFlow,
+        smartBookmarksPromoActiveFlow,
         ::createUiState,
     ).stateIn(
         viewModelScope,
@@ -170,22 +143,15 @@ class ShelfSharedViewModel @Inject constructor(
                         uiState.map { state ->
                             val isTranscriptButtonVisible = (ShelfItem.Transcript in state.playerShelfItems) ||
                                 (isOverflowMenuOpen && ShelfItem.Transcript in state.playerBottomSheetShelfItems)
-                            val needsGeneratedTranscript = ShelfItem.EpisodeChat in state.shelfItems
-                            val needsTranscript = isTranscriptButtonVisible || needsGeneratedTranscript
                             (state.episode as? PodcastEpisode)
-                                ?.takeIf { needsTranscript }
-                                ?.let { episode -> episode to needsGeneratedTranscript }
+                                ?.takeIf { isTranscriptButtonVisible }
                         }
                     }
                 }
-                .distinctUntilChangedBy { it?.first?.uuid to it?.second }
-                .collect { request ->
-                    val (episode, needsGeneratedTranscript) = request ?: return@collect
-                    val availability = if (needsGeneratedTranscript) {
-                        transcriptManager.observeIsGeneratedTranscriptAvailable(episode.uuid)
-                    } else {
-                        transcriptManager.observeIsTranscriptAvailable(episode.uuid)
-                    }
+                .distinctUntilChangedBy { it?.uuid }
+                .collect { episode ->
+                    episode ?: return@collect
+                    val availability = transcriptManager.observeIsTranscriptAvailable(episode.uuid)
                     if (availability.first()) return@collect
                     showNotesManager.loadShowNotes(podcastUuid = episode.podcastUuid, episodeUuid = episode.uuid)
                 }
@@ -195,9 +161,9 @@ class ShelfSharedViewModel @Inject constructor(
     private fun createUiState(
         shelfItems: List<ShelfItem>,
         shelfUpNext: UpNextQueue.State,
-        transcriptAvailability: TranscriptAvailability,
+        isTranscriptAvailable: Boolean,
         videoState: VideoState,
-        promoState: PromoState,
+        isSmartBookmarksPromoActive: Boolean,
     ): UiState {
         val episode = (shelfUpNext as? UpNextQueue.State.Loaded)?.episode
         val streamHasVideo = videoState.streamVideoState == StreamVideoState.HasVideo || videoState.streamVideoState == StreamVideoState.Unknown
@@ -208,23 +174,11 @@ class ShelfSharedViewModel @Inject constructor(
         return uiState.value.copy(
             shelfItems = shelfItems.filter { it.showIf(episode) && (it != ShelfItem.StreamSelector || canToggleVideo) },
             episode = episode,
-            isTranscriptAvailable = transcriptAvailability.isTranscriptAvailable,
-            isEpisodeChatAvailable = transcriptAvailability.isGeneratedTranscriptAvailable,
+            isTranscriptAvailable = isTranscriptAvailable,
             isVideoRenderingEnabled = videoState.renderingEnabled && streamHasVideo,
-            isSmartBookmarksPromoActive = promoState.isSmartBookmarksPromoActive,
-            isEpisodeChatPromoActive = promoState.isEpisodeChatPromoActive,
+            isSmartBookmarksPromoActive = isSmartBookmarksPromoActive,
         )
     }
-
-    private data class TranscriptAvailability(
-        val isTranscriptAvailable: Boolean,
-        val isGeneratedTranscriptAvailable: Boolean,
-    )
-
-    private data class PromoState(
-        val isSmartBookmarksPromoActive: Boolean,
-        val isEpisodeChatPromoActive: Boolean,
-    )
 
     private data class VideoState(
         val streamVideoState: StreamVideoState,
@@ -344,14 +298,6 @@ class ShelfSharedViewModel @Inject constructor(
         settings.smartBookmarksTooltipDismissed.set(true, updateModifiedAt = false)
     }
 
-    fun onEpisodeChatTooltipTapped() {
-        dismissEpisodeChatTooltip()
-    }
-
-    private fun dismissEpisodeChatTooltip() {
-        settings.episodeChatTooltipDismissed.set(true, updateModifiedAt = false)
-    }
-
     fun setPlayerOpen(isOpen: Boolean) {
         playerOpenState.value = isOpen
     }
@@ -422,35 +368,9 @@ class ShelfSharedViewModel @Inject constructor(
         }
     }
 
-    fun onEpisodeChatClick(
-        podcast: Podcast,
-        episode: PodcastEpisode,
-        isEpisodeChatAvailable: Boolean,
-    ) {
-        if (!isEpisodeChatAvailable) {
-            viewModelScope.launch { _snackbarMessages.emit(SnackbarMessage.EpisodeChatNeedsTranscript) }
-            return
-        }
-        dismissEpisodeChatTooltip()
-        showEpisodeChat(podcast, episode)
-    }
-
-    private fun showEpisodeChat(podcast: Podcast, episode: PodcastEpisode) {
-        viewModelScope.launch {
-            val access = EpisodeChatAccess.from(
-                isPlusUser = settings.cachedSubscription.value != null,
-                isSignedIn = syncManager.isLoggedIn(),
-            )
-            _navigationState.emit(NavigationState.ShowEpisodeChat(podcast, episode, access))
-        }
-    }
-
     fun onMoreClick() {
         if (uiState.value.isSmartBookmarksPromoActive) {
             dismissBookmarkTooltip()
-        }
-        if (uiState.value.showEpisodeChatTooltip) {
-            dismissEpisodeChatTooltip()
         }
         viewModelScope.launch {
             _navigationState.emit(NavigationState.ShowMoreActions)
@@ -461,10 +381,8 @@ class ShelfSharedViewModel @Inject constructor(
         val shelfItems: List<ShelfItem> = emptyList(),
         val episode: BaseEpisode? = null,
         val isTranscriptAvailable: Boolean = false,
-        val isEpisodeChatAvailable: Boolean = false,
         val isVideoRenderingEnabled: Boolean = true,
         val isSmartBookmarksPromoActive: Boolean = false,
-        val isEpisodeChatPromoActive: Boolean = false,
     ) {
         val playerShelfItems: List<ShelfItem>
             get() = shelfItems.take(MIN_SHELF_ITEMS_SIZE)
@@ -474,12 +392,6 @@ class ShelfSharedViewModel @Inject constructor(
             get() = isSmartBookmarksPromoActive && ShelfItem.Bookmark in playerShelfItems
         val showBookmarkOverflowTooltip: Boolean
             get() = isSmartBookmarksPromoActive && ShelfItem.Bookmark in playerBottomSheetShelfItems
-        val showEpisodeChatTooltip: Boolean
-            get() = isEpisodeChatPromoActive &&
-                isEpisodeChatAvailable &&
-                ShelfItem.EpisodeChat in playerBottomSheetShelfItems &&
-                !showBookmarkTooltip &&
-                !showBookmarkOverflowTooltip
     }
 
     data class PlayerShelfData(
@@ -524,18 +436,12 @@ class ShelfSharedViewModel @Inject constructor(
         data object ShowStreamingWarningDialog : NavigationState
         data object ShowAddBookmark : NavigationState
         data class AddEpisodeToPlaylist(val episodeUuid: String, val podcastUuid: String) : NavigationState
-        data class ShowEpisodeChat(
-            val podcast: Podcast,
-            val episode: PodcastEpisode,
-            val access: EpisodeChatAccess,
-        ) : NavigationState
     }
 
     sealed interface SnackbarMessage {
         data object EpisodeDownloadStarted : SnackbarMessage
         data object EpisodeRemoved : SnackbarMessage
         data object TranscriptNotAvailable : SnackbarMessage
-        data object EpisodeChatNeedsTranscript : SnackbarMessage
         data object ShareNotAvailable : SnackbarMessage
     }
 

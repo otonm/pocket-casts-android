@@ -77,8 +77,6 @@ import androidx.lifecycle.asFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import au.com.shiftyjelly.pocketcasts.chat.ChatFragment
-import au.com.shiftyjelly.pocketcasts.chat.EpisodeChatAccess
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.LocalPodcastColors
 import au.com.shiftyjelly.pocketcasts.compose.PlayerColors
@@ -402,8 +400,6 @@ class PlayerHeaderFragment :
                                 fragment.show(parentFragmentManager, "add-to-playlist")
                             }
                         }
-
-                        is NavigationState.ShowEpisodeChat -> showEpisodeChat(navigationState)
                     }
                 }
             }
@@ -443,45 +439,21 @@ class PlayerHeaderFragment :
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 shelfSharedViewModel.snackbarMessages.collect { message ->
-                    if (message == SnackbarMessage.EpisodeChatNeedsTranscript && isMoreActionsOpen()) return@collect
                     val text = when (message) {
                         SnackbarMessage.EpisodeDownloadStarted -> LR.string.episode_queued_for_download
                         SnackbarMessage.EpisodeRemoved -> LR.string.episode_was_removed
                         SnackbarMessage.TranscriptNotAvailable -> LR.string.transcript_error_not_available
-                        SnackbarMessage.EpisodeChatNeedsTranscript -> LR.string.episode_chat_needs_transcript_message
                         SnackbarMessage.ShareNotAvailable -> LR.string.sharing_is_not_available_for_private_podcasts
                     }
-                    showSnackBar(text = getString(text), isLight = message == SnackbarMessage.EpisodeChatNeedsTranscript)
+                    showSnackBar(text = getString(text))
                 }
             }
         }
     }
 
-    private fun isMoreActionsOpen() = childFragmentManager.findFragmentByTag(MORE_ACTIONS_TAG) != null
-
     override fun onShowNotesClick(episodeUuid: String) {
         val fragment = NotesFragment.newInstance(episodeUuid)
         openBottomSheet(fragment)
-    }
-
-    private fun showEpisodeChat(navigationState: NavigationState.ShowEpisodeChat) {
-        val episode = navigationState.episode
-        val access = navigationState.access
-        if (access is EpisodeChatAccess.Chat || access is EpisodeChatAccess.SignIn) {
-            if (parentFragmentManager.findFragmentByTag("episode_chat") == null) {
-                ChatFragment.newInstance(
-                    episodeUuid = episode.uuid,
-                    podcastUuid = episode.podcastUuid,
-                    podcastTitle = navigationState.podcast.title,
-                    episodeTitle = episode.title,
-                    episodeDurationMs = episode.durationMs,
-                    sourceView = SourceView.PLAYER,
-                    isBeta = (access as? EpisodeChatAccess.Chat)?.isBeta ?: true,
-                    podcastColors = PodcastColors(navigationState.podcast),
-                    requiresSignIn = access is EpisodeChatAccess.SignIn,
-                ).show(parentFragmentManager, "episode_chat")
-            }
-        }
     }
 
     override fun onClosePlayer() {

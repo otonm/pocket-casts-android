@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.repositories.user
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationScheduler
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
@@ -36,7 +35,6 @@ class UserManagerImplTest {
     private val subscriptionManager = mock<SubscriptionManager>()
     private val notificationScheduler = mock<NotificationScheduler>()
     private val whatsNewManager = mock<WhatsNewManager>()
-    private val chatManager = mock<ChatManager>()
     private val userEpisodeManager = mock<UserEpisodeManager>()
 
     @Test
@@ -93,6 +91,5 @@ class UserManagerImplTest {
         applicationScope = CoroutineScope(StandardTestDispatcher(testScheduler)),
         notificationScheduler = notificationScheduler,
         whatsNewManager = { whatsNewManager },
-        chatManager = { chatManager },
     )
 }

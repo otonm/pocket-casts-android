@@ -56,7 +56,6 @@ include(":wear")
 // features
 include(":modules:features:appreview")
 include(":modules:features:cartheme")
-include(":modules:features:chat")
 include(":modules:features:discover")
 include(":modules:features:endofyear")
 include(":modules:features:filters")
