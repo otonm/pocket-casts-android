@@ -79,7 +79,6 @@ dependencyAnalysis {
         listOf(
             ":modules:services:coroutines",
             ":modules:services:media-noop",
-            ":modules:services:payment",
         ).forEach { path ->
             project(path) {
                 onUnusedDependencies {

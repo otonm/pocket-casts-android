@@ -114,7 +114,6 @@ import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.navigation.BottomNavigator
 import au.com.shiftyjelly.pocketcasts.navigation.FragmentInfo
 import au.com.shiftyjelly.pocketcasts.navigation.NavigatorAction
-import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
 import au.com.shiftyjelly.pocketcasts.player.view.PlaybackIssuesBottomSheetFragment
 import au.com.shiftyjelly.pocketcasts.player.view.PlayerBottomSheet
 import au.com.shiftyjelly.pocketcasts.player.view.PlayerContainerFragment
@@ -139,7 +138,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
 import au.com.shiftyjelly.pocketcasts.repositories.di.NotificationPermissionChecker
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.opml.OpmlImportTask
-import au.com.shiftyjelly.pocketcasts.repositories.payment.PlayInAppMessages
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackNoticeType
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
@@ -258,12 +256,6 @@ class MainActivity :
     @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
-
-    @Inject
-    lateinit var paymentClient: PaymentClient
-
-    @Inject
-    lateinit var playInAppMessages: PlayInAppMessages
 
     @Inject
     lateinit var appReviewManager: AppReviewManager
@@ -625,12 +617,6 @@ class MainActivity :
         if (settings.refreshPodcastsOnResume(Network.isUnmeteredConnection(this@MainActivity))) {
             doRefresh()
         }
-
-        lifecycleScope.launch {
-            paymentClient.acknowledgePendingPurchases()
-        }
-
-        window.decorView.doOnAttach { playInAppMessages.show(this@MainActivity) }
 
         // Schedule next refresh in the background
         RefreshPodcastsTask.scheduleOrCancel(this@MainActivity, settings)

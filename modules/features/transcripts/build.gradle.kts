@@ -22,7 +22,6 @@ dependencies {
     api(libs.compose.runtime)
     api(libs.dagger.hilt.android)
 
-    api(projects.modules.services.payment)
     api(projects.modules.services.repositories)
     api(projects.modules.services.sharing)
     api(projects.modules.services.views)

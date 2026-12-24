@@ -4,11 +4,7 @@ import android.accounts.AccountManager
 import android.content.Context
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
-import au.com.shiftyjelly.pocketcasts.payment.PaymentDataSource
-import au.com.shiftyjelly.pocketcasts.payment.mock.MockBillingSettings
 import au.com.shiftyjelly.pocketcasts.repositories.lists.ListRepository
-import au.com.shiftyjelly.pocketcasts.repositories.payment.LoggingPaymentListener
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncAccountManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.server.ListWebService
@@ -20,7 +16,6 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 
 @Module
@@ -39,22 +34,6 @@ class RepositoryProviderModule {
     @Singleton
     @ProcessLifecycle
     fun processLifecycle(): LifecycleOwner = ProcessLifecycleOwner.get()
-
-    @Provides
-    @IntoSet
-    fun provideLoggingListener(): PaymentClient.Listener {
-        return LoggingPaymentListener()
-    }
-
-    @Provides
-    @Singleton
-    fun providePaymentDataSource(
-        @ApplicationContext context: Context,
-        listeners: Set<@JvmSuppressWildcards PaymentClient.Listener>,
-        mockBillingSettings: MockBillingSettings,
-    ): PaymentDataSource {
-        return PaymentDataSource.switchable(context, listeners, mockBillingSettings)
-    }
 
     @Provides
     @Singleton

@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.settings.developer
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
@@ -33,7 +32,6 @@ class DeveloperFragment : BaseFragment() {
     ) = contentWithoutConsumedInsets {
         AppThemeWithBackground(theme.activeTheme) {
             val bottomInset = settings.bottomInset.collectAsStateWithLifecycle(0)
-            val mockBillingState by viewModel.mockBillingState.collectAsStateWithLifecycle()
             DeveloperPage(
                 onBackPress = ::onBackPress,
                 onForceRefreshClick = viewModel::forceRefresh,
@@ -57,13 +55,6 @@ class DeveloperFragment : BaseFragment() {
                 onResetEpisodeChatSurvey = viewModel::resetEpisodeChatSurvey,
                 onTriggerPlaybackError = viewModel::triggerPlaybackError,
                 onTriggerConnectionError = viewModel::triggerConnectionError,
-                mockBillingState = mockBillingState,
-                mockBillingActions = MockBillingActions(
-                    onMockEnabledChange = viewModel::setMockBillingEnabled,
-                    onOfferEligibilityChange = viewModel::setMockOfferEligible,
-                    onFailProductsLoadingChange = viewModel::setMockFailProductsLoading,
-                    onPurchaseOutcomeChange = viewModel::setMockPurchaseOutcome,
-                ),
             )
         }
     }
