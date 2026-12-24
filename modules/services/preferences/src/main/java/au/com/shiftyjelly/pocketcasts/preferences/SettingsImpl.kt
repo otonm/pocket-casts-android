@@ -562,7 +562,6 @@ class SettingsImpl @Inject constructor(
         val preservedKeys = setOf(
             PROCESSED_SIGNOUT_KEY,
             MIGRATED_VERSION_CODE_KEY,
-            AccountConstants.ANON_ID_KEY,
             Settings.PREFERENCE_STORAGE_CHOICE,
             Settings.PREFERENCE_STORAGE_CHOICE_NAME,
             Settings.PREFERENCE_STORAGE_CUSTOM_FOLDER,

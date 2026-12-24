@@ -30,7 +30,6 @@ dependencyResolutionManagement {
             setUrl("https://a8c-libs.s3.amazonaws.com/android")
             content {
                 includeGroup("com.automattic")
-                includeGroup("com.automattic.tracks")
                 includeGroupByRegex("org.wordpress.*")
             }
         }
