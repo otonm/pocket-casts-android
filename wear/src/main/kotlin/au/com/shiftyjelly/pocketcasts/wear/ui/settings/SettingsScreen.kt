@@ -25,7 +25,6 @@ import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.ToggleChipDefaults
 import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
-import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.wear.theme.WearAppTheme
 import au.com.shiftyjelly.pocketcasts.wear.ui.component.ScreenHeaderChip
 import au.com.shiftyjelly.pocketcasts.wear.ui.component.SectionHeaderChip
@@ -47,7 +46,6 @@ object SettingsScreen {
 
 @Composable
 fun SettingsScreen(
-    signInClick: () -> Unit,
     navigateToAbout: () -> Unit,
     navigateToHelp: () -> Unit,
     modifier: Modifier = Modifier,
@@ -65,8 +63,6 @@ fun SettingsScreen(
             state = state,
             onWarnOnMeteredChange = { viewModel.setWarnOnMeteredNetwork(it) },
             onRefreshInBackgroundChange = { viewModel.setRefreshPodcastsInBackground(it) },
-            signInClick = signInClick,
-            onSignOutClick = viewModel::signOut,
             onRefreshClick = viewModel::refresh,
             onAboutClick = navigateToAbout,
             onHelpClick = navigateToHelp,
@@ -80,8 +76,6 @@ private fun Content(
     state: SettingsViewModel.State,
     onWarnOnMeteredChange: (Boolean) -> Unit,
     onRefreshInBackgroundChange: (Boolean) -> Unit,
-    signInClick: () -> Unit,
-    onSignOutClick: () -> Unit,
     onRefreshClick: () -> Unit,
     onAboutClick: () -> Unit,
     onHelpClick: () -> Unit,
@@ -173,30 +167,6 @@ private fun Content(
         }
 
         item {
-            when (val signInState = state.signInState) {
-                is SignInState.SignedIn -> {
-                    WatchListChip(
-                        title = stringResource(LR.string.log_out),
-                        secondaryLabel = signInState.email,
-                        iconRes = IR.drawable.ic_signout,
-                        onClick = onSignOutClick,
-                    )
-                }
-
-                is SignInState.SignedOut -> {
-                    WatchListChip(
-                        title = stringResource(LR.string.log_in),
-                        iconRes = IR.drawable.signin,
-                        onClick = signInClick,
-                    )
-                }
-
-                // Not yet known; the sign-in chip appears once the state flow emits.
-                null -> Unit
-            }
-        }
-
-        item {
             WatchListChip(
                 title = stringResource(LR.string.settings_title_help),
                 iconRes = IR.drawable.ic_help,
@@ -279,18 +249,12 @@ private fun SettingsScreenPreview_unchecked() {
         Content(
             scrollState = ScalingLazyColumnState(),
             state = SettingsViewModel.State(
-                signInState = SignInState.SignedIn(
-                    email = "matt@pocketcasts.com",
-                    subscription = null,
-                ),
                 showDataWarning = false,
                 refreshInBackground = false,
                 refreshState = null,
             ),
-            signInClick = {},
             onWarnOnMeteredChange = {},
             onRefreshInBackgroundChange = {},
-            onSignOutClick = {},
             onRefreshClick = {},
             onAboutClick = {},
             onHelpClick = {},
@@ -309,18 +273,12 @@ private fun SettingsScreenPreview_checked() {
         Content(
             scrollState = ScalingLazyColumnState(),
             state = SettingsViewModel.State(
-                signInState = SignInState.SignedIn(
-                    email = "matt@pocketcasts.com",
-                    subscription = null,
-                ),
                 showDataWarning = true,
                 refreshInBackground = true,
                 refreshState = null,
             ),
-            signInClick = {},
             onWarnOnMeteredChange = {},
             onRefreshInBackgroundChange = {},
-            onSignOutClick = {},
             onRefreshClick = {},
             onAboutClick = {},
             onHelpClick = {},

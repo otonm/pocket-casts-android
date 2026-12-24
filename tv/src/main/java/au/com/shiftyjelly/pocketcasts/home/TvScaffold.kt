@@ -56,9 +56,6 @@ import au.com.shiftyjelly.pocketcasts.upnext.TvUpNextScreen
 
 @Composable
 fun TvScaffold(
-    onLogIn: () -> Unit,
-    onCreateAccount: () -> Unit,
-    onSignedOut: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TvScaffoldViewModel = hiltViewModel(),
 ) {
@@ -110,7 +107,6 @@ fun TvScaffold(
             TvScaffoldContent(
                 tabs = uiState.tabs,
                 selectedTabIndex = uiState.selectedTabIndex,
-                profile = uiState.profile,
                 isTopBarVisible = topBarVisibility.isVisible,
                 autoFocusSelectedTab = !didFocusTopBar,
                 onSelectedTabFocus = { didFocusTopBar = true },
@@ -130,7 +126,6 @@ fun TvScaffold(
                 when (tab) {
                     is TvTab.Home -> TvHomeScreen(
                         onNavigateToSearch = { viewModel.selectTab(TvTab.Search) },
-                        onCreateAccount = onCreateAccount,
                     )
 
                     is TvTab.YourPodcasts -> TvYourPodcastsScreen(
@@ -182,26 +177,12 @@ fun TvScaffold(
         }
 
         if (isProfileModalVisible) {
-            var pendingProfileAction by remember { mutableStateOf<(() -> Unit)?>(null) }
             TvProfileModal(
-                profile = uiState.profile,
-                onDismissRequest = {
-                    isProfileModalVisible = false
-                    pendingProfileAction?.invoke()
-                    pendingProfileAction = null
-                },
-                onLogIn = { pendingProfileAction = onLogIn },
-                onCreateAccount = { pendingProfileAction = onCreateAccount },
+                onDismissRequest = { isProfileModalVisible = false },
                 onStarredEpisodes = { isStarredVisible = true },
                 onListeningHistory = { isListeningHistoryVisible = true },
                 onFiles = { isFilesVisible = true },
                 onSettings = { isSettingsModalVisible = true },
-                onLogOut = {
-                    pendingProfileAction = {
-                        viewModel.signOut()
-                        onSignedOut()
-                    }
-                },
             )
         }
 
@@ -217,7 +198,6 @@ fun TvScaffold(
 private fun TvScaffoldContent(
     tabs: List<TvTab>,
     selectedTabIndex: Int,
-    profile: TvProfileState,
     isTopBarVisible: Boolean,
     onTabSelect: (TvTab) -> Unit,
     onProfileClick: () -> Unit,
@@ -259,7 +239,6 @@ private fun TvScaffoldContent(
             TvTopBar(
                 tabs = tabs,
                 selectedTabIndex = selectedTabIndex,
-                profile = profile,
                 // Resolve against the same list this frame rendered, so a click during a tab-list
                 // change cannot land on the wrong tab.
                 onTabSelect = { index -> tabs.getOrNull(index)?.let(onTabSelect) },
@@ -291,7 +270,6 @@ private fun TvScaffoldPreview() {
         TvScaffoldContent(
             tabs = TvTab.entries,
             selectedTabIndex = selectedIndex,
-            profile = TvProfileState.SignedOut,
             isTopBarVisible = true,
             onTabSelect = { selectedIndex = TvTab.entries.indexOf(it) },
             onProfileClick = {},

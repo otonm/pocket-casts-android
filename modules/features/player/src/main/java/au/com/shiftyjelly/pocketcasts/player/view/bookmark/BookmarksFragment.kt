@@ -33,14 +33,10 @@ import au.com.shiftyjelly.pocketcasts.player.viewmodel.PlayerViewModel
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.reimagine.timestamp.ShareEpisodeTimestampFragment
 import au.com.shiftyjelly.pocketcasts.settings.SettingsFragment
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
-import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.dialog.OptionsDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
 import au.com.shiftyjelly.pocketcasts.views.multiselect.BookmarkDeleter
@@ -148,7 +144,6 @@ class BookmarksFragment : BaseFragment() {
                         onSwipeDeleteClick = ::onSwipeDeleteBookmarkClick,
                         onShareBookmarkClick = ::onShareBookmarkClick,
                         onEditBookmarkClick = ::onEditBookmarkClick,
-                        onUpgradeClick = ::onUpgradeClicked,
                         showOptionsDialog = { showOptionsDialog(it) },
                         openFragment = { fragment ->
                             val bottomSheet = (parentFragment as? BottomSheetDialogFragment)
@@ -156,7 +151,6 @@ class BookmarksFragment : BaseFragment() {
                             val fragmentHostListener = (activity as? FragmentHostListener)
                             fragmentHostListener?.apply {
                                 closePlayer() // Closes player if open
-                                openTab(R.id.navigation_profile)
                                 addFragment(SettingsFragment())
                                 addFragment(fragment)
                             }
@@ -268,13 +262,6 @@ class BookmarksFragment : BaseFragment() {
                 startActivity(BookmarkActivity.launchIntent(requireContext(), bookmarkArguments))
             }
         }
-    }
-
-    private fun onUpgradeClicked() {
-        val onboardingFlow = OnboardingFlow.Upsell(
-            source = OnboardingUpgradeSource.BOOKMARKS,
-        )
-        OnboardingLauncher.openOnboardingFlow(requireActivity(), onboardingFlow)
     }
 
     fun onPlayerOpen() {

@@ -39,8 +39,8 @@ class TvDiscoverFeedLoader @Inject constructor(
     private val categoryCoverUrlCache = ConcurrentHashMap<String, List<String>>()
     private val categoryCoverUrlLoads = ConcurrentHashMap<String, Deferred<List<String>>>()
 
-    suspend fun load(isLoggedIn: Boolean): List<TvDiscoverRow> {
-        return buildRows(listRepository.getHomeDiscoverFeed(isLoggedIn), isLoggedIn, includeHomeSections = true)
+    suspend fun load(): List<TvDiscoverRow> {
+        return buildRows(listRepository.getHomeDiscoverFeed(isLoggedIn = true), includeHomeSections = true)
     }
 
     suspend fun searchDiscoverFeed(): Discover = listRepository.getSearchDiscoverFeed()
@@ -59,9 +59,9 @@ class TvDiscoverFeedLoader @Inject constructor(
         }
     }
 
-    suspend fun loadCategoryPodcasts(source: String, categoryId: Int, isLoggedIn: Boolean): TvCategoryPodcasts = coroutineScope {
+    suspend fun loadCategoryPodcasts(source: String, categoryId: Int): TvCategoryPodcasts = coroutineScope {
         val feedDeferred = async { checkNotNull(listRepository.getListFeed(source)) { "Failed to load category feed $source" } }
-        val sponsoredDeferred = async { loadCategorySponsoredPodcasts(categoryId, isLoggedIn) }
+        val sponsoredDeferred = async { loadCategorySponsoredPodcasts(categoryId) }
         val feed = feedDeferred.await()
         val podcasts = feed.podcasts.orEmpty()
             .distinctBy(DiscoverPodcast::uuid)
@@ -95,9 +95,9 @@ class TvDiscoverFeedLoader @Inject constructor(
         return load.await()
     }
 
-    private suspend fun loadCategorySponsoredPodcasts(categoryId: Int, isLoggedIn: Boolean): List<TvDiscoverPodcast> = coroutineScope {
+    private suspend fun loadCategorySponsoredPodcasts(categoryId: Int): List<TvDiscoverPodcast> = coroutineScope {
         val discover = try {
-            listRepository.getHomeDiscoverFeed(isLoggedIn)
+            listRepository.getHomeDiscoverFeed(isLoggedIn = true)
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -108,7 +108,7 @@ class TvDiscoverFeedLoader @Inject constructor(
         val replacements = regionReplacements(discover, region)
         discover.layout
             .transformWithRegion(region, replacements, context.resources)
-            .filter { it.categoryId == categoryId && it.sponsored && it.source.isNotBlank() && (isLoggedIn || it.authenticated != true) }
+            .filter { it.categoryId == categoryId && it.sponsored && it.source.isNotBlank() }
             .map { row -> async { loadSponsoredPodcasts(row) } }
             .awaitAll()
             .flatten()
@@ -122,14 +122,13 @@ class TvDiscoverFeedLoader @Inject constructor(
         return rest.toMutableList().apply { addAll(position, sponsored) }
     }
 
-    suspend fun buildRows(discover: Discover, isLoggedIn: Boolean, includeHomeSections: Boolean = false): List<TvDiscoverRow> = coroutineScope {
+    suspend fun buildRows(discover: Discover, includeHomeSections: Boolean = false): List<TvDiscoverRow> = coroutineScope {
         val region = resolveRegion(discover)
         val replacements = regionReplacements(discover, region)
 
         discover.layout
             .transformWithRegion(region, replacements, context.resources)
             .filter { it.categoryId == null } // Rows with a category ID are sponsored ads for the category pages.
-            .filter { isLoggedIn || it.authenticated != true }
             .map { row -> async { loadRow(row, includeHomeSections, replacements) } }
             .awaitAll()
             .filterNotNull()
@@ -141,11 +140,11 @@ class TvDiscoverFeedLoader @Inject constructor(
             }
     }
 
-    suspend fun reloadHomeRow(rowId: String, isLoggedIn: Boolean): TvDiscoverRow? {
-        return reloadRow(listRepository.getHomeDiscoverFeed(isLoggedIn), rowId, includeHomeSections = true)
+    suspend fun reloadHomeRow(rowId: String): TvDiscoverRow? {
+        return reloadRow(listRepository.getHomeDiscoverFeed(isLoggedIn = true), rowId, includeHomeSections = true)
     }
 
-    suspend fun reloadSearchRow(rowId: String, isLoggedIn: Boolean): TvDiscoverRow? {
+    suspend fun reloadSearchRow(rowId: String): TvDiscoverRow? {
         return reloadRow(listRepository.getSearchDiscoverFeed(), rowId, includeHomeSections = false)
     }
 

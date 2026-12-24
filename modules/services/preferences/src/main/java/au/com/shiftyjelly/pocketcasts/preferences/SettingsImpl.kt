@@ -1293,14 +1293,6 @@ class SettingsImpl @Inject constructor(
         setBoolean("upgradeClosedCloudSettings", value)
     }
 
-    override fun getUpgradeClosedAppearSettings(): Boolean {
-        return getBoolean("upgradeClosedAppearSettings", false)
-    }
-
-    override fun setUpgradeClosedAppearSettings(value: Boolean) {
-        setBoolean("upgradeClosedAppearSettings", value)
-    }
-
     override fun getWhatsNewVersionCode(): Int? {
         return getInt("WhatsNewVersionCode", 0)
     }
@@ -1603,12 +1595,6 @@ class SettingsImpl @Inject constructor(
         sharedPrefs = sharedPreferences,
     )
 
-    override val showReferralWelcome = UserSetting.BoolPref(
-        sharedPrefKey = "showReferralWelcome",
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
     private val _playerOrUpNextBottomSheetState = MutableSharedFlow<Int>(onBufferOverflow = BufferOverflow.DROP_OLDEST, replay = 1)
     override val playerOrUpNextBottomSheetState: Flow<Int>
         get() = _playerOrUpNextBottomSheetState.asSharedFlow().distinctUntilChanged()
@@ -1696,14 +1682,6 @@ class SettingsImpl @Inject constructor(
     override val isFreeAccountHistoryBannerDismissed = UserSetting.BoolPref(
         sharedPrefKey = "free_account_banner_dismissed_history",
         defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val freeAccountEncouragementLastShown = UserSetting.PrefFromString<Instant?>(
-        sharedPrefKey = "free_account_encouragement_last_shown",
-        defaultValue = null,
-        fromString = { value -> runCatching { Instant.parse(value) }.getOrNull() },
-        toString = { value -> value.toString() },
         sharedPrefs = sharedPreferences,
     )
 

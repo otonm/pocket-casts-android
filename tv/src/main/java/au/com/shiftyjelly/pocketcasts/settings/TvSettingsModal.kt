@@ -97,7 +97,6 @@ fun TvSettingsModal(
             modifier = modifier,
         ) {
             TvSettingsMenuContent(
-                isSignedIn = uiState.isSignedIn,
                 useEpisodeArtwork = uiState.useEpisodeArtwork,
                 initialFocus = lastSubScreen,
                 onOpenSubScreen = {
@@ -118,18 +117,13 @@ private enum class TvSettingsSubScreen {
 
 @Composable
 private fun ColumnScope.TvSettingsMenuContent(
-    isSignedIn: Boolean,
     useEpisodeArtwork: Boolean,
     initialFocus: TvSettingsSubScreen?,
     onOpenSubScreen: (TvSettingsSubScreen) -> Unit,
     onToggleEpisodeArtwork: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
-    val focusedSubScreen = when {
-        initialFocus != null && (initialFocus != TvSettingsSubScreen.Subscription || isSignedIn) -> initialFocus
-        isSignedIn -> TvSettingsSubScreen.Subscription
-        else -> TvSettingsSubScreen.PrivacyPolicy
-    }
+    val focusedSubScreen = initialFocus ?: TvSettingsSubScreen.Subscription
     LaunchedEffect(focusedSubScreen) {
         focusRequester.requestFocus()
     }
@@ -139,13 +133,11 @@ private fun ColumnScope.TvSettingsMenuContent(
         Modifier
     }
 
-    if (isSignedIn) {
-        TvModalButton(
-            text = stringResource(LR.string.tv_settings_subscription_title),
-            onClick = { onOpenSubScreen(TvSettingsSubScreen.Subscription) },
-            modifier = focusModifier(TvSettingsSubScreen.Subscription),
-        )
-    }
+    TvModalButton(
+        text = stringResource(LR.string.tv_settings_subscription_title),
+        onClick = { onOpenSubScreen(TvSettingsSubScreen.Subscription) },
+        modifier = focusModifier(TvSettingsSubScreen.Subscription),
+    )
     TvModalButton(
         text = stringResource(LR.string.profile_privacy_policy),
         onClick = { onOpenSubScreen(TvSettingsSubScreen.PrivacyPolicy) },
@@ -379,28 +371,11 @@ private val QrSize = 120.dp
 
 @Preview
 @Composable
-private fun TvSettingsMenuSignedInPreview() {
+private fun TvSettingsMenuPreview() {
     TvTheme {
         TvModalSurface {
             TvSettingsMenuContent(
-                isSignedIn = true,
                 useEpisodeArtwork = true,
-                initialFocus = null,
-                onOpenSubScreen = {},
-                onToggleEpisodeArtwork = {},
-            )
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun TvSettingsMenuSignedOutPreview() {
-    TvTheme {
-        TvModalSurface {
-            TvSettingsMenuContent(
-                isSignedIn = false,
-                useEpisodeArtwork = false,
                 initialFocus = null,
                 onOpenSubScreen = {},
                 onToggleEpisodeArtwork = {},

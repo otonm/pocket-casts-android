@@ -79,12 +79,10 @@ dependencies {
     implementation(libs.timber)
     implementation(libs.work.runtime)
 
-    implementation(projects.modules.features.account)
     implementation(projects.modules.features.cartheme)
     implementation(projects.modules.features.discover)
     implementation(projects.modules.features.player)
     implementation(projects.modules.features.podcasts)
-    implementation(projects.modules.features.profile)
     implementation(projects.modules.features.search)
     implementation(projects.modules.features.settings)
     implementation(projects.modules.features.shared)

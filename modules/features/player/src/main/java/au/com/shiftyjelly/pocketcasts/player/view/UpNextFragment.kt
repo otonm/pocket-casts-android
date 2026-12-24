@@ -358,13 +358,6 @@ class UpNextFragment :
             toolbar.menu.findItem(R.id.clear_up_next)?.isVisible = it.upNextEpisodes.isNotEmpty()
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            upNextViewModel.isSignedInAsPaidUser.collect { isSignedInAsPaidUser ->
-                adapter.updateUserSignInState(isSignedInAsPaidUser)
-                adapter.notifyDataSetChanged()
-            }
-        }
-
         view.isClickable = true
 
         val callback = UpNextTouchCallback(adapter = this)

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.Divider
 import androidx.compose.material.LocalRippleConfiguration
 import androidx.compose.material.RippleConfiguration
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @Composable
 internal fun AdDecisionsColumn(
     colors: AdColors.ReportSheet,
-    onClickRemoveAds: () -> Unit,
     onClickReportAd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -47,22 +45,6 @@ internal fun AdDecisionsColumn(
         Column(
             modifier = modifier,
         ) {
-            AdDecisionRow(
-                iconId = IR.drawable.ic_remove_ads,
-                text = stringResource(LR.string.remove_ads),
-                colors = colors,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        onClick = onClickRemoveAds,
-                        role = Role.Button,
-                    )
-                    .padding(horizontal = 24.dp),
-            )
-            Divider(
-                color = colors.divider,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
             AdDecisionRow(
                 iconId = IR.drawable.ic_report_ad,
                 text = stringResource(LR.string.report_ad),
@@ -115,7 +97,6 @@ private fun AdDecisionsColumnThemePreview(
         val colors = rememberAdColors().reportSheet
         AdDecisionsColumn(
             colors = colors,
-            onClickRemoveAds = {},
             onClickReportAd = {},
             modifier = Modifier.background(colors.surface),
         )
@@ -132,7 +113,6 @@ private fun AdDecisionsColumnPodcastPreview(
             val colors = rememberAdColors().reportSheet
             AdDecisionsColumn(
                 colors = colors,
-                onClickRemoveAds = {},
                 onClickReportAd = {},
                 modifier = Modifier.background(colors.surface),
             )

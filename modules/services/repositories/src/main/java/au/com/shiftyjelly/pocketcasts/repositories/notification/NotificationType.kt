@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
-import au.com.shiftyjelly.pocketcasts.deeplink.CreateAccountDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.DownloadsDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ImportDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.RecommendationsDeepLink
@@ -14,7 +13,6 @@ import au.com.shiftyjelly.pocketcasts.deeplink.SmartFoldersDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.StaffPicksDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ThemesDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.TrendingDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.UpsellDeepLink
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.Settings.NotificationId
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -81,7 +79,8 @@ sealed class OnboardingNotificationType(
     ) {
         override val messageRes get() = LR.string.notification_sync_message
 
-        override fun toIntent(context: Context) = CreateAccountDeepLink.toIntent(context)
+        // shortcut: sign-up page removed, notification just opens the app, remove with the notification types in a later cleanup
+        override fun toIntent(context: Context): Intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
     }
 
     data object Import : OnboardingNotificationType(
@@ -153,7 +152,8 @@ sealed class OnboardingNotificationType(
     ) {
         override val messageRes get() = LR.string.notification_plus_upsell_message
 
-        override fun toIntent(context: Context) = UpsellDeepLink.toIntent(context)
+        // shortcut: upsell UI removed, notification just opens the app
+        override fun toIntent(context: Context): Intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
     }
 
     companion object {
@@ -316,7 +316,8 @@ sealed class OffersNotificationType(
         messageRes = LR.string.notification_offers_upgrade_message,
         analyticsType = "upsell",
     ) {
-        override fun toIntent(context: Context) = UpsellDeepLink.toIntent(context)
+        // shortcut: upsell UI removed, notification just opens the app
+        override fun toIntent(context: Context): Intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
     }
 
     companion object {

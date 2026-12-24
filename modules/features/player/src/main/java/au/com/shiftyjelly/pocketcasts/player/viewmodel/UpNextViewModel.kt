@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.type.UpNextSortType
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,18 +14,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.reactive.asFlow
 
 @HiltViewModel
 class UpNextViewModel @Inject constructor(
-    private val userManager: UserManager,
     private val upNextQueue: UpNextQueue,
     private val settings: Settings,
 ) : ViewModel() {
-    private val _isSignedInAsPaidUser = MutableStateFlow(false)
-    val isSignedInAsPaidUser: StateFlow<Boolean> get() = _isSignedInAsPaidUser
-
     private val _isUpNextVisible = MutableStateFlow(false)
 
     val showSortDurationTooltip: StateFlow<Boolean> = combine(
@@ -35,14 +28,6 @@ class UpNextViewModel @Inject constructor(
     ) { shouldShowTooltip, isUpNextVisible ->
         shouldShowTooltip && isUpNextVisible && FeatureFlag.isEnabled(Feature.UP_NEXT_SORT)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    init {
-        viewModelScope.launch {
-            userManager.getSignInState().asFlow().collect { signInState ->
-                _isSignedInAsPaidUser.value = signInState.isSignedInAsPlusOrPatron
-            }
-        }
-    }
 
     fun sortUpNext(sortType: UpNextSortType) {
         upNextQueue.sortUpNext(sortType)

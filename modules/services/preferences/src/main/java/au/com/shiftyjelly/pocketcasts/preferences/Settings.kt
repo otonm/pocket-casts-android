@@ -499,8 +499,6 @@ interface Settings {
     fun setUpgradeClosedAddFile(value: Boolean)
     fun getUpgradeClosedCloudSettings(): Boolean
     fun setUpgradeClosedCloudSettings(value: Boolean)
-    fun getUpgradeClosedAppearSettings(): Boolean
-    fun setUpgradeClosedAppearSettings(value: Boolean)
     fun getWhatsNewVersionCode(): Int?
     fun setWhatsNewVersionCode(value: Int)
     fun getCustomStorageLimitGb(): Long
@@ -617,7 +615,6 @@ interface Settings {
     fun updatePlayerOrUpNextBottomSheetState(state: Int)
 
     val referralClaimCode: UserSetting<String>
-    val showReferralWelcome: UserSetting<Boolean>
 
     val lastEoySyncTimestamp: UserSetting<Instant>
 
@@ -640,9 +637,6 @@ interface Settings {
     val isFreeAccountProfileBannerDismissed: UserSetting<Boolean>
     val isFreeAccountFiltersBannerDismissed: UserSetting<Boolean>
     val isFreeAccountHistoryBannerDismissed: UserSetting<Boolean>
-
-    /** Cadence anchor for the recurring account-encouragement modal; `null` means the clock has never started. */
-    val freeAccountEncouragementLastShown: UserSetting<Instant?>
 
     val showPlaylistsOnboarding: UserSetting<Boolean>
     val saveUpNextAsPlaylist: UserSetting<Boolean>

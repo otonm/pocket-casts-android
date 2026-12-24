@@ -19,7 +19,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
-import au.com.shiftyjelly.pocketcasts.profile.cloud.AddFileActivity
 import au.com.shiftyjelly.pocketcasts.repositories.di.DefaultDispatcher
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadProgressCache
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
@@ -263,10 +262,10 @@ class EpisodeViewModel @Inject constructor(
 
         is UserEpisode ->
             // First check if the user has set a custom color for this episode
-            AddFileActivity.darkThemeColors().find {
-                episode.tintColorIndex == it.tintColorIndex
+            userEpisodeDarkThemeColors.find {
+                it.first == episode.tintColorIndex
             }?.let {
-                Color(it.color)
+                Color(it.second)
             } ?: extractColorFromEpisodeArtwork(episode)
     }
 
@@ -448,3 +447,15 @@ internal fun Bitmap.lightVibrantColor(): Color? {
     val hsl = Palette.from(this).generate().lightVibrantSwatch?.hsl ?: return null
     return Color.hsl(hsl[0], hsl[1], hsl[2])
 }
+
+// Tint color options for user episodes, mirrored from the file-add colour picker (indices 1-8).
+private val userEpisodeDarkThemeColors = listOf(
+    1 to ThemeColor.primaryText02Dark,
+    2 to ThemeColor.filter01Dark,
+    3 to ThemeColor.filter05Dark,
+    4 to ThemeColor.filter04Dark,
+    5 to ThemeColor.filter03Dark,
+    6 to ThemeColor.filter02Dark,
+    7 to ThemeColor.filter06Dark,
+    8 to ThemeColor.filter07Dark,
+)

@@ -59,7 +59,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @Composable
 fun TvHomeScreen(
     onNavigateToSearch: () -> Unit,
-    onCreateAccount: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TvHomeViewModel = hiltViewModel(),
 ) {
@@ -88,12 +87,7 @@ fun TvHomeScreen(
         TvHomeContent(
             uiState = uiState,
             onRetry = viewModel::load,
-            onTapBanner = { banner ->
-                when (banner) {
-                    TvDiscoverBanner.DiscoverMore -> onNavigateToSearch()
-                    TvDiscoverBanner.CreateAccount -> onCreateAccount()
-                }
-            },
+            onTapBanner = { onNavigateToSearch() },
             onPodcastClick = { row, podcast ->
                 openedPodcastUuid = podcast.uuid
             },

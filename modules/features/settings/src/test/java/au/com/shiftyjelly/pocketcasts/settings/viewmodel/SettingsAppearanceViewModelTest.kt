@@ -1,18 +1,15 @@
 package au.com.shiftyjelly.pocketcasts.settings.viewmodel
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.OnboardingNotificationType
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import io.reactivex.Flowable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -40,9 +37,6 @@ class SettingsAppearanceViewModelTest {
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
     @Mock
-    private lateinit var userManager: UserManager
-
-    @Mock
     private lateinit var settings: Settings
 
     @Mock
@@ -62,14 +56,6 @@ class SettingsAppearanceViewModelTest {
     @Before
     fun setup() {
         MockitoAnnotations.openMocks(this)
-        whenever(userManager.getSignInState()).thenReturn(
-            Flowable.just(
-                SignInState.SignedIn(
-                    email = "",
-                    subscription = null,
-                ),
-            ),
-        )
 
         val showArtworkOnLockScreen: UserSetting<Boolean> = mock()
         whenever(showArtworkOnLockScreen.flow).thenReturn(MutableStateFlow(false))
@@ -80,7 +66,6 @@ class SettingsAppearanceViewModelTest {
         whenever(settings.artworkConfiguration).thenReturn(artworkConfiguration)
 
         viewModel = SettingsAppearanceViewModel(
-            userManager = userManager,
             settings = settings,
             userEpisodeManager = userEpisodeManager,
             theme = theme,

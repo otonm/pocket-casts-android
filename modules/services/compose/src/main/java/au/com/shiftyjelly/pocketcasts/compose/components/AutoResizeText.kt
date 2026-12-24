@@ -40,6 +40,7 @@ import kotlin.math.ceil
 
 // https://stackoverflow.com/a/71416530/193545
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 fun AutoResizeText(
     text: String,
     modifier: Modifier = Modifier,

@@ -7,7 +7,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.Chapter
 import au.com.shiftyjelly.pocketcasts.models.to.Chapters
-import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.di.IoDispatcher
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.GeneratedChapterSeeker
@@ -129,7 +128,7 @@ class ChaptersViewModel @AssistedInject constructor(
         playbackManager.playbackStateFlow,
         episodeManager.findEpisodeByUuidFlow(episodeId),
         chapterManager.observerChaptersForEpisode(episodeId),
-        combine(settings.cachedSubscription.flow, generatedChaptersStatusFlow(episodeId), ::Pair),
+        generatedChaptersStatusFlow(episodeId),
         isTogglingChapters,
         ::createUiState,
     )
@@ -179,15 +178,8 @@ class ChaptersViewModel @AssistedInject constructor(
         }
     }
 
-    private val _showUpsell = MutableSharedFlow<Unit>()
-    val showUpsell = _showUpsell.asSharedFlow()
-
-    fun enableTogglingOrUpsell(enable: Boolean) {
-        if (uiState.value.canSkipChapters) {
-            isTogglingChapters.value = enable
-        } else {
-            viewModelScope.launch { _showUpsell.emit(Unit) }
-        }
+    fun enableToggling(enable: Boolean) {
+        isTogglingChapters.value = enable
     }
 
     fun turnOffGeneratedChapters() {
@@ -231,10 +223,9 @@ class ChaptersViewModel @AssistedInject constructor(
         playbackState: PlaybackState,
         episode: BaseEpisode,
         chapters: Chapters,
-        subscriptionAndStatus: Pair<Subscription?, GeneratedChaptersStatus>,
+        generatedChaptersStatus: GeneratedChaptersStatus,
         isToggling: Boolean,
     ): UiState {
-        val (subscription, generatedChaptersStatus) = subscriptionAndStatus
         val isGeneratedChaptersEpisode = episode is PodcastEpisode && FeatureFlag.isEnabled(Feature.GENERATED_CHAPTERS)
         return UiState(
             episodeUuid = episode.uuid,
@@ -242,11 +233,9 @@ class ChaptersViewModel @AssistedInject constructor(
             allChapters = chapters.toChapterStates(playbackPosition(playbackState, episode)),
             hasGeneratedChapters = chapters.hasGeneratedChapters,
             isTogglingChapters = isToggling,
-            canSkipChapters = subscription != null,
             showHeader = episode is PodcastEpisode,
             isGeneratedChaptersOff = chapters.hasHiddenGeneratedChapters,
-            showUpsell = subscription == null && chapters.isEmpty() && isGeneratedChaptersEpisode,
-            canGenerateChapters = subscription != null && isGeneratedChaptersEpisode,
+            canGenerateChapters = isGeneratedChaptersEpisode,
             generatedChaptersStatus = generatedChaptersStatus,
         )
     }
@@ -277,10 +266,8 @@ class ChaptersViewModel @AssistedInject constructor(
         private val allChapters: List<ChapterState> = emptyList(),
         val hasGeneratedChapters: Boolean = false,
         val isTogglingChapters: Boolean = false,
-        val canSkipChapters: Boolean = false,
         val showHeader: Boolean = false,
         val isGeneratedChaptersOff: Boolean = false,
-        val showUpsell: Boolean = false,
         val canGenerateChapters: Boolean = false,
         val generatedChaptersStatus: GeneratedChaptersStatus = GeneratedChaptersStatus.NotEnabled,
     ) {
@@ -298,9 +285,8 @@ class ChaptersViewModel @AssistedInject constructor(
                 GeneratedChaptersStatus.Loaded -> EmptyState.NoGeneratedChapters
             }
         }
-        val showChaptersTab get() = chaptersCount > 0 || emptyState != null || showUpsell
+        val showChaptersTab get() = chaptersCount > 0 || emptyState != null
         val chapters get() = if (isTogglingChapters) allChapters else allChapters.filter { it.chapter.selected }
-        val showSubscriptionIcon get() = !isTogglingChapters && !canSkipChapters
     }
 
     enum class GeneratedChaptersStatus {

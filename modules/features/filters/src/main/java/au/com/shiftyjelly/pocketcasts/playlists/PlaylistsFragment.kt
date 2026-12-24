@@ -17,8 +17,6 @@ import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedI
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.Playlist
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistPreview
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
@@ -72,12 +70,7 @@ class PlaylistsFragment :
                     (requireActivity() as FragmentHostListener).addFragment(fragment)
                 },
                 onReorderPlaylists = viewModel::updatePlaylistsOrder,
-                onFreeAccountBannerCtaClick = {
-                    OnboardingLauncher.openOnboardingFlow(
-                        activity = requireActivity(),
-                        onboardingFlow = OnboardingFlow.LoggedOut,
-                    )
-                },
+                onFreeAccountBannerCtaClick = viewModel::dismissFreeAccountBanner,
                 onFreeAccountBannerDismiss = viewModel::dismissFreeAccountBanner,
                 onDismissTooltip = viewModel::dismissTooltip,
             )

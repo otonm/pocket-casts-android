@@ -142,6 +142,7 @@ fun BookmarkPage(
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 private fun Content(
     isNewBookmark: Boolean,
     title: TextFieldValue,

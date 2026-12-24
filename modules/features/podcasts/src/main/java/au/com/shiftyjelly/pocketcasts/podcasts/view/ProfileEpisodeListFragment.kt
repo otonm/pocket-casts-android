@@ -55,8 +55,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.sync.StarredSyncWorker
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.settings.AutoDownloadSettingsFragment
 import au.com.shiftyjelly.pocketcasts.settings.ManualCleanupFragment
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.ManualCleanupViewModel
 import au.com.shiftyjelly.pocketcasts.ui.extensions.themed
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
@@ -304,10 +302,7 @@ class ProfileEpisodeListFragment :
                         actionLabel = stringResource(LR.string.encourage_account_banner_action_label),
                         icon = painterResource(IR.drawable.ic_filters_clock),
                         onActionClick = {
-                            OnboardingLauncher.openOnboardingFlow(
-                                activity = requireActivity(),
-                                onboardingFlow = OnboardingFlow.LoggedOut,
-                            )
+                            viewModel.dismissFreeAccountBanner()
                         },
                         onDismiss = {
                             viewModel.dismissFreeAccountBanner()

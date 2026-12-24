@@ -64,14 +64,12 @@ fun TranscriptPage(
     onSelectNextSearch: () -> Unit,
     onShowSearchBar: () -> Unit,
     onHideSearchBar: () -> Unit,
-    onClickSubscribe: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TranscriptViewModel? = null,
     fingerprintTimingManager: FingerprintTimingManager? = null,
     playbackManager: PlaybackManager? = null,
     toolbarPadding: PaddingValues = PaddingValues(0.dp),
     transcriptPadding: PaddingValues = PaddingValues(0.dp),
-    paywallPadding: PaddingValues = PaddingValues(0.dp),
     isBackHandlerEnabled: Boolean = true,
     toolbarTrailingContent: (@Composable (ToolbarColors) -> Unit)? = null,
 ) {
@@ -105,7 +103,7 @@ fun TranscriptPage(
         Column(modifier = Modifier.fillMaxSize()) {
             Toolbar(
                 searchState = uiState.searchState,
-                hideSearchBar = uiState.isPaywallVisible || !uiState.isTextTranscriptLoaded,
+                hideSearchBar = !uiState.isTextTranscriptLoaded,
                 onClickClose = onClickClose,
                 onUpdateSearchTerm = onUpdateSearchTerm,
                 onClearSearchTerm = onClearSearchTerm,
@@ -191,15 +189,6 @@ fun TranscriptPage(
                         .padding(top = 16.dp)
                         .padding(transcriptPadding),
                 )
-
-                if (uiState.isPaywallVisible) {
-                    TranscriptsPaywall(
-                        paywallOffer = uiState.paywallOffer,
-                        onClickSubscribe = onClickSubscribe,
-                        theme = theme,
-                        contentPadding = paywallPadding,
-                    )
-                }
             }
         }
 
@@ -316,7 +305,6 @@ private fun TranscriptContent(
             is Transcript.Text -> {
                 TranscriptLines(
                     transcript = transcript,
-                    isContentObscured = uiState.isPaywallVisible,
                     searchState = uiState.searchState,
                     highlightState = highlightState,
                     onEntryClick = onEntryClick,

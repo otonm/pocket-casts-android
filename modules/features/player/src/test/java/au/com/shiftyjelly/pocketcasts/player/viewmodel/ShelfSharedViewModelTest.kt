@@ -28,7 +28,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.shownotes.ShowNotesManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.servers.shownotes.ShowNotesState
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
@@ -243,16 +242,6 @@ class ShelfSharedViewModelTest {
     }
 
     @Test
-    fun `given podcast not available, when show podcast or cloud files button clicked, then cloud files are shown`() = runTest {
-        initViewModel()
-
-        shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onShowPodcastOrCloudFiles(null)
-            assertEquals(NavigationState.ShowCloudFiles, awaitItem())
-        }
-    }
-
-    @Test
     fun `when played button clicked, then mark as played confirmation is shown`() = runTest {
         val episode = PodcastEpisode("episodeUuid", publishedDate = Date())
         whenever(upNextQueue.currentEpisode).thenReturn(episode)
@@ -269,25 +258,8 @@ class ShelfSharedViewModelTest {
         initViewModel()
 
         shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onAddBookmarkClick(
-                OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION,
-            )
+            shelfSharedViewModel.onAddBookmarkClick()
             assertEquals(NavigationState.ShowAddBookmark, awaitItem())
-        }
-    }
-
-    @Test
-    fun `given bookmark feature not available, when add bookmark button clicked, then upsell flow is started`() = runTest {
-        initViewModel(subscription = null)
-
-        shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onAddBookmarkClick(
-                OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION,
-            )
-            assertEquals(
-                NavigationState.StartUpsellFlow(OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION),
-                awaitItem(),
-            )
         }
     }
 
@@ -655,21 +627,6 @@ class ShelfSharedViewModelTest {
                 ),
                 awaitItem(),
             )
-        }
-    }
-
-    @Test
-    fun `when sign in tapped on the episode chat sheet, then sign in starts`() = runTest {
-        initViewModel(subscription = null)
-        FeatureFlag.setEnabled(Feature.EPISODE_CHAT_FREE_BETA, true)
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        val podcast = Podcast(uuid = "podcastUuid")
-
-        shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
-            skipItems(1)
-            shelfSharedViewModel.onEpisodeChatSignInClick()
-            assertEquals(NavigationState.StartEpisodeChatSignIn, awaitItem())
         }
     }
 

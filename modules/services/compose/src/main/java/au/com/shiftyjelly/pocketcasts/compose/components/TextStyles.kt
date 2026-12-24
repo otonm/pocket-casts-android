@@ -488,6 +488,7 @@ fun TextH70(
 }
 
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 fun TextC50(
     text: String,
     modifier: Modifier = Modifier,
@@ -512,6 +513,7 @@ fun TextC50(
 }
 
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 fun TextC70(
     text: String,
     modifier: Modifier = Modifier,

@@ -11,9 +11,6 @@ import androidx.compose.runtime.setValue
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.settings.whatsnew.WhatsNewViewModel.NavigationState
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
@@ -59,19 +56,10 @@ class WhatsNewFragment : BaseFragment() {
 
     private fun performConfirmAction(navigationState: NavigationState) {
         when (navigationState) {
-            is NavigationState.StartUpsellFlow -> startUpsellFlow(navigationState.source)
-
             is NavigationState.ForceClose -> {
                 activity?.onBackPressedDispatcher?.onBackPressed()
             }
         }
-    }
-
-    private fun startUpsellFlow(source: OnboardingUpgradeSource) {
-        val onboardingFlow = OnboardingFlow.Upsell(
-            source = source,
-        )
-        OnboardingLauncher.openOnboardingFlow(requireActivity(), onboardingFlow)
     }
 
     companion object {

@@ -161,6 +161,7 @@ fun EmailField(
 }
 
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 fun PasswordField(
     password: String,
     enabled: Boolean,

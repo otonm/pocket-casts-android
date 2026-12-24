@@ -505,7 +505,6 @@ private fun DeveloperPagePreview() {
             onOfferEligibilityChange = { _, _ -> },
             onFailProductsLoadingChange = {},
             onPurchaseOutcomeChange = {},
-            onOpenPaywallClick = {},
         ),
     )
 }

@@ -124,7 +124,7 @@ class TvDiscoverFeedLoaderTest {
         val feed = listFeed(episodes = listOf(videoEpisode()))
         whenever(listRepository.getListFeed(eq(SOURCE), any())).doReturn(feed)
 
-        val rows = loader().buildRows(discoverWith(DisplayStyle.VideoPreviewList()), isLoggedIn = true)
+        val rows = loader().buildRows(discoverWith(DisplayStyle.VideoPreviewList()))
 
         val episodes = (rows.single() as TvDiscoverRow.Episodes).episodes
         assertEquals("https://example.com/video.mp4", episodes.single().videoPreviewUrl)
@@ -136,7 +136,7 @@ class TvDiscoverFeedLoaderTest {
         val feed = listFeed(episodes = listOf(videoEpisode()))
         whenever(listRepository.getListFeed(eq(SOURCE), any())).doReturn(feed)
 
-        val rows = loader().buildRows(discoverWith(DisplayStyle.SmallList()), isLoggedIn = true)
+        val rows = loader().buildRows(discoverWith(DisplayStyle.SmallList()))
 
         val episodes = (rows.single() as TvDiscoverRow.Episodes).episodes
         assertEquals(null, episodes.single().videoPreviewUrl)
@@ -146,7 +146,7 @@ class TvDiscoverFeedLoaderTest {
     fun `a networks row is dropped because tv has nowhere to render it`() = runTest {
         stubCountry()
 
-        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.ListsList), isLoggedIn = true)
+        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.ListsList))
 
         assertEquals(emptyList<TvDiscoverRow>(), rows)
     }
@@ -156,7 +156,7 @@ class TvDiscoverFeedLoaderTest {
         stubCountry()
         stubFeedFailure()
 
-        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList, authenticated = true), isLoggedIn = true)
+        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList, authenticated = true))
 
         assertEquals(emptyList<TvDiscoverRow>(), rows)
     }
@@ -166,7 +166,7 @@ class TvDiscoverFeedLoaderTest {
         stubCountry()
         stubFeedFailure()
 
-        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList), isLoggedIn = true)
+        val rows = loader().buildRows(discoverWith(DisplayStyle.LargeList(), type = ListType.PodcastList))
 
         assertEquals(listOf(TvDiscoverRow.Failed(id = "made-for-tv", title = "Made for TV")), rows)
     }

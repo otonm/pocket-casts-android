@@ -1,14 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.player.viewmodel
 
-import androidx.compose.material.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.compose.PodcastColors
-import au.com.shiftyjelly.pocketcasts.compose.theme
-import au.com.shiftyjelly.pocketcasts.coroutines.flow.combine
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -49,6 +44,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -184,14 +180,10 @@ class BookmarksViewModel
             bookmarksFlow,
             isMultiSelectingFlow,
             selectedListFlow,
-            settings.cachedSubscription.flow,
             settings.artworkConfiguration.flow,
             bookmarkSearchResults,
-        ) { bookmarks, isMultiSelecting, selectedList, subscription, artworkConfiguration, searchResults ->
-            val isPaidUser = subscription != null
-            _uiState.value = if (!isPaidUser) {
-                UiState.Upsell(sourceView)
-            } else if (bookmarks.isEmpty()) {
+        ) { bookmarks, isMultiSelecting, selectedList, artworkConfiguration, searchResults ->
+            _uiState.value = if (bookmarks.isEmpty()) {
                 UiState.Empty(sourceView)
             } else {
                 val searchText = (_uiState.value as? UiState.Loaded)?.searchText ?: ""
@@ -431,14 +423,6 @@ class BookmarksViewModel
             val searchEnabled: Boolean = false,
             val showEpisodeTitle: Boolean = false,
         ) : UiState()
-
-        data class Upsell(val sourceView: SourceView) : UiState() {
-            internal val colors: MessageViewColors
-                get() = when (sourceView) {
-                    SourceView.PLAYER -> MessageViewColors.Player
-                    else -> MessageViewColors.Default
-                }
-        }
     }
 
     sealed class BookmarkMessage {
@@ -452,37 +436,4 @@ class BookmarksViewModel
         val podcastUuid: String,
         val podcastTitle: String,
     )
-}
-
-internal sealed class MessageViewColors {
-    @Composable
-    abstract fun backgroundColor(): Color
-
-    @Composable
-    abstract fun textColor(): Color
-
-    @Composable
-    abstract fun buttonTextColor(): Color
-
-    object Default : MessageViewColors() {
-        @Composable
-        override fun backgroundColor(): Color = MaterialTheme.theme.colors.primaryUi01Active
-
-        @Composable
-        override fun textColor(): Color = MaterialTheme.theme.colors.primaryText02
-
-        @Composable
-        override fun buttonTextColor(): Color = MaterialTheme.theme.colors.primaryInteractive01
-    }
-
-    object Player : MessageViewColors() {
-        @Composable
-        override fun backgroundColor(): Color = MaterialTheme.theme.colors.playerContrast06
-
-        @Composable
-        override fun textColor(): Color = MaterialTheme.theme.colors.playerContrast02
-
-        @Composable
-        override fun buttonTextColor(): Color = MaterialTheme.theme.colors.playerContrast01
-    }
 }

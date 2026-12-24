@@ -118,9 +118,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackNoticeInfo
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackNoticeType
 import au.com.shiftyjelly.pocketcasts.repositories.playback.Player
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptViewModel
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptPage
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptShareButton
@@ -181,7 +178,6 @@ class PlayerHeaderFragment :
         },
     )
     private val sourceView = SourceView.PLAYER
-    private var isEpisodeChatUpsellOpening = false
 
     private val activityLauncher: ActivityResultLauncher<Intent> = registerForActivityResult(BookmarkActivityContract()) { result ->
         showViewBookmarksSnackbar(result)
@@ -232,7 +228,6 @@ class PlayerHeaderFragment :
 
         val transitionData = updateTranscriptTransitionData(
             isTranscriptOpen = isTranscriptOpen,
-            isTranscriptPaywallOpen = transcriptUiState.isPaywallVisible,
         )
 
         AppTheme(theme.activeTheme) {
@@ -286,9 +281,6 @@ class PlayerHeaderFragment :
         observeShelfItemNavigationState()
         observeTranscriptPageTransition()
         observeSnackbarMessages()
-        parentFragmentManager.setFragmentResultListener(ChatFragment.SIGN_IN_RESULT_KEY, viewLifecycleOwner) { _, _ ->
-            shelfSharedViewModel.onEpisodeChatSignInClick()
-        }
     }
 
     private fun observeNavigationState() {
@@ -359,11 +351,6 @@ class PlayerHeaderFragment :
                             (activity as? FragmentHostListener)?.openPodcastPage(navigationState.podcast.uuid, SourceView.PLAYER.key)
                         }
 
-                        is NavigationState.ShowCloudFiles -> {
-                            (activity as FragmentHostListener).closePlayer()
-                            (activity as? FragmentHostListener)?.openCloudFiles()
-                        }
-
                         is NavigationState.ShowMarkAsPlayedConfirmation -> {
                             context?.let {
                                 ConfirmationDialog()
@@ -415,8 +402,6 @@ class PlayerHeaderFragment :
                             }
                         }
 
-                        is NavigationState.StartUpsellFlow -> startUpsellFlow(navigationState.source)
-
                         is NavigationState.AddEpisodeToPlaylist -> {
                             if (parentFragmentManager.findFragmentByTag("add-to-playlist") == null) {
                                 val fragment = addToPlaylistFragmentFactory.create(
@@ -430,10 +415,6 @@ class PlayerHeaderFragment :
                         }
 
                         is NavigationState.ShowEpisodeChat -> showEpisodeChat(navigationState)
-
-                        NavigationState.StartEpisodeChatSignIn -> {
-                            OnboardingLauncher.openOnboardingFlow(requireActivity(), OnboardingFlow.EpisodeChatSignIn)
-                        }
                     }
                 }
             }
@@ -487,23 +468,11 @@ class PlayerHeaderFragment :
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        isEpisodeChatUpsellOpening = false
-    }
-
     private fun isMoreActionsOpen() = childFragmentManager.findFragmentByTag(MORE_ACTIONS_TAG) != null
 
     override fun onShowNotesClick(episodeUuid: String) {
         val fragment = NotesFragment.newInstance(episodeUuid)
         openBottomSheet(fragment)
-    }
-
-    private fun startUpsellFlow(source: OnboardingUpgradeSource) {
-        val onboardingFlow = OnboardingFlow.Upsell(
-            source = source,
-        )
-        OnboardingLauncher.openOnboardingFlow(requireActivity(), onboardingFlow)
     }
 
     private fun showEpisodeChat(navigationState: NavigationState.ShowEpisodeChat) {
@@ -523,9 +492,6 @@ class PlayerHeaderFragment :
                     requiresSignIn = access is EpisodeChatAccess.SignIn,
                 ).show(parentFragmentManager, "episode_chat")
             }
-        } else if (!isEpisodeChatUpsellOpening) {
-            isEpisodeChatUpsellOpening = true
-            startUpsellFlow(OnboardingUpgradeSource.EPISODE_CHAT)
         }
     }
 
@@ -1036,7 +1002,6 @@ class PlayerHeaderFragment :
                 fingerprintTimingManager = transcriptViewModel.fingerprintTimingManager,
                 playbackManager = transcriptViewModel.playbackManager,
                 toolbarPadding = PaddingValues(horizontal = 16.dp),
-                paywallPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 transcriptPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = navigationBarPadding + if (isPortraitPlayer) 96.dp else 16.dp),
                 onClickClose = {
                     transcriptViewModel.hideSearch()
@@ -1050,9 +1015,6 @@ class PlayerHeaderFragment :
                 onShowSearchBar = transcriptViewModel::openSearch,
                 onHideSearchBar = transcriptViewModel::hideSearch,
                 isBackHandlerEnabled = isPlayerOpen,
-                onClickSubscribe = {
-                    OnboardingLauncher.openOnboardingFlow(requireActivity(), OnboardingFlow.Upsell(OnboardingUpgradeSource.GENERATED_TRANSCRIPTS))
-                },
                 toolbarTrailingContent = { toolbarColors ->
                     if (state.isTextTranscriptLoaded) {
                         TranscriptShareButton(
@@ -1216,7 +1178,6 @@ class PlayerHeaderFragment :
     @Composable
     private fun updateTranscriptTransitionData(
         isTranscriptOpen: Boolean,
-        isTranscriptPaywallOpen: Boolean,
     ): TranscriptTransitionData {
         val controlsOffsetValue = LocalDensity.current.run { 64.dp.roundToPx() }
 
@@ -1231,7 +1192,7 @@ class PlayerHeaderFragment :
         val seekbarOffset = transition.animateIntOffset { showTranscript ->
             if (showTranscript) IntOffset(x = 0, y = controlsOffsetValue) else IntOffset.Zero
         }
-        val showPlayerControls = rememberUpdatedState(if (transcriptOpenState.value) !isTranscriptPaywallOpen else true)
+        val showPlayerControls = rememberUpdatedState(true)
 
         return remember(transition, transcriptOpenState, showPlayerControls) {
             TranscriptTransitionData(

@@ -28,7 +28,6 @@ import au.com.shiftyjelly.pocketcasts.ui.theme.Theme.ThemeType
 @Composable
 fun AdReportContent(
     colors: AdColors.ReportSheet,
-    onClickRemoveAds: () -> Unit,
     onReportAd: (AdReportReason) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -60,7 +59,6 @@ fun AdReportContent(
             } else {
                 AdDecisionsColumn(
                     colors = colors,
-                    onClickRemoveAds = onClickRemoveAds,
                     onClickReportAd = { isInReportMode = true },
                 )
             }
@@ -82,7 +80,6 @@ private fun AdReportContentPreview() {
             )
             AdReportContent(
                 colors = rememberAdColors().reportSheet,
-                onClickRemoveAds = {},
                 onReportAd = {},
             )
         }

@@ -127,10 +127,8 @@ dependencies {
     implementation(libs.credentials.google.play)
     implementation(libs.google.identity)
 
-    implementation(projects.modules.features.account)
     implementation(projects.modules.features.player)
     implementation(projects.modules.features.podcasts)
-    implementation(projects.modules.features.profile)
     implementation(projects.modules.features.search)
     implementation(projects.modules.features.settings)
     implementation(projects.modules.features.shared)

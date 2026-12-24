@@ -24,7 +24,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.Discover
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverEpisode
@@ -80,9 +79,6 @@ class TvHomeViewModelTest {
             Result.success((invocation.mock as ListRepository).getListFeed(invocation.getArgument(0), invocation.getArgument(1)))
         }
     }
-    private val syncManager = mock<SyncManager> {
-        on { isLoggedInObservable } doReturn BehaviorRelay.createDefault(false)
-    }
     private val podcastDao = mock<PodcastDao> {
         on { findAllIn(any()) }.thenReturn(emptyList())
     }
@@ -119,8 +115,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `all rows load in feed order`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "featured",
@@ -182,35 +177,8 @@ class TvHomeViewModelTest {
     }
 
     @Test
-    fun `authenticated rows are excluded when signed out`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
-            discover(
-                row(
-                    id = "recommendations_user",
-                    title = "Row For You",
-                    source = "https://lists/user.json",
-                    authenticated = true,
-                ),
-                row(id = "trending", title = "Row Trending", source = "https://lists/trending.json"),
-            ),
-        )
-        whenever(listRepository.getListFeed(eq("https://lists/trending.json"), any()))
-            .thenReturn(podcastFeed("podcast-trending"))
-
-        val viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            val state = awaitItem() as TvHomeUiState.Ready
-            assertEquals(listOf("trending"), state.rows.map { it.id })
-        }
-        verify(listRepository, never()).getListFeed(eq("https://lists/user.json"), any())
-    }
-
-    @Test
     fun `rows without a source are dropped`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(id = "up-next-placeholder", title = "Up Next", source = ""),
                 row(id = "trending", title = "Row Trending", source = "https://lists/trending.json"),
@@ -229,8 +197,7 @@ class TvHomeViewModelTest {
     }
 
     @Test
-    fun `authenticated rows load when signed in`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
+    fun `authenticated rows are loaded`() = runTest {
         whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
@@ -257,8 +224,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `sponsored row marks its podcasts as sponsored`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "sponsored-id",
@@ -283,8 +249,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `rows that fail to load are dropped`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(id = "featured", title = "Row Featured", source = "https://lists/featured.json"),
                 row(id = "empty-id", title = "Row Empty", source = "https://lists/empty.json"),
@@ -306,8 +271,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `category sponsor rows are excluded`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "category-ad",
@@ -333,10 +297,8 @@ class TvHomeViewModelTest {
 
     @Test
     fun `banner rows are parsed from the feed even without a source`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
-                bannerRow(id = "create_account"),
                 bannerRow(id = "discover_more"),
                 row(id = "trending", title = "Row Trending", source = "https://lists/trending.json"),
             ),
@@ -348,16 +310,14 @@ class TvHomeViewModelTest {
 
         viewModel.uiState.test {
             val state = awaitItem() as TvHomeUiState.Ready
-            assertEquals(listOf("create_account", "discover_more", "trending"), state.rows.map { it.id })
-            assertEquals(TvDiscoverBanner.CreateAccount, (state.rows[0] as TvDiscoverRow.Banner).banner)
-            assertEquals(TvDiscoverBanner.DiscoverMore, (state.rows[1] as TvDiscoverRow.Banner).banner)
+            assertEquals(listOf("discover_more", "trending"), state.rows.map { it.id })
+            assertEquals(TvDiscoverBanner.DiscoverMore, (state.rows[0] as TvDiscoverRow.Banner).banner)
         }
     }
 
     @Test
     fun `banner rows with an unknown id are dropped`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 bannerRow(id = "mystery_banner"),
                 row(id = "trending", title = "Row Trending", source = "https://lists/trending.json"),
@@ -376,8 +336,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `category rows load their pills with region resolved sources`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "categories",
@@ -412,8 +371,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `category rows are dropped when their pills fail to load`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "categories",
@@ -440,7 +398,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `categoryPodcasts maps the list feed podcasts`() = runTest {
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(listRepository.getListFeed(eq("https://category/us.json"), any()))
             .thenReturn(podcastFeed("podcast-1", "podcast-2"))
 
@@ -451,7 +409,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `categoryPodcasts throws when the feed cannot be loaded`() = runTest {
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(listRepository.getListFeed(eq("https://category/us.json"), any())).thenReturn(null)
 
         val result = runCatching { createViewModel().categoryPodcasts(categoryId = 7, source = "https://category/us.json") }
@@ -461,7 +419,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `categoryPodcasts merges sponsored ads at a fixed position`() = runTest {
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "category-ad",
@@ -486,7 +444,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `categoryPodcasts appends the sponsored ad when the category is short`() = runTest {
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "category-ad",
@@ -510,8 +468,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `sponsored single-podcast row uses the recommends title`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "sponsored-id",
@@ -535,8 +492,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `sponsored podcasts are injected at their feed positions`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "trending",
@@ -563,8 +519,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `sponsored podcast already present in the row is not duplicated`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(
                     id = "trending",
@@ -592,8 +547,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `rows with duplicate ids are deduplicated`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(id = "trending", title = "Row Trending", source = "https://lists/trending.json"),
                 row(id = "trending", title = "Row Trending Again", source = "https://lists/trending-2.json"),
@@ -614,8 +568,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `rows not available in the current region are excluded`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(id = "featured", title = "Row Featured", source = "https://lists/featured.json"),
                 row(
@@ -640,8 +593,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `list feed title is preferred over row title`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(id = "featured", title = "Row Featured", source = "https://lists/featured.json"),
                 row(id = "trending", title = "Row Trending", source = "https://lists/trending.json"),
@@ -662,8 +614,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `feed subtitle is prefixed to the feed title`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(row(id = "rnz", title = "Row RNZ", source = "https://lists/rnz.json")),
         )
         whenever(listRepository.getListFeed(eq("https://lists/rnz.json"), any()))
@@ -681,8 +632,7 @@ class TvHomeViewModelTest {
     fun `feed title and subtitle are localised`() = runTest {
         whenever(resources.getString(LR.string.discover_featured)).thenReturn("Localised featured")
         whenever(resources.getString(LR.string.discover_trending)).thenReturn("Localised trending")
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(row(id = "featured", title = "Row Featured", source = "https://lists/featured.json")),
         )
         whenever(listRepository.getListFeed(eq("https://lists/featured.json"), any()))
@@ -698,8 +648,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `feed failure shows error state and retry reloads`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false))
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true))
             .thenThrow(RuntimeException("Network error"))
             .thenReturn(discover(row(id = "trending", title = "Row Trending", source = "https://lists/trending.json")))
         whenever(listRepository.getListFeed(eq("https://lists/trending.json"), any()))
@@ -720,8 +669,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `feed failure keeps local rows on screen`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenThrow(RuntimeException("Network error"))
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenThrow(RuntimeException("Network error"))
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
             listOf(episode(uuid = "episode-1", podcastUuid = "podcast-1")),
         )
@@ -737,9 +685,8 @@ class TvHomeViewModelTest {
     }
 
     @Test
-    fun `keep listening row shows first up next episode even when signed out`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
+    fun `keep listening row shows first up next episode`() = runTest {
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
             listOf(
                 episode(uuid = "episode-1", podcastUuid = "podcast-1"),
@@ -764,8 +711,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `uploaded files in up next show in keep listening`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
             listOf(
                 UserEpisode(uuid = "user-file", publishedDate = Date()),
@@ -788,8 +734,7 @@ class TvHomeViewModelTest {
     }
 
     @Test
-    fun `signed in user sees keep listening, up next and new releases rows before discover rows`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
+    fun `keep listening, up next and new releases rows appear before discover rows`() = runTest {
         whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(row(id = "trending", title = "Row Trending", source = "https://lists/trending.json")),
         )
@@ -835,7 +780,6 @@ class TvHomeViewModelTest {
 
     @Test
     fun `up next row is hidden when only one episode is queued beyond the current one`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
             listOf(
@@ -854,8 +798,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `keep listening row is hidden after playback starts in the session`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
             listOf(episode(uuid = "episode-1", podcastUuid = "podcast-1")),
         )
@@ -880,8 +823,7 @@ class TvHomeViewModelTest {
     fun `an up next queue change rebuilds the local rows`() = runTest {
         val changes = PublishRelay.create<UpNextQueue.State>()
         whenever(upNextQueue.changesObservable).thenReturn(changes)
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(emptyList())
 
         val viewModel = createViewModel()
@@ -902,29 +844,9 @@ class TvHomeViewModelTest {
     }
 
     @Test
-    fun `up next and new releases rows are hidden when signed out`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
-        whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
-            listOf(
-                episode(uuid = "episode-1", podcastUuid = "podcast-1"),
-                episode(uuid = "episode-2", podcastUuid = "podcast-1"),
-            ),
-        )
-
-        val viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            val state = awaitItem() as TvHomeUiState.Ready
-            assertEquals(listOf(TvHomeViewModel.KEEP_LISTENING_ROW_ID), state.rows.map { it.id })
-        }
-    }
-
-    @Test
     fun `discover feed falls back to a default region when the country cannot be resolved`() = runTest {
         whenever(discoverCountryCode.value).thenReturn("zz")
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             Discover(
                 layout = listOf(row(id = "trending", title = "Row Trending", source = "https://lists/trending.json")),
                 regions = mapOf("us" to DiscoverRegion(name = "United States", flag = "flag", code = "us")),
@@ -946,8 +868,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `a discover row whose feed fails to load becomes a failed row instead of being dropped`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(row(id = "trending", title = "Row Trending", source = "https://lists/trending.json")),
         )
         whenever(listRepository.getListFeedResult(eq("https://lists/trending.json"), any()))
@@ -963,8 +884,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `retrying a failed discover row reloads it`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(row(id = "trending", title = "Row Trending", source = "https://lists/trending.json")),
         )
         whenever(listRepository.getListFeedResult(eq("https://lists/trending.json"), any()))
@@ -986,8 +906,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `repeated playback updates for the same episode rebuild local rows only once`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(upNextDao.getUpNextBaseEpisodes(any())).thenReturn(
             listOf(episode(uuid = "episode-1", podcastUuid = "podcast-1")),
         )
@@ -1010,8 +929,7 @@ class TvHomeViewModelTest {
 
     @Test
     fun `a failed row does not shadow a populated row with the same id`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(
             discover(
                 row(id = "trending", title = "Row Trending", source = "https://lists/trending.json"),
                 row(id = "trending", title = "Row Trending Again", source = "https://lists/trending-2.json"),
@@ -1212,7 +1130,6 @@ class TvHomeViewModelTest {
         playlistManager = playlistManager,
         podcastDao = podcastDao,
         upNextDao = upNextDao,
-        syncManager = syncManager,
         episodeManager = episodeManager,
         podcastManager = podcastManager,
         playbackManager = playbackManager,

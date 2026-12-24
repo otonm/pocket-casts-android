@@ -21,7 +21,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.shownotes.ShowNotesManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
@@ -324,7 +323,7 @@ class ShelfSharedViewModel @Inject constructor(
         viewModelScope.launch {
             podcast?.let {
                 _navigationState.emit(NavigationState.ShowPodcast(podcast))
-            } ?: _navigationState.emit(NavigationState.ShowCloudFiles)
+            }
         }
     }
 
@@ -361,19 +360,12 @@ class ShelfSharedViewModel @Inject constructor(
         overflowMenuOpenState.value = isOpen
     }
 
-    fun onAddBookmarkClick(
-        onboardingUpgradeSource: OnboardingUpgradeSource,
-    ) {
+    fun onAddBookmarkClick() {
         if (FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS)) {
             settings.showSmartBookmarksTooltip.set(false, updateModifiedAt = false)
         }
         viewModelScope.launch {
-            val isPaidUser = settings.cachedSubscription.value != null
-            if (isPaidUser) {
-                _navigationState.emit(NavigationState.ShowAddBookmark)
-            } else {
-                _navigationState.emit(NavigationState.StartUpsellFlow(onboardingUpgradeSource))
-            }
+            _navigationState.emit(NavigationState.ShowAddBookmark)
         }
     }
 
@@ -453,10 +445,6 @@ class ShelfSharedViewModel @Inject constructor(
         }
     }
 
-    fun onEpisodeChatSignInClick() {
-        viewModelScope.launch { _navigationState.emit(NavigationState.StartEpisodeChatSignIn) }
-    }
-
     fun onMoreClick() {
         if (uiState.value.isSmartBookmarksPromoActive) {
             dismissBookmarkTooltip()
@@ -516,7 +504,6 @@ class ShelfSharedViewModel @Inject constructor(
         data class ShowShareDialog(val podcast: Podcast, val episode: PodcastEpisode) : NavigationState
 
         data class ShowPodcast(val podcast: Podcast) : NavigationState
-        data object ShowCloudFiles : NavigationState
         data class ShowMarkAsPlayedConfirmation(
             val episode: BaseEpisode,
             val onMarkAsPlayedConfirmed: (episode: BaseEpisode) -> Unit,
@@ -536,14 +523,12 @@ class ShelfSharedViewModel @Inject constructor(
         data object ShowMoreActions : NavigationState
         data object ShowStreamingWarningDialog : NavigationState
         data object ShowAddBookmark : NavigationState
-        data class StartUpsellFlow(val source: OnboardingUpgradeSource) : NavigationState
         data class AddEpisodeToPlaylist(val episodeUuid: String, val podcastUuid: String) : NavigationState
         data class ShowEpisodeChat(
             val podcast: Podcast,
             val episode: PodcastEpisode,
             val access: EpisodeChatAccess,
         ) : NavigationState
-        data object StartEpisodeChatSignIn : NavigationState
     }
 
     sealed interface SnackbarMessage {

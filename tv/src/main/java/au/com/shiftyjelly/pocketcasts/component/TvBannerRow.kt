@@ -145,49 +145,28 @@ private fun BannerActionPill(banner: TvDiscoverBanner, isFocused: Boolean) {
 }
 
 @DrawableRes
-private fun TvDiscoverBanner.artwork(): Int = when (this) {
-    TvDiscoverBanner.CreateAccount -> IR.drawable.tv_banner_create_account
-    TvDiscoverBanner.DiscoverMore -> IR.drawable.tv_banner_discover_more
-}
+private fun TvDiscoverBanner.artwork(): Int = IR.drawable.tv_banner_discover_more
 
 private val TvDiscoverBanner.artworkHeight: Dp
-    get() = when (this) {
-        TvDiscoverBanner.CreateAccount -> 184.dp
-        TvDiscoverBanner.DiscoverMore -> 153.dp
-    }
+    get() = 153.dp
 
 private val TvDiscoverBanner.artworkPadding: PaddingValues
-    get() = when (this) {
-        TvDiscoverBanner.CreateAccount -> PaddingValues(top = 26.dp, end = 28.dp)
-        TvDiscoverBanner.DiscoverMore -> PaddingValues()
-    }
+    get() = PaddingValues()
 
 private val TvDiscoverBanner.contentWidthFraction: Float
-    get() = when (this) {
-        TvDiscoverBanner.CreateAccount -> 0.78f
-        TvDiscoverBanner.DiscoverMore -> 0.82f
-    }
+    get() = 0.82f
 
 private val TvDiscoverBanner.hasArtworkMask: Boolean
     get() = this == TvDiscoverBanner.DiscoverMore
 
 @Composable
-private fun TvDiscoverBanner.title(): String = when (this) {
-    TvDiscoverBanner.CreateAccount -> stringResource(LR.string.tv_banner_create_account_title)
-    TvDiscoverBanner.DiscoverMore -> stringResource(LR.string.tv_banner_discover_more_title)
-}
+private fun TvDiscoverBanner.title(): String = stringResource(LR.string.tv_banner_discover_more_title)
 
 @Composable
-private fun TvDiscoverBanner.subtitle(): String = when (this) {
-    TvDiscoverBanner.CreateAccount -> stringResource(LR.string.tv_banner_create_account_subtitle)
-    TvDiscoverBanner.DiscoverMore -> stringResource(LR.string.tv_banner_discover_more_subtitle)
-}
+private fun TvDiscoverBanner.subtitle(): String = stringResource(LR.string.tv_banner_discover_more_subtitle)
 
 @Composable
-private fun TvDiscoverBanner.actionTitle(): String = when (this) {
-    TvDiscoverBanner.CreateAccount -> stringResource(LR.string.tv_banner_create_account_action_title)
-    TvDiscoverBanner.DiscoverMore -> stringResource(LR.string.tv_banner_discover_more_action_title)
-}
+private fun TvDiscoverBanner.actionTitle(): String = stringResource(LR.string.tv_banner_discover_more_action_title)
 
 @Preview(device = Devices.TV_1080p)
 @Composable
@@ -199,7 +178,6 @@ private fun TvBannerRowPreview() {
                 .background(MaterialTheme.tvColors.backgroundSunken)
                 .padding(36.dp),
         ) {
-            TvBannerRow(banner = TvDiscoverBanner.CreateAccount, onClick = {})
             TvBannerRow(banner = TvDiscoverBanner.DiscoverMore, onClick = {})
         }
     }

@@ -23,9 +23,4 @@
         android:icon="@drawable/ic_upnext_tab"
         android:title="@string/up_next" />
 
-    <item
-        android:id="@+id/navigation_profile"
-        android:icon="@drawable/ic_profile"
-        android:title="@string/profile" />
-
 </menu>

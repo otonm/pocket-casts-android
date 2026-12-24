@@ -4,20 +4,23 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.AppCompatImageButton
 import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentContainerView
-import au.com.shiftyjelly.pocketcasts.account.CarHeaderView
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeColor
+import au.com.shiftyjelly.pocketcasts.ui.extensions.getThemeDrawable
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import dagger.hilt.android.AndroidEntryPoint
 import kotlin.time.Duration
 import au.com.shiftyjelly.pocketcasts.images.R as IR
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
 import au.com.shiftyjelly.pocketcasts.ui.R as UR
 
 @AndroidEntryPoint
@@ -27,12 +30,20 @@ class AutomotiveSettingsActivity :
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val header = CarHeaderView(this)
+        val backButton = AppCompatImageButton(this).apply {
+            setImageResource(IR.drawable.ic_arrow_back)
+            setBackgroundResource(getThemeDrawable(androidx.appcompat.R.attr.actionBarItemBackground))
+            contentDescription = getString(LR.string.cancel)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val pad = (20 * resources.displayMetrics.density + 0.5f).toInt()
+            setPadding(pad, pad, pad, pad)
+            setOnClickListener { handleBackPressed() }
+        }
         setContentView(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(getThemeColor(UR.attr.primary_ui_04))
-                addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                addView(backButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
                 addView(FragmentContainerView(context).apply { id = R.id.frameMain }, LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             },
         )
@@ -41,9 +52,6 @@ class AutomotiveSettingsActivity :
             val settingsFragment = AutomotiveSettingsFragment()
             supportFragmentManager.beginTransaction().replace(R.id.frameMain, settingsFragment).commitNowAllowingStateLoss()
         }
-
-        header.closeButton.setImageResource(IR.drawable.ic_arrow_back)
-        header.closeButton.setOnClickListener { handleBackPressed() }
     }
 
     override fun setSupportActionBar(toolbar: Toolbar?) {
@@ -121,9 +129,6 @@ class AutomotiveSettingsActivity :
     override fun closeFiltersToRoot() {
     }
 
-    override fun closeProfileToRoot() {
-    }
-
     override fun openCreatePlaylist() {
     }
 
@@ -138,17 +143,11 @@ class AutomotiveSettingsActivity :
     override fun openNetworkPage(listId: String, title: String?, sourceView: SourceView?) {
     }
 
-    override fun openCloudFiles() {
-    }
-
     override fun snackBarView(): View {
         return findViewById(android.R.id.content)
     }
 
     override fun setFullScreenDarkOverlayViewVisibility(visible: Boolean) {
-    }
-
-    override fun showAccountUpgradeNow(autoSelectPlus: Boolean) {
     }
 
     override fun updateStatusBar() {

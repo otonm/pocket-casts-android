@@ -38,7 +38,6 @@ import au.com.shiftyjelly.pocketcasts.player.viewmodel.PlayerViewModel
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfViewModel
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import com.google.android.gms.cast.framework.CastButtonFactory
 import kotlinx.coroutines.delay
@@ -124,9 +123,7 @@ fun ShelfBottomSheetPage(
                         )
                     }
 
-                    ShelfItem.Bookmark -> shelfSharedViewModel.onAddBookmarkClick(
-                        OnboardingUpgradeSource.BOOKMARKS_SHELF_ACTION,
-                    )
+                    ShelfItem.Bookmark -> shelfSharedViewModel.onAddBookmarkClick()
 
                     ShelfItem.Download -> {
                         playerViewModel.handleDownloadClickFromPlaybackActions(
