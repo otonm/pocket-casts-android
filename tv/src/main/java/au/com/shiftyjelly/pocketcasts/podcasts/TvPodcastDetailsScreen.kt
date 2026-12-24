@@ -21,13 +21,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,8 +66,6 @@ import au.com.shiftyjelly.pocketcasts.localization.helper.RelativeDateFormatter
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodesSortType
-import au.com.shiftyjelly.pocketcasts.onboarding.createaccount.TvCreateAccountModal
-import au.com.shiftyjelly.pocketcasts.onboarding.signin.TvSignInUiState
 import au.com.shiftyjelly.pocketcasts.repositories.images.PodcastImage
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.TvDetailsArtworkSize
@@ -78,8 +73,6 @@ import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
 import java.util.Date
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
@@ -104,11 +97,7 @@ fun TvPodcastDetailsScreen(
 
     TvPodcastDetailsContent(
         uiState = uiState,
-        accountAuthState = viewModel.accountAuthState,
         onToggleSubscribe = viewModel::toggleSubscribe,
-        onStartAccountAuth = viewModel::startAccountAuth,
-        onStopAccountAuth = viewModel::stopAccountAuth,
-        onRetryAccountAuth = viewModel::retryAccountAuth,
         onChangeSortType = viewModel::changeSortType,
         onToggleArchiveFilter = viewModel::toggleArchiveFilter,
         onPlayEpisode = { episode ->
@@ -122,11 +111,7 @@ fun TvPodcastDetailsScreen(
 @Composable
 private fun TvPodcastDetailsContent(
     uiState: TvPodcastDetailsUiState,
-    accountAuthState: StateFlow<TvSignInUiState>,
     onToggleSubscribe: () -> Unit,
-    onStartAccountAuth: () -> Unit,
-    onStopAccountAuth: () -> Unit,
-    onRetryAccountAuth: () -> Unit,
     onChangeSortType: (EpisodesSortType) -> Unit,
     onToggleArchiveFilter: () -> Unit,
     onPlayEpisode: (PodcastEpisode) -> Unit,
@@ -141,7 +126,6 @@ private fun TvPodcastDetailsContent(
             is TvPodcastDetailsUiState.Loaded -> {
                 val followFocusRequester = remember { FocusRequester() }
                 var isShowingInfoModal by remember { mutableStateOf(false) }
-                var isShowingAccountModal by rememberSaveable { mutableStateOf(false) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     TvArtworkImage(
                         model = PodcastImage.getMediumArtworkUrl(uiState.podcast.uuid),
@@ -162,13 +146,7 @@ private fun TvPodcastDetailsContent(
                     PodcastInfo(
                         podcast = uiState.podcast,
                         followFocusRequester = followFocusRequester,
-                        onFollow = {
-                            if (uiState.isLoggedIn || uiState.podcast.isSubscribed) {
-                                onToggleSubscribe()
-                            } else {
-                                isShowingAccountModal = true
-                            }
-                        },
+                        onFollow = onToggleSubscribe,
                         onMoreInfo = {
                             isShowingInfoModal = true
                         },
@@ -198,25 +176,6 @@ private fun TvPodcastDetailsContent(
                     TvPodcastInfoModal(
                         podcast = uiState.podcast,
                         onDismissRequest = { isShowingInfoModal = false },
-                    )
-                }
-                if (isShowingAccountModal) {
-                    val authState by accountAuthState.collectAsStateWithLifecycle()
-                    val currentOnStartAccountAuth by rememberUpdatedState(onStartAccountAuth)
-                    val currentOnStopAccountAuth by rememberUpdatedState(onStopAccountAuth)
-                    DisposableEffect(Unit) {
-                        currentOnStartAccountAuth()
-                        onDispose { currentOnStopAccountAuth() }
-                    }
-                    LaunchedEffect(authState) {
-                        if (authState is TvSignInUiState.Complete) {
-                            isShowingAccountModal = false
-                        }
-                    }
-                    TvCreateAccountModal(
-                        uiState = authState,
-                        onRetry = onRetryAccountAuth,
-                        onDismissRequest = { isShowingAccountModal = false },
                     )
                 }
             }
@@ -490,13 +449,8 @@ private fun TvPodcastDetailsContentPreview(
                 episodes = episodes,
                 archivedEpisodeCount = 0,
                 isShowingArchived = false,
-                isLoggedIn = true,
             ),
-            accountAuthState = MutableStateFlow(TvSignInUiState.Loading),
             onToggleSubscribe = {},
-            onStartAccountAuth = {},
-            onStopAccountAuth = {},
-            onRetryAccountAuth = {},
             onChangeSortType = {},
             onToggleArchiveFilter = {},
             onPlayEpisode = {},

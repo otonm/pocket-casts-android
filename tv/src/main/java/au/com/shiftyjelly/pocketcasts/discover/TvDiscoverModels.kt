@@ -59,7 +59,6 @@ enum class TvProgressCardStyle {
 }
 
 enum class TvDiscoverBanner(val id: String) {
-    CreateAccount("create_account"),
     DiscoverMore("discover_more"),
     ;
 

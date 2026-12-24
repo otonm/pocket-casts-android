@@ -29,23 +29,14 @@ import au.com.shiftyjelly.pocketcasts.repositories.R
 import au.com.shiftyjelly.pocketcasts.repositories.download.AutoDownloadEpisodeProvider
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadType
-import au.com.shiftyjelly.pocketcasts.repositories.file.FileStorage
 import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationOpenReceiverActivity
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.ratings.RatingsManager
-import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.NotificationBroadcastReceiver
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.data.DataSyncProcess
-import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.servers.RefreshResponse
 import au.com.shiftyjelly.pocketcasts.servers.ServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.exception.RefreshTokenExpiredException
@@ -81,11 +72,6 @@ class RefreshPodcastsThread(
     interface RefreshPodcastsThreadEntryPoint {
         fun serviceManager(): ServiceManager
         fun podcastManager(): PodcastManager
-        fun statsManager(): StatsManager
-        fun fileStorage(): FileStorage
-        fun userEpisodeManager(): UserEpisodeManager
-        fun subscriptionManager(): SubscriptionManager
-        fun folderManager(): FolderManager
         fun settings(): Settings
         fun playbackManager(): PlaybackManager
         fun episodeManager(): EpisodeManager
@@ -93,9 +79,6 @@ class RefreshPodcastsThread(
         fun downloadQueue(): DownloadQueue
         fun notificationHelper(): NotificationHelper
         fun userManager(): UserManager
-        fun syncManager(): SyncManager
-        fun ratingsManager(): RatingsManager
-        fun whatsNewManager(): WhatsNewManager
         fun appDatabase(): AppDatabase
     }
 
@@ -207,8 +190,6 @@ class RefreshPodcastsThread(
         val notificationLastSeen = getNotificationLastSeen(entryPoint.settings())
         val addedEpisodes = updatePodcasts(result)
 
-        val syncRefreshState = sync()
-
         addNewEpisodesToUpNext(addedEpisodes.episodesToAddToUpNext)
 
         if (!emptyResponse) {
@@ -239,47 +220,7 @@ class RefreshPodcastsThread(
         }
         LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Refresh - auto download check - $autoDownloadDuration")
 
-        if (syncRefreshState is RefreshState.Failed) {
-            settings.setRefreshState(syncRefreshState)
-        } else {
-            settings.setRefreshState(RefreshState.Success(Date(System.currentTimeMillis())))
-        }
-    }
-
-    private fun sync(): RefreshState {
-        val entryPoint = getEntryPoint()
-        val userManager = entryPoint.userManager()
-        val playbackManager = entryPoint.playbackManager()
-
-        val process = DataSyncProcess(
-            syncManager = entryPoint.syncManager(),
-            podcastManager = entryPoint.podcastManager(),
-            episodeManager = entryPoint.episodeManager(),
-            userEpisodeManager = entryPoint.userEpisodeManager(),
-            folderManager = entryPoint.folderManager(),
-            playbackManager = entryPoint.playbackManager(),
-            statsManager = entryPoint.statsManager(),
-            subscriptionManager = entryPoint.subscriptionManager(),
-            ratingsManager = entryPoint.ratingsManager(),
-            whatsNewManager = entryPoint.whatsNewManager(),
-            appDatabase = entryPoint.appDatabase(),
-            settings = entryPoint.settings(),
-            fileStorage = entryPoint.fileStorage(),
-            context = context,
-        )
-        val result = runBlocking {
-            process.sync()
-        }
-        return result
-            .onFailure { error ->
-                if (error is RefreshTokenExpiredException) {
-                    userManager.signOut(playbackManager, wasInitiatedByUser = false)
-                }
-            }
-            .map { RefreshState.Success(Date()) }
-            .getOrElse { error ->
-                RefreshState.Failed("Sync threw an error: ${error.message}")
-            }
+        settings.setRefreshState(RefreshState.Success(Date(System.currentTimeMillis())))
     }
 
     private fun refreshFailedOrCancelled(message: String) {

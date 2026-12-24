@@ -37,9 +37,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageReques
 import au.com.shiftyjelly.pocketcasts.repositories.images.loadInto
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.ui.extensions.themed
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
@@ -96,7 +93,6 @@ class UpNextAdapter(
             notifyDataSetChanged()
         }
 
-    private var isSignedInAsPaidUser: Boolean = false
     private var isUpNextNotEmpty: Boolean = false
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -190,10 +186,6 @@ class UpNextAdapter(
         (holder as? UpNextEpisodeViewHolder)?.unbind()
     }
 
-    fun updateUserSignInState(isSignedInAsPaidUser: Boolean) {
-        this.isSignedInAsPaidUser = isSignedInAsPaidUser
-    }
-
     fun updateUpNextEmptyState(isUpNextNotEmpty: Boolean) {
         this.isUpNextNotEmpty = isUpNextNotEmpty
     }
@@ -240,21 +232,14 @@ class UpNextAdapter(
                 shuffle.updateShuffleButton()
 
                 shuffle.setOnClickListener {
-                    if (isSignedInAsPaidUser) {
-                        val newValue = !settings.upNextShuffle.value
-                        if (newValue) {
-                            (root.context.getActivity() as? FragmentHostListener)?.snackBarView()?.let { snackBarView ->
-                                Snackbar.make(snackBarView, root.resources.getString(LR.string.up_next_shuffle_enable_confirmation_message), Snackbar.LENGTH_LONG).show()
-                            }
+                    val newValue = !settings.upNextShuffle.value
+                    if (newValue) {
+                        (root.context.getActivity() as? FragmentHostListener)?.snackBarView()?.let { snackBarView ->
+                            Snackbar.make(snackBarView, root.resources.getString(LR.string.up_next_shuffle_enable_confirmation_message), Snackbar.LENGTH_LONG).show()
                         }
-
-                        settings.upNextShuffle.set(newValue, updateModifiedAt = false)
-                    } else {
-                        OnboardingLauncher.openOnboardingFlow(
-                            requireNotNull(root.context.getActivity()),
-                            OnboardingFlow.Upsell(OnboardingUpgradeSource.UP_NEXT_SHUFFLE),
-                        )
                     }
+
+                    settings.upNextShuffle.set(newValue, updateModifiedAt = false)
 
                     shuffle.updateShuffleButton()
                 }
@@ -266,7 +251,6 @@ class UpNextAdapter(
         private fun ImageButton.updateShuffleButton() {
             this.setImageResource(
                 when {
-                    !isSignedInAsPaidUser -> IR.drawable.shuffle_plus_feature_icon
                     settings.upNextShuffle.value -> IR.drawable.shuffle_enabled
                     else -> IR.drawable.shuffle
                 },
@@ -274,19 +258,16 @@ class UpNextAdapter(
 
             this.contentDescription = context.getString(
                 when {
-                    isSignedInAsPaidUser -> LR.string.up_next_shuffle_button_content_description
                     settings.upNextShuffle.value -> LR.string.up_next_shuffle_disable_button_content_description
                     else -> LR.string.up_next_shuffle_button_content_description
                 },
             )
 
-            if (isSignedInAsPaidUser) {
-                this.setImageTintList(
-                    ColorStateList.valueOf(
-                        if (settings.upNextShuffle.value) ThemeColor.primaryIcon01(theme) else ThemeColor.primaryIcon02(theme),
-                    ),
-                )
-            }
+            this.setImageTintList(
+                ColorStateList.valueOf(
+                    if (settings.upNextShuffle.value) ThemeColor.primaryIcon01(theme) else ThemeColor.primaryIcon02(theme),
+                ),
+            )
 
             TooltipCompat.setTooltipText(
                 this,

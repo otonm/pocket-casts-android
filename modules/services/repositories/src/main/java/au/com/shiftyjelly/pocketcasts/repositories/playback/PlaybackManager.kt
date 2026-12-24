@@ -59,13 +59,9 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.ChapterManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.toServerPostFile
 import au.com.shiftyjelly.pocketcasts.repositories.shownotes.ShowNotesManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.NotificationBroadcastReceiver
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
-import au.com.shiftyjelly.pocketcasts.servers.sync.EpisodeSyncRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.EpisodeSyncResponse
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
@@ -82,7 +78,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.BackpressureStrategy
 import io.reactivex.Completable
 import io.reactivex.Observable
-import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.disposables.Disposable
 import io.reactivex.rxkotlin.subscribeBy
 import io.reactivex.schedulers.Schedulers
@@ -140,7 +135,6 @@ open class PlaybackManager @Inject constructor(
     val upNextQueue: UpNextQueue,
     private val notificationHelper: NotificationHelper,
     private val userEpisodeManager: UserEpisodeManager,
-    private val syncManager: SyncManager,
     private val bookmarkManager: BookmarkManager,
     private val showNotesManager: ShowNotesManager,
     private val chapterManager: ChapterManager,
@@ -220,7 +214,6 @@ open class PlaybackManager @Inject constructor(
     private var updateTimerDisposable: Disposable? = null
     private var bufferUpdateTimerDisposable: Disposable? = null
     private var pauseTimerDisposable: Disposable? = null
-    private var syncTimerDisposable: Disposable? = null
     private var lastWarnedPlayedEpisodeUuid: String? = null
     private var lastPlayedEpisodeUuid: String? = null
     private var lastTrackedAutoPlaySource: AutoPlaySource? = null
@@ -480,59 +473,6 @@ open class PlaybackManager @Inject constructor(
 
     fun isStreaming(): Boolean {
         return player?.isStreaming ?: false
-    }
-
-    fun setupProgressSync() {
-        syncTimerDisposable?.dispose()
-        syncTimerDisposable = playbackStateRelay.sample(settings.getPeriodicSaveTimeMs(), TimeUnit.MILLISECONDS)
-            .concatMap {
-                if (it.isPlaying && syncManager.isLoggedIn()) {
-                    syncEpisodeProgress(it)
-                        .toObservable<EpisodeSyncResponse>()
-                        .onErrorResumeNext(Observable.empty())
-                } else {
-                    Observable.empty()
-                }
-            }
-            .doOnError { LogBuffer.e(LogBuffer.TAG_PLAYBACK, "Could not sync episode progress. ${it.javaClass.name} ${it.message ?: ""}") }
-            .onErrorReturnItem(EpisodeSyncResponse())
-            .subscribeBy(
-                onNext = {
-                    LogBuffer.i(LogBuffer.TAG_PLAYBACK, "Synced episode progress")
-                },
-            )
-    }
-
-    private fun syncEpisodeProgress(playbackState: PlaybackState): Completable {
-        val episode = getCurrentEpisode()
-
-        return when {
-            playbackState.episodeUuid != episode?.uuid -> {
-                Completable.complete()
-            }
-
-            episode is PodcastEpisode -> {
-                val request = EpisodeSyncRequest(
-                    episode.uuid,
-                    episode.podcastUuid,
-                    playbackState.positionMs / 1000L,
-                    playbackState.durationMs / 1000L,
-                    EpisodeSyncRequest.STATUS_IN_PROGRESS,
-                )
-                syncManager.episodeSyncRxCompletable(request)
-            }
-
-            episode is UserEpisode && episode.isUploaded -> {
-                rxCompletable {
-                    episode.playedUpToMs = playbackState.positionMs
-                    userEpisodeManager.updateFiles(listOf(episode))
-                }
-            }
-
-            else -> {
-                Completable.complete()
-            }
-        }
     }
 
     suspend fun getCurrentTimeMs(episode: BaseEpisode): Int {
@@ -1620,43 +1560,6 @@ open class PlaybackManager @Inject constructor(
             } else if (episode is UserEpisode) {
                 userEpisodeManager.deletePlayedEpisodeIfReq(episode, this)
             }
-
-            // Sync played to server straight away
-            if (syncManager.isLoggedIn()) {
-                if (episode is PodcastEpisode) {
-                    val syncRequest =
-                        EpisodeSyncRequest(
-                            episode.uuid,
-                            episode.podcastUuid,
-                            episode.durationMs.toLong() / 1000,
-                            episode.durationMs.toLong() / 1000,
-                            EpisodeSyncRequest.STATUS_COMPLETE,
-                        )
-                    syncManager.episodeSyncRxCompletable(syncRequest)
-                        .subscribeOn(Schedulers.io())
-                        .observeOn(AndroidSchedulers.mainThread())
-                        .doOnComplete { Timber.d("Synced episode completion") }
-                        .doOnError { Timber.e("Could not sync episode completion ${it.message}") }
-                        .onErrorComplete()
-                        .subscribe()
-                } else if (episode is UserEpisode) {
-                    userEpisodeManager.findEpisodeByUuid(episode.uuid)?.let { userEpisode ->
-                        // Fire and forget so completion handling does not wait on the network before auto play
-                        applicationScope.launch(Dispatchers.IO) {
-                            try {
-                                val response = syncManager.postFiles(listOf(userEpisode.toServerPostFile()))
-                                if (response.isSuccessful) {
-                                    Timber.d("Synced user episode completion")
-                                } else {
-                                    Timber.e("Could not sync user episode completion ${response.code()}")
-                                }
-                            } catch (e: Exception) {
-                                Timber.e("Could not sync user episode completion ${e.message}")
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         // Auto play if it had sleep time enabled for end of episodes and still has episodes set on sleep time
@@ -2580,8 +2483,6 @@ open class PlaybackManager @Inject constructor(
     }
 
     private fun setupUpdateTimer() {
-        setupProgressSync()
-
         updateTimerDisposable?.dispose()
         updateTimerDisposable = Observable.interval(UPDATE_TIMER_POLL_TIME, UPDATE_TIMER_POLL_TIME, TimeUnit.MILLISECONDS, Schedulers.io())
             .doOnNext {
@@ -2624,7 +2525,6 @@ open class PlaybackManager @Inject constructor(
 
     private fun cancelUpdateTimer() {
         updateTimerDisposable?.dispose()
-        syncTimerDisposable?.dispose()
         episodeSubscription?.dispose()
     }
 

@@ -5,15 +5,11 @@ import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
 import au.com.shiftyjelly.pocketcasts.preferences.RefreshToken
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationManager
-import au.com.shiftyjelly.pocketcasts.repositories.notification.OnboardingNotificationType
 import au.com.shiftyjelly.pocketcasts.servers.sync.FileAccount
 import au.com.shiftyjelly.pocketcasts.servers.sync.FilePost
 import au.com.shiftyjelly.pocketcasts.servers.sync.PodcastEpisodesResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.SyncServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.UserChangeResponse
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceTokenResponse
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenResponse
 import com.squareup.moshi.Moshi
 import java.util.Date
 import kotlinx.coroutines.test.runTest
@@ -25,7 +21,6 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.junit.MockitoJUnitRunner
-import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -51,9 +46,6 @@ class SyncManagerImplTest {
     @Mock
     private lateinit var moshi: Moshi
 
-    @Mock
-    private lateinit var notificationManager: NotificationManager
-
     private lateinit var syncManager: SyncManagerImpl
 
     @Before
@@ -66,46 +58,7 @@ class SyncManagerImplTest {
             syncAccountManager = syncAccountManager,
             syncServiceManager = syncServiceManager,
             moshi = moshi,
-            notificationManager = notificationManager,
         )
-    }
-
-    @Test
-    fun `should update user interaction with sync feature on user registration with password`() = runTest {
-        val response = createMockLoginResponse(isNew = true)
-        whenever(syncServiceManager.register(any(), any())).thenReturn(response)
-        syncManager.createUserWithEmailAndPassword("test@example.com", "password123", SignInSource.UserInitiated.Onboarding)
-        verifyNotificationCalled()
-    }
-
-    @Test
-    fun `should update user interaction with sync feature on user registration with google account`() = runTest {
-        val response = createMockLoginResponse(isNew = true)
-        whenever(syncServiceManager.loginGoogle(any())).thenReturn(response)
-        syncManager.loginWithGoogle("google_token", SignInSource.UserInitiated.Onboarding)
-        verifyNotificationCalled()
-    }
-
-    @Test
-    fun `should not update user interaction when is not user registration`() = runTest {
-        val response = createMockLoginResponse(isNew = false)
-        whenever(syncServiceManager.loginGoogle(any())).thenReturn(response)
-        syncManager.loginWithGoogle("google_token", SignInSource.UserInitiated.Onboarding)
-        verifyNotificationNotCalled()
-    }
-
-    @Test
-    fun `device auth login as new account updates user interaction`() = runTest {
-        whenever(syncServiceManager.deviceToken(any())).thenReturn(createDeviceTokenResponse())
-        syncManager.loginWithDeviceAuth("device-code", SignInSource.UserInitiated.Onboarding, isNewAccount = true)
-        verifyNotificationCalled()
-    }
-
-    @Test
-    fun `device auth login as existing account does not update user interaction`() = runTest {
-        whenever(syncServiceManager.deviceToken(any())).thenReturn(createDeviceTokenResponse())
-        syncManager.loginWithDeviceAuth("device-code", SignInSource.UserInitiated.Onboarding, isNewAccount = false)
-        verifyNotificationNotCalled()
     }
 
     @Test
@@ -231,32 +184,5 @@ class SyncManagerImplTest {
 
         assertEquals(usage, syncManager.getFileUsage())
         verify(syncAccountManager).invalidateAccessToken()
-    }
-
-    private fun createDeviceTokenResponse() = DeviceTokenResponse(
-        accessToken = AccessToken("value"),
-        refreshToken = RefreshToken("value"),
-        email = "test@example.com",
-        uuid = "uuid",
-    )
-
-    private fun createMockLoginResponse(isNew: Boolean): LoginTokenResponse {
-        return LoginTokenResponse(
-            email = "test@example.com",
-            uuid = "uuid",
-            isNew = isNew,
-            accessToken = AccessToken("value"),
-            refreshToken = RefreshToken("value"),
-            tokenType = "token_type",
-            expiresIn = 0,
-        )
-    }
-
-    private suspend fun verifyNotificationCalled() {
-        verify(notificationManager).updateUserFeatureInteraction(OnboardingNotificationType.Sync)
-    }
-
-    private suspend fun verifyNotificationNotCalled() {
-        verify(notificationManager, never()).updateUserFeatureInteraction(OnboardingNotificationType.Sync)
     }
 }

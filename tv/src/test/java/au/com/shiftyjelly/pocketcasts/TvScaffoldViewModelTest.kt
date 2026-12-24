@@ -1,8 +1,6 @@
 package au.com.shiftyjelly.pocketcasts
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.auth.TvSignOutManager
-import au.com.shiftyjelly.pocketcasts.home.TvProfileState
 import au.com.shiftyjelly.pocketcasts.home.TvScaffoldViewModel
 import au.com.shiftyjelly.pocketcasts.home.TvTab
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
@@ -10,13 +8,10 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.jakewharton.rxrelay2.BehaviorRelay
 import io.reactivex.subjects.BehaviorSubject
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -24,24 +19,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TvScaffoldViewModelTest {
 
     @get:Rule
     val coroutineRule = MainCoroutineRule()
-
-    private val isLoggedIn = BehaviorRelay.createDefault(false)
-    private val email = MutableStateFlow<String?>(null)
-
-    private val syncManager = mock<SyncManager> {
-        on { isLoggedIn() } doReturn false
-        on { isLoggedInObservable } doReturn isLoggedIn
-        on { emailFlow() } doReturn email
-    }
-    private val signOutManager = mock<TvSignOutManager>()
 
     private val queueChanges = BehaviorSubject.create<UpNextQueue.State>()
     private val upNextQueue = mock<UpNextQueue> {
@@ -65,7 +48,7 @@ class TvScaffoldViewModelTest {
     }
 
     private val viewModel by lazy {
-        TvScaffoldViewModel(syncManager, signOutManager, settings, launchRequests, upNextQueue)
+        TvScaffoldViewModel(settings, launchRequests, upNextQueue)
     }
 
     @Test
@@ -204,74 +187,10 @@ class TvScaffoldViewModelTest {
     }
 
     @Test
-    fun `profile is signed out without an account`() = runTest {
-        viewModel.uiState.test {
-            assertEquals(TvProfileState.SignedOut, awaitItem().profile)
-        }
-    }
-
-    @Test
-    fun `profile has the account email when signed in`() = runTest {
-        whenever(syncManager.isLoggedIn()).doReturn(true)
-        whenever(syncManager.getEmail()).doReturn("user@example.com")
-        isLoggedIn.accept(true)
-        email.value = "user@example.com"
-
-        viewModel.uiState.test {
-            assertEquals(TvProfileState.SignedIn(email = "user@example.com"), awaitItem().profile)
-        }
-    }
-
-    @Test
-    fun `profile email is null when signed in with a blank email`() = runTest {
-        whenever(syncManager.isLoggedIn()).doReturn(true)
-        whenever(syncManager.getEmail()).doReturn("")
-        isLoggedIn.accept(true)
-        email.value = ""
-
-        viewModel.uiState.test {
-            assertEquals(TvProfileState.SignedIn(email = null), awaitItem().profile)
-        }
-    }
-
-    @Test
-    fun `profile is seeded from the sync manager before the streams emit`() = runTest {
-        whenever(syncManager.isLoggedInObservable).doReturn(BehaviorRelay.create())
-        whenever(syncManager.emailFlow()).doReturn(MutableSharedFlow())
-        whenever(syncManager.isLoggedIn()).doReturn(true)
-        whenever(syncManager.getEmail()).doReturn("user@example.com")
-
-        viewModel.uiState.test {
-            assertEquals(TvProfileState.SignedIn(email = "user@example.com"), awaitItem().profile)
-        }
-    }
-
-    @Test
-    fun `profile updates when the sign in state changes`() = runTest {
-        viewModel.uiState.test {
-            assertEquals(TvProfileState.SignedOut, awaitItem().profile)
-
-            email.value = "user@example.com"
-            isLoggedIn.accept(true)
-            assertEquals(TvProfileState.SignedIn(email = "user@example.com"), awaitItem().profile)
-
-            isLoggedIn.accept(false)
-            assertEquals(TvProfileState.SignedOut, awaitItem().profile)
-        }
-    }
-
-    @Test
     fun `openNowPlayingRequests emits when a launch open request is made`() = runTest {
         viewModel.openNowPlayingRequests.test {
             launchRequests.requestOpenNowPlaying()
             awaitItem()
         }
-    }
-
-    @Test
-    fun `signOut delegates to the sign out manager`() = runTest {
-        viewModel.signOut()
-
-        verify(signOutManager).signOutAndWipeData()
     }
 }

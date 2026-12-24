@@ -195,11 +195,6 @@ data object ShowFiltersDeepLink : IntentableDeepLink {
         .setData(Uri.parse("pktc://filters"))
 }
 
-data object CreateAccountDeepLink : IntentableDeepLink {
-    override fun toIntent(context: Context) = Intent(ACTION_VIEW)
-        .setData(Uri.parse("pktc://signup"))
-}
-
 data object ShowUpNextTabDeepLink : IntentableDeepLink {
     override fun toIntent(context: Context) = Intent(ACTION_VIEW)
         .setData(Uri.parse("pktc://upnext?location=tab"))
@@ -234,17 +229,6 @@ data object CloudFilesDeepLink : IntentableDeepLink {
         .setData(Uri.parse("pktc://cloudfiles"))
 }
 
-data object UpsellDeepLink : IntentableDeepLink {
-    override fun toIntent(context: Context) = Intent(ACTION_VIEW)
-        .setData(Uri.parse("pktc://upsell"))
-}
-
-data object UpgradeAccountDeepLink : DeepLink
-
-data class PromoCodeDeepLink(
-    val code: String,
-) : DeepLink
-
 data class NativeShareDeepLink(
     val uri: Uri,
     val startTimestamp: Duration? = null,
@@ -270,16 +254,6 @@ data object ImportDeepLink : IntentableDeepLink {
 data object StaffPicksDeepLink : IntentableDeepLink {
     override fun toIntent(context: Context) = Intent(ACTION_VIEW)
         .setData(Uri.parse("pktc://discover/staffpicks"))
-}
-
-data object TrendingDeepLink : IntentableDeepLink {
-    override fun toIntent(context: Context) = Intent(ACTION_VIEW)
-        .setData(Uri.parse("pktc://discover/trending"))
-}
-
-data object RecommendationsDeepLink : IntentableDeepLink {
-    override fun toIntent(context: Context) = Intent(ACTION_VIEW)
-        .setData(Uri.parse("pktc://discover/recommendations"))
 }
 
 data object AppOpenDeepLink : IntentableDeepLink {

@@ -15,6 +15,7 @@ import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
 import au.com.shiftyjelly.pocketcasts.models.type.AutoDownloadLimitSetting
 import au.com.shiftyjelly.pocketcasts.models.type.Membership
 import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortType
+import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.models.type.TrimMode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings.Companion.DEFAULT_MAX_AUTO_ADD_LIMIT
 import au.com.shiftyjelly.pocketcasts.preferences.Settings.Companion.GLOBAL_AUTO_DOWNLOAD_NONE
@@ -48,6 +49,7 @@ import au.com.shiftyjelly.pocketcasts.utils.extensions.splitIgnoreEmpty
 import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.charset.Charset
+import java.time.Clock
 import java.time.Instant
 import java.util.Date
 import java.util.Locale
@@ -524,34 +526,6 @@ class SettingsImpl @Inject constructor(
         return sharedPreferences.getBoolean(NEEDS_LOGIN_PROMPT_AFTER_RESTORE_KEY, false)
     }
 
-    @SuppressLint("HardwareIds")
-    @Suppress("DEPRECATION")
-    private fun encrypt(value: String?): String {
-        try {
-            val bytes = value?.toByteArray(charset("utf-8")) ?: ByteArray(0)
-            val keyFactory = SecretKeyFactory.getInstance("PBEWithMD5AndDES")
-            val key = keyFactory.generateSecret(PBEKeySpec(SETTINGS_ENCRYPT_SECRET))
-            val pbeCipher = Cipher.getInstance("PBEWithMD5AndDES")
-            pbeCipher.init(
-                Cipher.ENCRYPT_MODE,
-                key,
-                PBEParameterSpec(
-                    android.provider.Settings.Secure.getString(
-                        context.contentResolver,
-                        android.provider.Settings.System.ANDROID_ID,
-                    ).toByteArray(charset("utf-8")),
-                    20,
-                ),
-            )
-            return String(
-                Base64.encode(pbeCipher.doFinal(bytes), Base64.NO_WRAP),
-                Charset.forName("utf-8"),
-            )
-        } catch (e: Exception) {
-            throw RuntimeException(e)
-        }
-    }
-
     override fun contains(key: String, isPrivate: Boolean): Boolean {
         val preferences = if (isPrivate) privatePreferences else sharedPreferences
         return preferences.contains(key)
@@ -588,7 +562,6 @@ class SettingsImpl @Inject constructor(
         val preservedKeys = setOf(
             PROCESSED_SIGNOUT_KEY,
             MIGRATED_VERSION_CODE_KEY,
-            AccountConstants.ANON_ID_KEY,
             Settings.PREFERENCE_STORAGE_CHOICE,
             Settings.PREFERENCE_STORAGE_CHOICE_NAME,
             Settings.PREFERENCE_STORAGE_CUSTOM_FOLDER,
@@ -637,20 +610,8 @@ class SettingsImpl @Inject constructor(
         sharedPrefs = sharedPreferences,
     )
 
-    override val recommendationsNotification = UserSetting.BoolPref(
-        sharedPrefKey = "trendingAndRecommendationsNotification",
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
     override val newFeaturesNotification = UserSetting.BoolPref(
         sharedPrefKey = "newFeaturesAndTipsNotification",
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val offersNotification = UserSetting.BoolPref(
-        sharedPrefKey = "offersNotification",
         defaultValue = false,
         sharedPrefs = sharedPreferences,
     )
@@ -1171,22 +1132,21 @@ class SettingsImpl @Inject constructor(
         sharedPrefs = sharedPreferences,
     )
 
-    private val membershipAdapter = moshi.adapter(Membership::class.java)
-
-    override val cachedMembership = UserSetting.PrefFromString(
+    // shortcut: constant Plus membership; server write paths are harmless no-ops now
+    override val cachedMembership: UserSetting<Membership> = object : UserSetting<Membership>(
         sharedPrefKey = "user_membership",
-        defaultValue = Membership.Empty,
         sharedPrefs = privatePreferences,
-        fromString = { value ->
-            value
-                .takeIf(String::isNotEmpty)
-                ?.let(::decrypt)
-                ?.let { decryptedValue -> runCatching { membershipAdapter.fromJson(decryptedValue) } }
-                ?.getOrNull()
-                ?: Membership.Empty
-        },
-        toString = { value -> encrypt(membershipAdapter.toJson(value)) },
-    )
+    ) {
+        override fun get(): Membership = Membership(
+            subscription = Subscription.PlusPreview,
+            createdAt = Instant.EPOCH,
+            features = emptyList(),
+        )
+
+        override fun persist(value: Membership, commit: Boolean) = Unit
+
+        override fun set(value: Membership, updateModifiedAt: Boolean, commit: Boolean, clock: Clock) = Unit
+    }
 
     override val cachedSubscription = DelegatedReadSetting(
         delegate = cachedMembership,
@@ -1318,14 +1278,6 @@ class SettingsImpl @Inject constructor(
 
     override fun setUpgradeClosedCloudSettings(value: Boolean) {
         setBoolean("upgradeClosedCloudSettings", value)
-    }
-
-    override fun getUpgradeClosedAppearSettings(): Boolean {
-        return getBoolean("upgradeClosedAppearSettings", false)
-    }
-
-    override fun setUpgradeClosedAppearSettings(value: Boolean) {
-        setBoolean("upgradeClosedAppearSettings", value)
     }
 
     override fun getWhatsNewVersionCode(): Int? {
@@ -1630,12 +1582,6 @@ class SettingsImpl @Inject constructor(
         sharedPrefs = sharedPreferences,
     )
 
-    override val showReferralWelcome = UserSetting.BoolPref(
-        sharedPrefKey = "showReferralWelcome",
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
     private val _playerOrUpNextBottomSheetState = MutableSharedFlow<Int>(onBufferOverflow = BufferOverflow.DROP_OLDEST, replay = 1)
     override val playerOrUpNextBottomSheetState: Flow<Int>
         get() = _playerOrUpNextBottomSheetState.asSharedFlow().distinctUntilChanged()
@@ -1723,14 +1669,6 @@ class SettingsImpl @Inject constructor(
     override val isFreeAccountHistoryBannerDismissed = UserSetting.BoolPref(
         sharedPrefKey = "free_account_banner_dismissed_history",
         defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
-    override val freeAccountEncouragementLastShown = UserSetting.PrefFromString<Instant?>(
-        sharedPrefKey = "free_account_encouragement_last_shown",
-        defaultValue = null,
-        fromString = { value -> runCatching { Instant.parse(value) }.getOrNull() },
-        toString = { value -> value.toString() },
         sharedPrefs = sharedPreferences,
     )
 

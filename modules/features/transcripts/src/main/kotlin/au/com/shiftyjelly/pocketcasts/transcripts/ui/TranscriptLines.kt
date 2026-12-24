@@ -24,9 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -61,7 +58,6 @@ internal fun TranscriptLines(
     transcript: Transcript.Text,
     searchState: SearchState,
     modifier: Modifier = Modifier,
-    isContentObscured: Boolean = false,
     highlightState: HighlightState = HighlightState(),
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
@@ -83,8 +79,7 @@ internal fun TranscriptLines(
 
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
-            .then(if (isContentObscured) Modifier.obsureContent() else Modifier),
+        modifier = modifier,
     ) {
         ProvideTextSelectionToolbar(
             customMenuItems = customMenuItems,
@@ -226,14 +221,6 @@ private fun TranscriptLine(
     )
 }
 
-private fun Modifier.obsureContent(): Modifier {
-    return if (Build.VERSION.SDK_INT >= 31) {
-        blur(6.dp, BlurredEdgeTreatment.Unbounded)
-    } else {
-        alpha(0.1f)
-    }
-}
-
 private fun TranscriptEntry.text() = when (this) {
     is TranscriptEntry.Text -> value
     is TranscriptEntry.Speaker -> name
@@ -275,20 +262,6 @@ private fun TranscriptLinesNonGeneratedPreview() {
             TranscriptLines(
                 transcript = Transcript.TextPreview.copy(isGenerated = false),
                 searchState = SearchState.Empty,
-            )
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun TranscriptLinesObsucredPreview() {
-    AppThemeWithBackground(ThemeType.DARK) {
-        Column {
-            TranscriptLines(
-                transcript = Transcript.TextPreview.copy(isGenerated = false),
-                searchState = SearchState.Empty,
-                isContentObscured = true,
             )
         }
     }

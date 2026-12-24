@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.repositories.playback
 
-import android.content.Context
 import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
@@ -13,31 +12,22 @@ import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadType
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.UpNextSyncWorker
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.Observable
 import java.util.Collections
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.rx2.asObservable
 import kotlinx.coroutines.withContext
-import timber.log.Timber
 
 class UpNextQueueImpl @Inject constructor(
     private val appDatabase: AppDatabase,
@@ -45,7 +35,6 @@ class UpNextQueueImpl @Inject constructor(
     private val episodeManager: EpisodeManager,
     private val syncManager: SyncManager,
     private val downloadQueue: DownloadQueue,
-    @ApplicationContext private val application: Context,
 ) : UpNextQueue,
     CoroutineScope {
 
@@ -55,7 +44,7 @@ class UpNextQueueImpl @Inject constructor(
     override val coroutineContext: CoroutineContext
         get() = Dispatchers.Default
 
-    // Not a StateFlow: it would drop equal writes, and the debounced server sync below is driven off this flow.
+    // Not a StateFlow: it would drop equal writes.
     private val _changesFlow = MutableSharedFlow<UpNextQueue.State>(
         replay = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -93,17 +82,9 @@ class UpNextQueueImpl @Inject constructor(
         object ClearUpNext : UpNextAction(null)
     }
 
-    @OptIn(FlowPreview::class)
     override fun setupBlocking() {
         val initState = updateStateBlocking()
         updateCurrentEpisodeState(initState)
-
-        // listen for user changes and send them to the server in bulk
-        changesFlow
-            .debounce(SERVER_SYNC_DEBOUNCE)
-            .onEach { sendToServer() }
-            .catch { Timber.e(it) }
-            .launchIn(this)
     }
 
     private fun updateStateBlocking(shouldShuffleUpNext: Boolean = false): UpNextQueue.State {
@@ -474,16 +455,5 @@ class UpNextQueueImpl @Inject constructor(
             val type = DownloadType.Automatic(bypassAutoDownloadStatus = isUserInitiated)
             downloadQueue.enqueueAll(uuids, type, SourceView.UP_NEXT)
         }
-    }
-
-    private suspend fun sendToServer() {
-        if (upNextChangeDao.count() == 0) {
-            return
-        }
-        UpNextSyncWorker.enqueue(syncManager, application)
-    }
-
-    private companion object {
-        val SERVER_SYNC_DEBOUNCE = 5.seconds
     }
 }

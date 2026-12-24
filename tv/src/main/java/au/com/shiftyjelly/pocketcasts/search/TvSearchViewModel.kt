@@ -21,7 +21,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.search.ImprovedSearchManager
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,7 +44,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @HiltViewModel
 class TvSearchViewModel @Inject constructor(
     private val discoverFeedLoader: TvDiscoverFeedLoader,
-    private val syncManager: SyncManager,
     private val improvedSearchManager: ImprovedSearchManager,
     private val podcastManager: PodcastManager,
     private val episodeManager: EpisodeManager,
@@ -104,7 +102,7 @@ class TvSearchViewModel @Inject constructor(
             launch { _categories.value = discoverFeedLoader.loadCategories(discover) }
             launch {
                 _discoverRows.value = try {
-                    discoverFeedLoader.buildRows(discover, syncManager.isLoggedIn())
+                    discoverFeedLoader.buildRows(discover)
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
@@ -207,9 +205,6 @@ class TvSearchViewModel @Inject constructor(
     }
 
     private suspend fun searchFolders(term: String): List<FolderItem.Folder> {
-        if (!syncManager.isLoggedIn()) {
-            return emptyList()
-        }
         return folderManager.getAll()
             .filter { it.name.contains(term, ignoreCase = true) }
             .sortedBy { PodcastsSortType.cleanStringForSort(it.name) }
@@ -246,7 +241,7 @@ class TvSearchViewModel @Inject constructor(
     fun retryDiscoverRow(row: TvDiscoverRow) {
         viewModelScope.launch {
             val reloaded = try {
-                discoverFeedLoader.reloadSearchRow(row.id, syncManager.isLoggedIn()) ?: row
+                discoverFeedLoader.reloadSearchRow(row.id) ?: row
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -281,7 +276,7 @@ class TvSearchViewModel @Inject constructor(
     }
 
     suspend fun categoryPodcasts(categoryId: Int, source: String): TvCategoryPodcasts {
-        return discoverFeedLoader.loadCategoryPodcasts(source, categoryId, syncManager.isLoggedIn())
+        return discoverFeedLoader.loadCategoryPodcasts(source, categoryId)
     }
 
     suspend fun categoryCoverUrls(category: DiscoverCategory): List<String> {

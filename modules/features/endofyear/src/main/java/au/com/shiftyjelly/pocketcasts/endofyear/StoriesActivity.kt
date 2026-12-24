@@ -12,7 +12,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
@@ -39,30 +38,21 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivity
-import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivityContract
-import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivityContract.OnboardingFinish
 import au.com.shiftyjelly.pocketcasts.endofyear.ui.ScreenshotDetectedDialog
 import au.com.shiftyjelly.pocketcasts.endofyear.ui.StoriesPage
 import au.com.shiftyjelly.pocketcasts.models.to.Story
-import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.endofyear.EndOfYearManager
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.utils.ScreenshotCaptureDetector
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.views.activity.WebViewActivity
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import java.io.File
-import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
-import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @AndroidEntryPoint
@@ -85,30 +75,6 @@ class StoriesActivity : ComponentActivity() {
             }
         },
     )
-
-    @Inject
-    lateinit var settings: Settings
-
-    private val onboardingLauncher: ActivityResultLauncher<Intent> = registerForActivityResult(OnboardingActivityContract()) { result ->
-        when (result) {
-            is OnboardingFinish.Done, is OnboardingFinish.DoneGoToDiscover -> {
-                settings.setHasDoneInitialOnboarding()
-            }
-
-            is OnboardingFinish.DoneShowPlusPromotion -> {
-                settings.setHasDoneInitialOnboarding()
-                OnboardingLauncher.openOnboardingFlow(this, OnboardingFlow.Upsell(OnboardingUpgradeSource.LOGIN_PLUS_PROMOTION))
-            }
-
-            is OnboardingFinish.DoneShowWelcomeInReferralFlow -> {
-                settings.showReferralWelcome.set(true, updateModifiedAt = false)
-            }
-
-            is OnboardingFinish.DoneApplySuggestedFolders, null -> {
-                Timber.e("Unexpected result $result from onboarding activity")
-            }
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -172,7 +138,7 @@ class StoriesActivity : ComponentActivity() {
                 onHoldStory = { viewModel.pauseStoryAutoProgress(StoryProgressPauseReason.UserHoldingStory) },
                 onReleaseStory = { viewModel.resumeStoryAutoProgress(StoryProgressPauseReason.UserHoldingStory) },
                 onLearnAboutRatings = ::openRatingsInfo,
-                onClickUpsell = ::startUpsellFlow,
+                onClickUpsell = {},
                 onRestartPlayback = storyChanger::reset,
                 onClose = {
                     finish()
@@ -285,11 +251,6 @@ class StoriesActivity : ComponentActivity() {
         // some other user actions such as a phone call.
         viewModel.pauseStoryAutoProgress(StoryProgressPauseReason.ScreenInBackground)
         super.onPause()
-    }
-
-    private fun startUpsellFlow() {
-        val flow = OnboardingFlow.Upsell(OnboardingUpgradeSource.END_OF_YEAR)
-        onboardingLauncher.launch(OnboardingActivity.newInstance(this, flow))
     }
 
     private fun openRatingsInfo() {

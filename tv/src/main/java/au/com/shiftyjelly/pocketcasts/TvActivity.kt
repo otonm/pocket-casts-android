@@ -4,11 +4,24 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import au.com.shiftyjelly.pocketcasts.component.LocalTvModalBackdrop
+import au.com.shiftyjelly.pocketcasts.component.LocalTvToastHostState
+import au.com.shiftyjelly.pocketcasts.component.TvModalBackdrop
+import au.com.shiftyjelly.pocketcasts.component.TvModalBackdropState
+import au.com.shiftyjelly.pocketcasts.component.TvToastHost
+import au.com.shiftyjelly.pocketcasts.component.TvToastHostState
 import au.com.shiftyjelly.pocketcasts.compose.KeepScreenOnEffect
-import au.com.shiftyjelly.pocketcasts.onboarding.TvOnboardingNavHost
+import au.com.shiftyjelly.pocketcasts.home.TvScaffold
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,7 +51,27 @@ class TvActivity : ComponentActivity() {
                         .distinctUntilChanged()
                 }.collectAsStateWithLifecycle(initialValue = false)
                 KeepScreenOnEffect(keepOn = isPlaybackActive)
-                TvOnboardingNavHost()
+                val toastHostState = remember { TvToastHostState() }
+                val modalBackdropState = remember { TvModalBackdropState() }
+                CompositionLocalProvider(
+                    LocalTvToastHostState provides toastHostState,
+                    LocalTvModalBackdrop provides modalBackdropState,
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        TvModalBackdrop(
+                            state = modalBackdropState,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            TvScaffold()
+                        }
+                        TvToastHost(
+                            state = toastHostState,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 44.dp, end = 42.dp),
+                        )
+                    }
+                }
             }
         }
     }

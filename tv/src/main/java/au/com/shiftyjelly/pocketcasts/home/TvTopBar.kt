@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,7 +26,6 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.MaterialTheme
-import au.com.shiftyjelly.pocketcasts.compose.images.GravatarProfileImage
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
@@ -39,7 +36,6 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 fun TvTopBar(
     tabs: List<TvTab>,
     selectedTabIndex: Int,
-    profile: TvProfileState,
     onTabSelect: (Int) -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -56,7 +52,6 @@ fun TvTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvProfileButton(
-            profile = profile,
             onClick = onProfileClick,
         )
         Spacer(modifier = Modifier.weight(1f))
@@ -81,32 +76,18 @@ fun TvTopBar(
 
 @Composable
 private fun TvProfileButton(
-    profile: TvProfileState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     IconButton(
         onClick = onClick,
         colors = TvButtonDefaults.iconButtonColors(containerColor = MaterialTheme.tvColors.backgroundOverlay),
-        // The avatar image covers the focused container color, so show focus with a border as well.
         border = IconButtonDefaults.border(
             focusedBorder = Border(BorderStroke(2.dp, Color.White), inset = 2.dp, shape = CircleShape),
         ),
         modifier = modifier.size(30.dp),
     ) {
-        val email = (profile as? TvProfileState.SignedIn)?.email
-        if (email != null) {
-            GravatarProfileImage(
-                email = email,
-                contentDescription = stringResource(LR.string.profile),
-                placeholder = { TvProfilePlaceholderIcon(contentDescription = null) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape),
-            )
-        } else {
-            TvProfilePlaceholderIcon(contentDescription = stringResource(LR.string.profile))
-        }
+        TvProfilePlaceholderIcon(contentDescription = stringResource(LR.string.profile))
     }
 }
 
@@ -127,7 +108,6 @@ private fun TvTopBarPreview() {
         TvTopBar(
             tabs = TvTab.entries,
             selectedTabIndex = selectedIndex,
-            profile = TvProfileState.SignedOut,
             onTabSelect = { selectedIndex = it },
             onProfileClick = {},
         )

@@ -7,12 +7,8 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.ShoppingCart
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
@@ -23,7 +19,6 @@ import au.com.shiftyjelly.pocketcasts.compose.components.SettingRowToggle
 import au.com.shiftyjelly.pocketcasts.payment.SubscriptionOffer
 import au.com.shiftyjelly.pocketcasts.payment.mock.MockBillingConfig
 import au.com.shiftyjelly.pocketcasts.payment.mock.MockPurchaseOutcome
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 
@@ -37,25 +32,7 @@ class MockBillingActions(
     val onOfferEligibilityChange: (SubscriptionOffer, Boolean) -> Unit,
     val onFailProductsLoadingChange: (Boolean) -> Unit,
     val onPurchaseOutcomeChange: (MockPurchaseOutcome) -> Unit,
-    val onOpenPaywallClick: (OnboardingUpgradeSource) -> Unit,
 )
-
-enum class DeveloperPaywall(
-    val label: String,
-    val source: OnboardingUpgradeSource,
-) {
-    Generic("Generic (Superpowers for your podcasts)", OnboardingUpgradeSource.SETTINGS),
-    Folders("Folders", OnboardingUpgradeSource.FOLDERS),
-    Bookmarks("Bookmarks", OnboardingUpgradeSource.BOOKMARKS),
-    PreselectChapters("Preselect Chapters", OnboardingUpgradeSource.SKIP_CHAPTERS),
-    UpNextShuffle("Up Next Shuffle", OnboardingUpgradeSource.UP_NEXT_SHUFFLE),
-    EpisodeChat("Episode chat", OnboardingUpgradeSource.EPISODE_CHAT),
-    Blogs("Blogs", OnboardingUpgradeSource.BLOGS),
-    Themes("Themes", OnboardingUpgradeSource.THEMES),
-    Icons("App icons", OnboardingUpgradeSource.ICONS),
-    Files("Files", OnboardingUpgradeSource.FILES),
-    BannerAd("Banner ad", OnboardingUpgradeSource.BANNER_AD),
-}
 
 internal fun LazyListScope.mockBillingSection(
     state: MockBillingState,
@@ -93,30 +70,6 @@ internal fun LazyListScope.mockBillingSection(
             enabled = state.config.isEnabled,
         )
     }
-    item {
-        OpenPaywallRow(onOpenPaywall = actions.onOpenPaywallClick)
-    }
-}
-
-@Composable
-private fun OpenPaywallRow(
-    onOpenPaywall: (OnboardingUpgradeSource) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var lastPaywall by rememberSaveable { mutableStateOf(DeveloperPaywall.Generic) }
-    SettingRadioDialogRow(
-        primaryText = "Open upgrade paywall",
-        secondaryText = "Generic or feature paywalls",
-        icon = rememberVectorPainter(Icons.Outlined.Storefront),
-        options = DeveloperPaywall.entries,
-        savedOption = lastPaywall,
-        optionToLocalisedString = { it.label },
-        onSave = { paywall ->
-            lastPaywall = paywall
-            onOpenPaywall(paywall.source)
-        },
-        modifier = modifier,
-    )
 }
 
 @Composable

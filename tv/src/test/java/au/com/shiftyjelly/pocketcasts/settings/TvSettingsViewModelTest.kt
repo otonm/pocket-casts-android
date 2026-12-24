@@ -9,9 +9,7 @@ import au.com.shiftyjelly.pocketcasts.preferences.ReadSetting
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import com.jakewharton.rxrelay2.BehaviorRelay
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +30,6 @@ class TvSettingsViewModelTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
 
-    private val isLoggedIn = BehaviorRelay.createDefault(false)
     private val subscriptionFlow = MutableStateFlow<Subscription?>(null)
     private val artworkConfigurationFlow = MutableStateFlow(ArtworkConfiguration(useEpisodeArtwork = false))
 
@@ -52,31 +49,23 @@ class TvSettingsViewModelTest {
         on { cachedSubscription } doReturn subscriptionSetting
         on { artworkConfiguration } doReturn artworkConfigurationSetting
     }
-    private val syncManager = mock<SyncManager> {
-        on { isLoggedIn() } doReturn false
-        on { isLoggedInObservable } doReturn isLoggedIn
-    }
 
     @Test
     fun `initial state reflects the current settings`() = runTest {
         createViewModel().uiState.test {
             val state = awaitItem()
-            assertEquals(false, state.isSignedIn)
             assertEquals(false, state.useEpisodeArtwork)
             assertEquals(null, state.subscription)
         }
     }
 
     @Test
-    fun `state reflects sign in artwork and subscription changes`() = runTest {
+    fun `state reflects artwork and subscription changes`() = runTest {
         val subscription = subscription(platform = SubscriptionPlatform.Android)
 
         val viewModel = createViewModel()
         viewModel.uiState.test {
             skipItems(1)
-
-            isLoggedIn.accept(true)
-            assertEquals(true, awaitItem().isSignedIn)
 
             viewModel.setUseEpisodeArtwork(true)
             assertEquals(true, awaitItem().useEpisodeArtwork)
@@ -95,7 +84,6 @@ class TvSettingsViewModelTest {
 
     private fun createViewModel() = TvSettingsViewModel(
         settings = settings,
-        syncManager = syncManager,
     )
 
     private fun subscription(platform: SubscriptionPlatform) = Subscription(

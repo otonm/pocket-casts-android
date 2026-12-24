@@ -21,7 +21,6 @@ interface FragmentHostListener {
     fun closeToRoot()
     fun closePodcastsToRoot()
     fun closeFiltersToRoot()
-    fun closeProfileToRoot()
     fun openCreatePlaylist()
     fun openNetworks()
     fun openInAppDeepLink(url: String): Boolean
@@ -29,10 +28,8 @@ interface FragmentHostListener {
 
     /** Feature modules cannot depend on each other, so this is how they reach the Discover network page. */
     fun openNetworkPage(listId: String, title: String? = null, sourceView: SourceView? = null)
-    fun openCloudFiles()
     fun snackBarView(): View
     fun setFullScreenDarkOverlayViewVisibility(visible: Boolean)
-    fun showAccountUpgradeNow(autoSelectPlus: Boolean)
     fun updateStatusBar()
     fun getPlayerBottomSheetState(): Int
     fun addPlayerBottomSheetCallback(callback: BottomSheetBehavior.BottomSheetCallback)

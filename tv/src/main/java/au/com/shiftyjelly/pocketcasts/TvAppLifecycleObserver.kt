@@ -6,7 +6,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.utils.getVersionCode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Clock
@@ -16,7 +15,6 @@ import kotlin.time.Duration.Companion.minutes
 class TvAppLifecycleObserver(
     private val appContext: Context,
     private val settings: Settings,
-    private val syncManager: SyncManager,
     private val podcastManager: PodcastManager,
     private val clock: Clock,
     private val appLifecycleOwner: LifecycleOwner,
@@ -26,13 +24,11 @@ class TvAppLifecycleObserver(
     constructor(
         @ApplicationContext appContext: Context,
         settings: Settings,
-        syncManager: SyncManager,
         podcastManager: PodcastManager,
         clock: Clock,
     ) : this(
         appContext = appContext,
         settings = settings,
-        syncManager = syncManager,
         podcastManager = podcastManager,
         clock = clock,
         appLifecycleOwner = ProcessLifecycleOwner.get(),
@@ -58,9 +54,9 @@ class TvAppLifecycleObserver(
         wasInBackground = true
     }
 
-    // TvOnboardingViewModel refreshes on launch, this covers a TV app left in memory for days without relaunch.
+    // Covers a TV app left in memory for days without relaunch.
     private fun refreshPodcastsIfRequired() {
-        if (!syncManager.isLoggedIn() || settings.getFullySignedOut()) {
+        if (settings.getFullySignedOut()) {
             return
         }
         val sinceLastRefresh = clock.millis() - settings.getLastRefreshTime()

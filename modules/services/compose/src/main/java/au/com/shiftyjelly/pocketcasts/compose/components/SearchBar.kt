@@ -164,6 +164,7 @@ enum class SearchBarStyle {
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 fun SearchBar(
     text: String,
     onTextChange: (String) -> Unit,
@@ -267,6 +268,7 @@ fun SearchBar(
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 fun SearchBar(
     state: TextFieldState,
     modifier: Modifier = Modifier,

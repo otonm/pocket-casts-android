@@ -1,29 +1,30 @@
 package au.com.shiftyjelly.pocketcasts.repositories.user
 
-import app.cash.turbine.test
+import au.com.shiftyjelly.pocketcasts.models.type.SignInState
+import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
+import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationScheduler
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
+import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
+import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doSuspendableAnswer
-import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UserManagerImplTest {
@@ -31,138 +32,66 @@ class UserManagerImplTest {
     private val settings = mock<Settings>()
     private val syncManager = mock<SyncManager>()
     private val playbackManager = mock<PlaybackManager>()
+    private val podcastManager = mock<PodcastManager>()
+    private val subscriptionManager = mock<SubscriptionManager>()
+    private val notificationScheduler = mock<NotificationScheduler>()
     private val whatsNewManager = mock<WhatsNewManager>()
     private val chatManager = mock<ChatManager>()
     private val userEpisodeManager = mock<UserEpisodeManager>()
 
     @Test
-    fun `server-forced sign out emits onServerSignOut`() = runTest {
-        whenever(settings.getFullySignedOut()).thenReturn(false)
+    fun `getSignInState always emits signed-in Plus`() = runTest {
         val userManager = createUserManager()
 
-        userManager.onServerSignOut.test {
-            userManager.signOut(playbackManager, wasInitiatedByUser = false)
-            assertEquals(Unit, awaitItem())
-        }
+        val state = userManager.getSignInState().blockingSingle() as SignInState.SignedIn
+
+        assertEquals("", state.email)
+        assertTrue(state.isSignedIn)
+        assertTrue(state.isSignedInAsPlusOrPatron)
+        assertFalse(state.isSignedInAsFree)
+        assertEquals(SubscriptionTier.Plus, state.subscription?.tier)
     }
 
     @Test
-    fun `user-initiated sign out does not emit onServerSignOut`() = runTest {
-        whenever(settings.getFullySignedOut()).thenReturn(false)
+    fun `getSignInState has no side effects`() = runTest {
         val userManager = createUserManager()
 
-        userManager.onServerSignOut.test {
-            userManager.signOut(playbackManager, wasInitiatedByUser = true)
-            expectNoEvents()
-        }
+        userManager.getSignInState().blockingSingle()
+
+        verify(subscriptionManager, never()).fetchFreshSubscriptionResult()
     }
 
     @Test
-    fun `forced sign out does not emit when already fully signed out`() = runTest {
-        whenever(settings.getFullySignedOut()).thenReturn(true)
+    fun `sign out is a no-op`() = runTest {
         val userManager = createUserManager()
 
-        userManager.onServerSignOut.test {
-            userManager.signOut(playbackManager, wasInitiatedByUser = false)
-            expectNoEvents()
-        }
-    }
+        assertNull(userManager.signOut(playbackManager, wasInitiatedByUser = true))
+        assertNull(
+            userManager.signOutAndClearData(
+                playbackManager = playbackManager,
+                upNextQueue = mock(),
+                folderManager = mock(),
+                searchHistoryManager = mock(),
+                episodeManager = mock(),
+                wasInitiatedByUser = true,
+            ),
+        )
 
-    @Test
-    fun `signing out forgets which what's new messages were read`() = runTest {
-        whenever(settings.getFullySignedOut()).thenReturn(false)
-        syncManager.stub {
-            on { signOut(any()) } doSuspendableAnswer { invocation ->
-                runCatching { invocation.getArgument<suspend () -> Unit>(0).invoke() }.getOrNull()
-            }
-        }
-        val userManager = createUserManager()
-
-        userManager.signOut(playbackManager, wasInitiatedByUser = true)
-        advanceUntilIdle()
-
-        verify(whatsNewManager).forgetReadMessages()
-    }
-
-    @Test
-    fun `signing out turns the what's new unread dot back on`() = runTest {
-        val showWhatsNewDot = mock<UserSetting<Boolean>>()
-        whenever(settings.showWhatsNewDot).thenReturn(showWhatsNewDot)
-        whenever(settings.getFullySignedOut()).thenReturn(false)
-        syncManager.stub {
-            on { signOut(any()) } doSuspendableAnswer { invocation ->
-                runCatching { invocation.getArgument<suspend () -> Unit>(0).invoke() }.getOrNull()
-            }
-        }
-        val userManager = createUserManager()
-
-        userManager.signOut(playbackManager, wasInitiatedByUser = true)
-        advanceUntilIdle()
-
-        verify(showWhatsNewDot).reset()
-    }
-
-    @Test
-    fun `user-initiated sign out deletes all episode chats`() = runTest {
-        whenever(settings.getFullySignedOut()).thenReturn(false)
-        stubSyncManagerSignOut()
-        val userManager = createUserManager()
-
-        userManager.signOut(playbackManager, wasInitiatedByUser = true)
-        advanceUntilIdle()
-
-        verify(chatManager).deleteAllChats()
-    }
-
-    @Test
-    fun `server-forced sign out keeps episode chats`() = runTest {
-        whenever(settings.getFullySignedOut()).thenReturn(false)
-        stubSyncManagerSignOut()
-        val userManager = createUserManager()
-
-        userManager.signOut(playbackManager, wasInitiatedByUser = false)
-        advanceUntilIdle()
-
-        verify(userEpisodeManager).removeCloudStatusFromFiles(playbackManager)
-        verify(chatManager, never()).deleteAllChats()
-    }
-
-    @Test
-    fun `failing to delete episode chats does not stop the sign out`() = runTest {
-        whenever(settings.getFullySignedOut()).thenReturn(false)
-        stubSyncManagerSignOut()
-        chatManager.stub {
-            on { deleteAllChats() } doThrow IllegalStateException("Database error")
-        }
-        val userManager = createUserManager()
-
-        userManager.signOut(playbackManager, wasInitiatedByUser = true)
-        advanceUntilIdle()
-
-        verify(userEpisodeManager).removeCloudStatusFromFiles(playbackManager)
-    }
-
-    private fun stubSyncManagerSignOut() {
-        whenever(settings.showWhatsNewDot).thenReturn(mock<UserSetting<Boolean>>())
-        syncManager.stub {
-            on { signOut(any()) } doSuspendableAnswer { invocation ->
-                runCatching { invocation.getArgument<suspend () -> Unit>(0).invoke() }.getOrNull()
-            }
-        }
+        verify(syncManager, never()).signOut(any())
+        verify(podcastManager, never()).deleteAllPodcasts()
     }
 
     private fun TestScope.createUserManager() = UserManagerImpl(
         application = mock(),
         settings = settings,
         syncManager = syncManager,
-        subscriptionManager = mock(),
-        podcastManager = mock(),
+        subscriptionManager = subscriptionManager,
+        podcastManager = podcastManager,
         userEpisodeManager = userEpisodeManager,
         playlistDao = mock(),
         playlistsInitializer = mock(),
         applicationScope = CoroutineScope(StandardTestDispatcher(testScheduler)),
-        endOfYearSync = mock(),
-        notificationScheduler = mock(),
+        notificationScheduler = notificationScheduler,
         whatsNewManager = { whatsNewManager },
         chatManager = { chatManager },
     )

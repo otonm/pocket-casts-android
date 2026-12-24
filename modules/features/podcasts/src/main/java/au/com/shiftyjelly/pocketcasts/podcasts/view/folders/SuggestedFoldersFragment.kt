@@ -20,24 +20,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivityContract
-import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivityContract.OnboardingFinish
 import au.com.shiftyjelly.pocketcasts.compose.CallOnce
 import au.com.shiftyjelly.pocketcasts.compose.navigation.slideInToEnd
 import au.com.shiftyjelly.pocketcasts.compose.navigation.slideInToStart
 import au.com.shiftyjelly.pocketcasts.compose.navigation.slideOutToEnd
 import au.com.shiftyjelly.pocketcasts.compose.navigation.slideOutToStart
 import au.com.shiftyjelly.pocketcasts.podcasts.view.folders.SuggestedFoldersViewModel.UseFoldersState.Applied
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.SuggestedFoldersAction
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireString
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.parcelize.Parcelize
-import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.images.R as VR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 import au.com.shiftyjelly.pocketcasts.ui.R as UR
@@ -62,24 +56,6 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
     private val args get() = requireArguments().requireParcelable<Args>(ARGS_KEY)
 
     private val viewModel: SuggestedFoldersViewModel by viewModels()
-
-    private val onboardingLauncher = registerForActivityResult(OnboardingActivityContract()) { result ->
-        when (result) {
-            is OnboardingFinish.DoneApplySuggestedFolders -> {
-                resolveSuggestedFolders(result)
-            }
-
-            is OnboardingFinish.Done -> Unit
-
-            is OnboardingFinish.DoneGoToDiscover,
-            is OnboardingFinish.DoneShowPlusPromotion,
-            is OnboardingFinish.DoneShowWelcomeInReferralFlow,
-            null,
-            -> {
-                Timber.w("Unexpected onboarding result: $result")
-            }
-        }
-    }
 
     private var isFinalizingActionUsed = false
 
@@ -114,8 +90,8 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
                     SuggestedFoldersPage(
                         folders = state.suggestedFolders,
                         action = state.action,
-                        onActionClick = { state.action?.let { handleSuggestedAction(it, state.signInState.isSignedInAsPlusOrPatron) } },
-                        onCreateCustomFolderClick = { handleCustomFolderCreation(state.signInState.isSignedInAsPlusOrPatron) },
+                        onActionClick = { state.action?.let { handleSuggestedAction(it) } },
+                        onCreateCustomFolderClick = { handleCustomFolderCreation() },
                         onFolderClick = { folder ->
                             navController.navigate(SuggestedFoldersNavRoutes.folderDetailsDestination(folder.name))
                         },
@@ -166,37 +142,23 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
 
     private fun isDismissingWithoutAction() = !requireActivity().isChangingConfigurations && !isFinalizingActionUsed
 
-    private fun handleCustomFolderCreation(isUserPlusOrPatreon: Boolean) {
-        if (isUserPlusOrPatreon) {
-            FolderCreateFragment
-                .newInstance()
-                .show(parentFragmentManager, "create_folder_card")
-            finalizeAndDismiss()
-        } else {
-            launchOnboarding(SuggestedFoldersAction.CreateCustom)
-        }
+    private fun handleCustomFolderCreation() {
+        FolderCreateFragment
+            .newInstance()
+            .show(parentFragmentManager, "create_folder_card")
+        finalizeAndDismiss()
     }
 
-    private fun handleSuggestedAction(action: SuggestedAction, isUserPlusOrPatreon: Boolean) {
-        if (isUserPlusOrPatreon) {
-            when (action) {
-                SuggestedAction.UseFolders -> {
-                    viewModel.useSuggestedFolders()
-                }
-
-                SuggestedAction.ReplaceFolders -> {
-                    showConfirmationDialog()
-                }
+    private fun handleSuggestedAction(action: SuggestedAction) {
+        when (action) {
+            SuggestedAction.UseFolders -> {
+                viewModel.useSuggestedFolders()
             }
-        } else {
-            launchOnboarding(SuggestedFoldersAction.UseSuggestion)
-        }
-    }
 
-    private fun launchOnboarding(action: SuggestedFoldersAction) {
-        val launchFlow = OnboardingFlow.UpsellSuggestedFolder(action)
-        val launchIntent = OnboardingLauncher.launchIntent(requireActivity(), launchFlow)
-        onboardingLauncher.launch(launchIntent)
+            SuggestedAction.ReplaceFolders -> {
+                showConfirmationDialog()
+            }
+        }
     }
 
     private fun showConfirmationDialog() {
@@ -210,23 +172,6 @@ class SuggestedFoldersFragment : BaseDialogFragment() {
             .setIconId(VR.drawable.ic_replace)
             .setIconTint(UR.attr.primary_interactive_01)
             .show(childFragmentManager, "suggested-folders-confirmation-dialog")
-    }
-
-    private fun resolveSuggestedFolders(result: OnboardingFinish.DoneApplySuggestedFolders) {
-        when (result.action) {
-            SuggestedFoldersAction.UseSuggestion -> {
-                val suggestedAction = viewModel.state.value.action
-                if (suggestedAction != null) {
-                    handleSuggestedAction(suggestedAction, isUserPlusOrPatreon = true)
-                } else {
-                    Timber.w("Missing suggested action after onboarding process")
-                }
-            }
-
-            SuggestedFoldersAction.CreateCustom -> {
-                handleCustomFolderCreation(isUserPlusOrPatreon = true)
-            }
-        }
     }
 
     enum class Source {

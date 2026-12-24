@@ -60,10 +60,6 @@ fun TvFilesScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val openNowPlaying = LocalOpenNowPlaying.current
 
-    LaunchedEffect(Unit) {
-        viewModel.onShown()
-    }
-
     TvFilesContent(
         uiState = uiState,
         onPlayFile = { file ->

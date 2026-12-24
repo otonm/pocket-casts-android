@@ -7,10 +7,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.Chapter
 import au.com.shiftyjelly.pocketcasts.models.to.ChapterOrigin
 import au.com.shiftyjelly.pocketcasts.models.to.Chapters
-import au.com.shiftyjelly.pocketcasts.models.type.Subscription
-import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
-import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.player.view.chapters.ChaptersViewModel
 import au.com.shiftyjelly.pocketcasts.player.view.chapters.ChaptersViewModel.EmptyState
 import au.com.shiftyjelly.pocketcasts.player.view.chapters.ChaptersViewModel.Mode
@@ -28,7 +24,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import java.time.Instant
 import java.util.Date
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -100,15 +95,6 @@ class ChaptersViewModelTest {
     private val playbackStateFlow = MutableStateFlow(PlaybackState(episodeUuid = "id"))
     private val episodeFlow = MutableStateFlow<BaseEpisode>(episode)
     private val chaptersFlow = MutableStateFlow(chapters)
-    private val plusSubscription = Subscription(
-        tier = SubscriptionTier.Plus,
-        billingCycle = BillingCycle.Monthly,
-        platform = SubscriptionPlatform.Android,
-        expiryDate = Instant.now(),
-        isAutoRenewing = true,
-        giftDays = 0,
-    )
-    private val subscriptionFlow = MutableStateFlow<Subscription?>(plusSubscription)
 
     private val showGeneratedChaptersFlow = MutableStateFlow(false)
     private val showGeneratedChapters = mock<UserSetting<Boolean>> {
@@ -123,9 +109,6 @@ class ChaptersViewModelTest {
         whenever(episodeManager.findEpisodeByUuidFlow(any())).thenReturn(emptyFlow())
         whenever(episodeManager.findEpisodeByUuidFlow("id")).thenReturn(episodeFlow)
         whenever(chapterManager.observerChaptersForEpisode("id")).thenReturn(chaptersFlow)
-        val userSetting = mock<UserSetting<Subscription?>>()
-        whenever(userSetting.flow).thenReturn(subscriptionFlow)
-        whenever(settings.cachedSubscription).thenReturn(userSetting)
         whenever(settings.showGeneratedChapters).thenReturn(showGeneratedChapters)
 
         chaptersViewModel = ChaptersViewModel(
@@ -228,13 +211,6 @@ class ChaptersViewModelTest {
     }
 
     @Test
-    fun `paid user can skip chapters`() = runTest {
-        chaptersViewModel.uiState.test {
-            assertTrue(awaitItem().canSkipChapters)
-        }
-    }
-
-    @Test
     fun `generated chapters appearing and disappearing are reflected in the ui state`() = runTest {
         val embedded = Chapter("Embedded", 0.milliseconds, 100.milliseconds, index = 0, uiIndex = 1, origin = ChapterOrigin.PodcastIndex)
         val generated = Chapter("Generated", 101.milliseconds, 200.milliseconds, index = 1, uiIndex = 2, origin = ChapterOrigin.Generated)
@@ -248,15 +224,6 @@ class ChaptersViewModelTest {
 
             chaptersFlow.value = Chapters(listOf(embedded, generated))
             assertTrue(awaitItem().hasGeneratedChapters)
-        }
-    }
-
-    @Test
-    fun `free user cant skip chapters`() = runTest {
-        subscriptionFlow.value = null
-
-        chaptersViewModel.uiState.test {
-            assertFalse(awaitItem().canSkipChapters)
         }
     }
 
@@ -294,25 +261,11 @@ class ChaptersViewModelTest {
         chaptersViewModel.uiState.test {
             assertFalse(awaitItem().isTogglingChapters)
 
-            chaptersViewModel.enableTogglingOrUpsell(true)
+            chaptersViewModel.enableToggling(true)
             assertTrue(awaitItem().isTogglingChapters)
 
-            chaptersViewModel.enableTogglingOrUpsell(false)
+            chaptersViewModel.enableToggling(false)
             assertFalse(awaitItem().isTogglingChapters)
-        }
-    }
-
-    @Test
-    fun `free user cant toggle chapters`() = runTest {
-        subscriptionFlow.value = null
-
-        chaptersViewModel.uiState.test {
-            assertFalse(awaitItem().isTogglingChapters)
-
-            chaptersViewModel.enableTogglingOrUpsell(true)
-            chaptersViewModel.enableTogglingOrUpsell(false)
-
-            expectNoEvents()
         }
     }
 
@@ -462,89 +415,6 @@ class ChaptersViewModelTest {
             val state = awaitItem()
             assertNull(state.emptyState)
             assertTrue(state.showChaptersTab)
-        }
-    }
-
-    @Test
-    fun `show upsell for free users on a podcast episode without chapters`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        subscriptionFlow.value = null
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.uiState.test {
-            val state = awaitItem()
-            assertTrue(state.showUpsell)
-            assertTrue(state.showChaptersTab)
-        }
-    }
-
-    @Test
-    fun `do not show upsell to subscribers`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.uiState.test {
-            assertFalse(awaitItem().showUpsell)
-        }
-    }
-
-    @Test
-    fun `do not show upsell when the episode has chapters`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        subscriptionFlow.value = null
-
-        chaptersViewModel.uiState.test {
-            assertFalse(awaitItem().showUpsell)
-        }
-    }
-
-    @Test
-    fun `show upsell on podcast episodes without a generated transcript`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        subscriptionFlow.value = null
-        chaptersFlow.value = Chapters()
-        episodeFlow.value = episode.copy(hasGeneratedTranscript = false)
-
-        chaptersViewModel.uiState.test {
-            assertTrue(awaitItem().showUpsell)
-        }
-    }
-
-    @Test
-    fun `do not show upsell for user files`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        subscriptionFlow.value = null
-        chaptersFlow.value = Chapters()
-        episodeFlow.value = UserEpisode(uuid = "id", publishedDate = Date())
-
-        chaptersViewModel.uiState.test {
-            val state = awaitItem()
-            assertFalse(state.showUpsell)
-            assertFalse(state.showChaptersTab)
-        }
-    }
-
-    @Test
-    fun `do not show upsell while the feature is disabled`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, false)
-        subscriptionFlow.value = null
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.uiState.test {
-            assertFalse(awaitItem().showUpsell)
-        }
-    }
-
-    @Test
-    fun `free user without chapters still gets the upsell instead of a generate prompt`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        subscriptionFlow.value = null
-        chaptersFlow.value = Chapters()
-
-        chaptersViewModel.uiState.test {
-            val state = awaitItem()
-            assertTrue(state.showUpsell)
-            assertNull(state.emptyState)
         }
     }
 

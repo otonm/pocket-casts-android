@@ -22,9 +22,6 @@ import au.com.shiftyjelly.pocketcasts.compose.components.AnimatedPlayPauseButton
 import au.com.shiftyjelly.pocketcasts.compose.components.rememberViewInteropNestedScrollConnection
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.ToolbarColors
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptPage
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptShareButton
@@ -84,7 +81,6 @@ class TranscriptFragment : BaseDialogFragment() {
                 fingerprintTimingManager = viewModel.fingerprintTimingManager,
                 playbackManager = viewModel.playbackManager,
                 toolbarPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp),
-                paywallPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 transcriptPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp),
                 onClickClose = {
                     viewModel.hideSearch()
@@ -97,12 +93,6 @@ class TranscriptFragment : BaseDialogFragment() {
                 onSelectNextSearch = viewModel::selectNextSearchMatch,
                 onShowSearchBar = viewModel::openSearch,
                 onHideSearchBar = viewModel::hideSearch,
-                onClickSubscribe = {
-                    OnboardingLauncher.openOnboardingFlow(
-                        requireActivity(),
-                        OnboardingFlow.Upsell(OnboardingUpgradeSource.GENERATED_TRANSCRIPTS),
-                    )
-                },
                 toolbarTrailingContent = { toolbarColors ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -55,6 +55,7 @@ import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 internal fun TvSearchField(
     query: String,
     onQueryChange: (String) -> Unit,

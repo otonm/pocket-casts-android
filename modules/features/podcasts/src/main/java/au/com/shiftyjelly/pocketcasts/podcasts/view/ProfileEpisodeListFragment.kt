@@ -51,12 +51,8 @@ import au.com.shiftyjelly.pocketcasts.preferences.model.AutoPlaySource
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeRowDataProvider
-import au.com.shiftyjelly.pocketcasts.repositories.sync.StarredSyncWorker
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.settings.AutoDownloadSettingsFragment
 import au.com.shiftyjelly.pocketcasts.settings.ManualCleanupFragment
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.ManualCleanupViewModel
 import au.com.shiftyjelly.pocketcasts.ui.extensions.themed
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
@@ -135,9 +131,6 @@ class ProfileEpisodeListFragment :
 
     @Inject
     lateinit var rowDataProvider: EpisodeRowDataProvider
-
-    @Inject
-    lateinit var syncManager: SyncManager
 
     private val viewModel: ProfileEpisodeListViewModel by viewModels()
     private val cleanUpViewModel: ManualCleanupViewModel by viewModels()
@@ -250,10 +243,6 @@ class ProfileEpisodeListFragment :
         super.onViewCreated(view, savedInstanceState)
         viewModel.setup(mode)
 
-        if (savedInstanceState == null) {
-            startStarredSyncWorker()
-        }
-
         updateToolbar()
 
         binding?.recyclerView?.let {
@@ -304,10 +293,7 @@ class ProfileEpisodeListFragment :
                         actionLabel = stringResource(LR.string.encourage_account_banner_action_label),
                         icon = painterResource(IR.drawable.ic_filters_clock),
                         onActionClick = {
-                            OnboardingLauncher.openOnboardingFlow(
-                                activity = requireActivity(),
-                                onboardingFlow = OnboardingFlow.LoggedOut,
-                            )
+                            viewModel.dismissFreeAccountBanner()
                         },
                         onDismiss = {
                             viewModel.dismissFreeAccountBanner()
@@ -439,15 +425,6 @@ class ProfileEpisodeListFragment :
                     binding?.recyclerView?.updatePadding(bottom = it)
                 }
             }
-        }
-    }
-
-    private fun startStarredSyncWorker() {
-        if (mode is Mode.Starred) {
-            StarredSyncWorker.enqueue(
-                syncManager = syncManager,
-                context = requireContext(),
-            )
         }
     }
 

@@ -1,17 +1,13 @@
 package au.com.shiftyjelly.pocketcasts.settings.viewmodel
 
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.toLiveData
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.OnboardingNotificationType
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.ui.helper.AppIcon
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,7 +16,6 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class SettingsAppearanceViewModel @Inject constructor(
-    userManager: UserManager,
     private val settings: Settings,
     val userEpisodeManager: UserEpisodeManager,
     val theme: Theme,
@@ -28,13 +23,9 @@ class SettingsAppearanceViewModel @Inject constructor(
     private val notificationManager: NotificationManager,
 ) : ViewModel() {
 
-    val signInState: LiveData<SignInState> = userManager.getSignInState().toLiveData()
     val createAccountState = MutableLiveData<SettingsAppearanceState>().apply { value = SettingsAppearanceState.Empty }
     val showArtworkOnLockScreen = settings.showArtworkOnLockScreen.flow
     val artworkConfiguration = settings.artworkConfiguration.flow
-
-    var changeThemeType: Pair<Theme.ThemeType?, Theme.ThemeType?> = Pair(null, null)
-    var changeAppIconType: Pair<AppIcon.AppIconType?, AppIcon.AppIconType?> = Pair(null, null)
 
     fun onThemeChanged() {
         viewModelScope.launch {
@@ -74,14 +65,6 @@ class SettingsAppearanceViewModel @Inject constructor(
     fun updateUseEpisodeArtwork(value: Boolean) {
         val currentConfiguration = settings.artworkConfiguration.value
         settings.artworkConfiguration.set(currentConfiguration.copy(useEpisodeArtwork = value), updateModifiedAt = true)
-    }
-
-    fun updateChangeThemeType(value: Pair<Theme.ThemeType?, Theme.ThemeType?>) {
-        changeThemeType = value
-    }
-
-    fun updateChangeAppIconType(value: Pair<AppIcon.AppIconType?, AppIcon.AppIconType?>) {
-        changeAppIconType = value
     }
 
     fun useAndroidLightDarkMode(use: Boolean, activity: AppCompatActivity?) {

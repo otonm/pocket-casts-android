@@ -566,17 +566,6 @@ class DeepLinkFactoryTest {
     }
 
     @Test
-    fun createAccount() {
-        val intent = Intent()
-            .setAction(ACTION_VIEW)
-            .setData(Uri.parse("pktc://signup"))
-
-        val deepLink = factory.create(intent)
-
-        assertEquals(CreateAccountDeepLink, deepLink)
-    }
-
-    @Test
     fun openApp() {
         val intent = Intent()
             .setAction(ACTION_VIEW)
@@ -585,39 +574,6 @@ class DeepLinkFactoryTest {
         val deepLink = factory.create(intent)
 
         assertEquals(AppOpenDeepLink, deepLink)
-    }
-
-    @Test
-    fun upgradeAccount() {
-        val intent = Intent()
-            .setAction(ACTION_VIEW)
-            .setData(Uri.parse("pktc://upgrade"))
-
-        val deepLink = factory.create(intent)
-
-        assertEquals(UpgradeAccountDeepLink, deepLink)
-    }
-
-    @Test
-    fun promoCode() {
-        val intent = Intent()
-            .setAction(ACTION_VIEW)
-            .setData(Uri.parse("pktc://redeem/promo/ABC-123"))
-
-        val deepLink = factory.create(intent)
-
-        assertEquals(PromoCodeDeepLink("ABC-123"), deepLink)
-    }
-
-    @Test
-    fun promoCodeWithLongPath() {
-        val intent = Intent()
-            .setAction(ACTION_VIEW)
-            .setData(Uri.parse("pktc://redeem/promo/with/some/long/path/ABC-123"))
-
-        val deepLink = factory.create(intent)
-
-        assertEquals(PromoCodeDeepLink("ABC-123"), deepLink)
     }
 
     @Test
@@ -643,28 +599,6 @@ class DeepLinkFactoryTest {
     }
 
     @Test
-    fun trending() {
-        val intent = Intent()
-            .setAction(ACTION_VIEW)
-            .setData(Uri.parse("pktc://discover/trending"))
-
-        val deepLink = factory.create(intent)
-
-        assertEquals(TrendingDeepLink, deepLink)
-    }
-
-    @Test
-    fun recommendations() {
-        val intent = Intent()
-            .setAction(ACTION_VIEW)
-            .setData(Uri.parse("pktc://discover/recommendations"))
-
-        val deepLink = factory.create(intent)
-
-        assertEquals(RecommendationsDeepLink, deepLink)
-    }
-
-    @Test
     fun nativeShare() {
         val intent = Intent()
             .setAction(ACTION_VIEW)
@@ -680,17 +614,6 @@ class DeepLinkFactoryTest {
             ),
             deepLink,
         )
-    }
-
-    @Test
-    fun upsell() {
-        val intent = Intent()
-            .setAction(ACTION_VIEW)
-            .setData(Uri.parse("pktc://upsell"))
-
-        val deepLink = factory.create(intent)
-
-        assertEquals(UpsellDeepLink, deepLink)
     }
 
     @Test

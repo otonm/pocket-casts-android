@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -31,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
@@ -61,14 +59,6 @@ import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import androidx.transition.Slide
 import au.com.shiftyjelly.pocketcasts.R
-import au.com.shiftyjelly.pocketcasts.account.AccountActivity
-import au.com.shiftyjelly.pocketcasts.account.PromoCodeUpgradedFragment
-import au.com.shiftyjelly.pocketcasts.account.deviceapprove.DeviceApproveFragment
-import au.com.shiftyjelly.pocketcasts.account.onboarding.AccountBenefitsFragment
-import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivity
-import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivityContract
-import au.com.shiftyjelly.pocketcasts.account.onboarding.OnboardingActivityContract.OnboardingFinish
-import au.com.shiftyjelly.pocketcasts.account.watchsync.WatchSync
 import au.com.shiftyjelly.pocketcasts.appreview.AppReviewDialogFragment
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.components.AnimatedNonNullVisibility
@@ -79,8 +69,6 @@ import au.com.shiftyjelly.pocketcasts.deeplink.AddBookmarkDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.AppOpenDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.AssistantDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ChangeBookmarkTitleDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.CloudFilesDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.CreateAccountDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.DeepLink.Companion.EXTRA_PAGE
 import au.com.shiftyjelly.pocketcasts.deeplink.DeepLinkFactory
 import au.com.shiftyjelly.pocketcasts.deeplink.DeleteBookmarkDeepLink
@@ -89,12 +77,8 @@ import au.com.shiftyjelly.pocketcasts.deeplink.DownloadsDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ImportDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.NativeShareDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.OpmlImportDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.PairDeviceDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.PlayFromSearchDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.PocketCastsWebsiteGetDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.PromoCodeDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.RecommendationsDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.ReferralsDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShareListDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowBookmarkDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowDiscoverDeepLink
@@ -107,16 +91,10 @@ import au.com.shiftyjelly.pocketcasts.deeplink.ShowPodcastFromUrlDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowPodcastsDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowUpNextModalDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowUpNextTabDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.SignInDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.SmartFoldersDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.SonosDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.StaffPicksDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ThemesDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.TrendingDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.UpgradeAccountDeepLink
-import au.com.shiftyjelly.pocketcasts.deeplink.UpsellDeepLink
 import au.com.shiftyjelly.pocketcasts.discover.util.DiscoverDeepLinkManager
-import au.com.shiftyjelly.pocketcasts.discover.util.DiscoverDeepLinkManager.Companion.RECOMMENDATIONS_USER
 import au.com.shiftyjelly.pocketcasts.discover.util.DiscoverDeepLinkManager.Companion.STAFF_PICKS_LIST_ID
 import au.com.shiftyjelly.pocketcasts.discover.view.DiscoverFragment
 import au.com.shiftyjelly.pocketcasts.discover.view.NetworksGridFragment
@@ -133,7 +111,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
-import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.navigation.BottomNavigator
 import au.com.shiftyjelly.pocketcasts.navigation.FragmentInfo
 import au.com.shiftyjelly.pocketcasts.navigation.NavigatorAction
@@ -158,13 +135,6 @@ import au.com.shiftyjelly.pocketcasts.podcasts.view.podcasts.PodcastsFragment
 import au.com.shiftyjelly.pocketcasts.podcasts.view.share.ShareListIncomingFragment
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.AppReviewReason
-import au.com.shiftyjelly.pocketcasts.profile.ProfileFragment
-import au.com.shiftyjelly.pocketcasts.profile.SubCancelledFragment
-import au.com.shiftyjelly.pocketcasts.profile.TrialFinishedFragment
-import au.com.shiftyjelly.pocketcasts.profile.cloud.CloudFileBottomSheetFragment
-import au.com.shiftyjelly.pocketcasts.profile.cloud.CloudFilesFragment
-import au.com.shiftyjelly.pocketcasts.profile.sonos.SonosAppLinkActivity
-import au.com.shiftyjelly.pocketcasts.referrals.ReferralsGuestPassFragment
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
 import au.com.shiftyjelly.pocketcasts.repositories.di.NotificationPermissionChecker
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
@@ -179,33 +149,25 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.VideoSurfaceState
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.Playlist
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.refresh.RefreshPodcastsTask
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.search.SearchFragment
 import au.com.shiftyjelly.pocketcasts.servers.ServiceManager
-import au.com.shiftyjelly.pocketcasts.servers.model.NetworkLoadableList.Companion.TRENDING
 import au.com.shiftyjelly.pocketcasts.settings.AppearanceSettingsFragment
 import au.com.shiftyjelly.pocketcasts.settings.ExportSettingsFragment
 import au.com.shiftyjelly.pocketcasts.settings.SettingsFragment
 import au.com.shiftyjelly.pocketcasts.settings.developer.DeveloperFragment
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingFlow
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
-import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.settings.whatsnew.WhatsNewFragment
 import au.com.shiftyjelly.pocketcasts.ui.MainActivityViewModel.NavigationState
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.ui.helper.NavigationBarColor
 import au.com.shiftyjelly.pocketcasts.ui.helper.StatusBarIconColor
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
-import au.com.shiftyjelly.pocketcasts.utils.AccountEncouragement
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import au.com.shiftyjelly.pocketcasts.utils.observeOnce
 import au.com.shiftyjelly.pocketcasts.view.LockableBottomSheetBehavior
 import au.com.shiftyjelly.pocketcasts.views.activity.WebViewActivity
 import au.com.shiftyjelly.pocketcasts.views.extensions.showAllowingStateLoss
@@ -222,7 +184,6 @@ import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import io.reactivex.disposables.CompositeDisposable
 import io.reactivex.rxkotlin.addTo
-import java.time.Instant
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -255,7 +216,6 @@ class MainActivity :
     FragmentHostListener,
     PlayerBottomSheet.PlayerBottomSheetListener,
     SearchFragment.Listener,
-    OnboardingLauncher,
     CoroutineScope,
     NotificationPermissionChecker {
 
@@ -266,8 +226,6 @@ class MainActivity :
         init {
             AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
         }
-
-        const val PROMOCODE_REQUEST_CODE = 2
     }
 
     @Inject
@@ -289,16 +247,7 @@ class MainActivity :
     lateinit var settings: Settings
 
     @Inject
-    lateinit var userEpisodeManager: UserEpisodeManager
-
-    @Inject
     lateinit var warningsHelper: WarningsHelper
-
-    @Inject
-    lateinit var syncManager: SyncManager
-
-    @Inject
-    lateinit var watchSync: WatchSync
 
     @Inject
     lateinit var notificationHelper: NotificationHelper
@@ -323,8 +272,6 @@ class MainActivity :
     private val disposables = CompositeDisposable()
     private var videoPlayerShown: Boolean = false
     private var overrideNextRefreshTimer: Boolean = false
-    private var isEndOfYearBadgeVisible = false
-    private var isWhatsNewBadgeVisible = false
 
     private var mediaRouter: MediaRouter? = null
     private val mediaRouterCallback = object : MediaRouter.Callback() {}
@@ -347,8 +294,6 @@ class MainActivity :
 
     private var bottomSheetTag: String? = null
 
-    // hasCompletedOnboarding() flips true as onboarding finishes, which would chain the modal onto the same launch.
-    private var launchedInitialOnboarding: Boolean = false
     private var pendingBottomSheetFragment: Fragment? = null
 
     override val coroutineContext: CoroutineContext
@@ -356,40 +301,6 @@ class MainActivity :
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var navigator: BottomNavigator
-
-    private val onboardingLauncher: ActivityResultLauncher<Intent> = registerForActivityResult(OnboardingActivityContract()) { result ->
-        when (result) {
-            is OnboardingFinish.Done -> {
-                if (!settings.hasCompletedOnboarding()) {
-                    lifecycleScope.launch { openLandingTabAfterOnboarding() }
-                }
-                settings.setHasDoneInitialOnboarding()
-            }
-
-            is OnboardingFinish.DoneGoToDiscover -> {
-                settings.setHasDoneInitialOnboarding()
-                openTab(VR.id.navigation_discover)
-            }
-
-            is OnboardingFinish.DoneShowPlusPromotion -> {
-                lifecycleScope.launch {
-                    if (!settings.hasCompletedOnboarding()) {
-                        openLandingTabAfterOnboarding()
-                    }
-                    settings.setHasDoneInitialOnboarding()
-                    OnboardingLauncher.openOnboardingFlow(this@MainActivity, OnboardingFlow.Upsell(OnboardingUpgradeSource.FINISHED_ONBOARDING))
-                }
-            }
-
-            is OnboardingFinish.DoneShowWelcomeInReferralFlow -> {
-                settings.showReferralWelcome.set(true, updateModifiedAt = false)
-            }
-
-            is OnboardingFinish.DoneApplySuggestedFolders, null -> {
-                Timber.e("Unexpected result $result from onboarding activity")
-            }
-        }
-    }
 
     private val bookmarkActivityLauncher: ActivityResultLauncher<Intent> = registerForActivityResult(
         BookmarkActivityContract(),
@@ -469,29 +380,6 @@ class MainActivity :
 
         playbackManager.setNotificationPermissionChecker(this)
 
-        val hasCompletedOnboarding = settings.hasCompletedOnboarding()
-        val isLoggedIn = syncManager.isLoggedIn()
-        val isPairingDeepLink = deepLinkFactory.create(intent) is PairDeviceDeepLink
-        val showOnboarding = !hasCompletedOnboarding && !isLoggedIn && !isPairingDeepLink
-        val needsLoginPromptAfterRestore = settings.getNeedsLoginPromptAfterRestore()
-        // Only show if savedInstanceState is null in order to avoid creating onboarding activity twice.
-        if (showOnboarding && savedInstanceState == null) {
-            launchedInitialOnboarding = true
-            openOnboardingFlow(OnboardingFlow.InitialOnboarding)
-        }
-
-        // After restore from backup, consume the restore flag on fresh launch so it can't
-        // trigger later unexpectedly, and suppress the generic encouragement flag when this
-        // path launches the same account encouragement flow.
-        if (savedInstanceState == null && needsLoginPromptAfterRestore) {
-            settings.setNeedsLoginPromptAfterRestore(false)
-            if (!showOnboarding && !isLoggedIn) {
-                // Anchor the clock so encourageAccountCreation() doesn't also show the modal this launch.
-                settings.freeAccountEncouragementLastShown.set(Instant.now(), updateModifiedAt = true)
-                openOnboardingFlow(OnboardingFlow.AccountEncouragement)
-            }
-        }
-
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -556,10 +444,6 @@ class MainActivity :
                     if (settings.getEndOfYearShowModal()) {
                         setupEndOfYearLaunchBottomSheet()
                     }
-                    if (settings.getEndOfYearShowBadge2025()) {
-                        isEndOfYearBadgeVisible = true
-                        renderProfileBadge()
-                    }
                 }
             }
         }
@@ -568,25 +452,11 @@ class MainActivity :
             showPlayback2026SheetIfNeeded()
         }
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.hasUnseenWhatsNew.collect { hasUnseen ->
-                    val isProfileShown = isProfileRootShown()
-                    if (hasUnseen && isProfileShown) {
-                        viewModel.onProfileShown()
-                    }
-                    isWhatsNewBadgeVisible = hasUnseen && !isProfileShown
-                    renderProfileBadge()
-                }
-            }
-        }
-
         var selectedTab = settings.selectedTab()
         val tabs = buildMap {
             put(VR.id.navigation_podcasts) { FragmentInfo(PodcastsFragment(), true) }
             put(VR.id.navigation_filters) { FragmentInfo(PlaylistsFragment(), true) }
             put(VR.id.navigation_discover) { FragmentInfo(DiscoverFragment(), false) }
-            put(VR.id.navigation_profile) { FragmentInfo(ProfileFragment(), true) }
             put(VR.id.navigation_upnext) {
                 FragmentInfo(
                     UpNextFragment.newInstance(
@@ -654,19 +524,7 @@ class MainActivity :
                 if (it is NavigatorAction.TabSwitched) {
                     val currentTab = navigator.currentTab()
                     if (settings.selectedTab() != currentTab) {
-                        when (currentTab) {
-                            VR.id.navigation_profile -> {
-                                resetEoYBadgeIfNeeded()
-                                viewModel.onProfileShown()
-                            }
-                        }
-                    }
-                    settings.setSelectedTab(currentTab)
-                } else if (it is NavigatorAction.FragmentRemoved && isProfileRootShown()) {
-                    viewModel.onProfileShown()
-                } else if (it is NavigatorAction.NewFragmentAdded) {
-                    if (navigator.currentTab() == VR.id.navigation_profile) {
-                        resetEoYBadgeIfNeeded()
+                        settings.setSelectedTab(currentTab)
                     }
                 }
             }
@@ -681,80 +539,7 @@ class MainActivity :
 
         ThemeSettingObserver(this, theme, settings.themeReconfigurationEvents).observeThemeChanges()
 
-        encourageAccountCreation()
         setupAppReviewPrompt()
-    }
-
-    private fun resetEoYBadgeIfNeeded() {
-        if (isEndOfYearBadgeVisible && settings.getEndOfYearShowBadge2025()) {
-            isEndOfYearBadgeVisible = false
-            settings.setEndOfYearShowBadge2025(false)
-            renderProfileBadge()
-        }
-    }
-
-    private fun isProfileRootShown(): Boolean {
-        return navigator.currentTab() == VR.id.navigation_profile && navigator.isAtRootOfStack() && !viewModel.isPlayerOpen
-    }
-
-    private fun renderProfileBadge() {
-        if (isEndOfYearBadgeVisible || isWhatsNewBadgeVisible) {
-            binding.bottomNavigation.getOrCreateBadge(VR.id.navigation_profile)
-        } else {
-            binding.bottomNavigation.removeBadge(VR.id.navigation_profile)
-        }
-    }
-
-    private fun encourageAccountCreation() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                if (!FeatureFlag.isEnabled(Feature.ENCOURAGE_ACCOUNT_CREATION)) {
-                    return@repeatOnLifecycle
-                }
-
-                if (launchedInitialOnboarding) {
-                    return@repeatOnLifecycle
-                }
-
-                val isSignedIn = viewModel.signInState.asFlow().first().isSignedIn
-                val isEligible = !isSignedIn && settings.hasCompletedOnboarding()
-
-                val decision = AccountEncouragement.decide(
-                    isEligible = isEligible,
-                    lastShown = settings.freeAccountEncouragementLastShown.value,
-                    now = Instant.now(),
-                )
-                when (decision) {
-                    AccountEncouragement.Decision.Wait -> return@repeatOnLifecycle
-
-                    AccountEncouragement.Decision.Show -> {
-                        if (bottomSheetTag != null || pendingBottomSheetFragment != null) {
-                            return@repeatOnLifecycle
-                        }
-
-                        settings.freeAccountEncouragementLastShown.set(Instant.now(), updateModifiedAt = true)
-
-                        if (Util.isTablet(this@MainActivity)) {
-                            AccountBenefitsFragment().show(supportFragmentManager, "account_benefits_fragment")
-                        } else {
-                            openOnboardingFlow(OnboardingFlow.AccountEncouragement)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    override fun launchIntent(onboardingFlow: OnboardingFlow): Intent {
-        return OnboardingActivity.newInstance(this, onboardingFlow)
-    }
-
-    override fun openOnboardingFlow(onboardingFlow: OnboardingFlow) {
-        onboardingLauncher.launch(
-            launchIntent(onboardingFlow),
-            ActivityOptionsCompat
-                .makeCustomAnimation(this, R.anim.onboarding_enter, R.anim.onboarding_disappear),
-        )
     }
 
     override fun onStart() {
@@ -1076,9 +861,8 @@ class MainActivity :
     }
 
     private fun showPlayback2026SheetIfNeeded() {
-        // Onboarding, What's New and the End of Year prompt go first. The sheet waits for them,
-        // or for the next launch after onboarding.
-        if (launchedInitialOnboarding || settings.playback2026SheetShown.value) return
+        // The End of Year prompt goes first. The sheet waits for it, or for the next launch.
+        if (settings.playback2026SheetShown.value) return
         lifecycleScope.launch {
             if (!viewModel.shouldShowPlayback2026Sheet()) return@launch
             val viewGroup = binding.modalBottomSheet
@@ -1111,21 +895,11 @@ class MainActivity :
     }
 
     override fun showStoriesOrAccount(source: String) {
-        if (viewModel.isSignedIn) {
-            showStories(StoriesSource.fromString(source))
-        } else {
-            viewModel.waitingForSignInToShowStories = true
-            openOnboardingFlow(OnboardingFlow.LoggedOut)
-        }
+        showStories(StoriesSource.fromString(source))
     }
 
     override fun showPlayback2026OrAccount() {
-        if (viewModel.isSignedIn) {
-            Playback2026.start(this)
-        } else {
-            viewModel.waitingForSignInToShowPlayback2026 = true
-            openOnboardingFlow(OnboardingFlow.LoggedOut)
-        }
+        Playback2026.start(this)
     }
 
     private fun showStories(source: StoriesSource) {
@@ -1212,39 +986,10 @@ class MainActivity :
         }
 
         viewModel.signInState.observe(this) { signinState ->
-            val subscription = (signinState as? SignInState.SignedIn)?.subscription
-
-            if (signinState.isSignedIn) {
-                if (viewModel.waitingForSignInToShowStories) {
-                    showStories(StoriesSource.USER_LOGIN)
-                    viewModel.waitingForSignInToShowStories = false
-                } else if (viewModel.waitingForSignInToShowPlayback2026) {
-                    Playback2026.start(this@MainActivity)
-                    viewModel.waitingForSignInToShowPlayback2026 = false
-                } else if (settings.getEndOfYearShowModal()) {
-                    if (isWhatsNewShowing()) return@observe
-                    showEndOfYearModal()
-                }
+            if (signinState.isSignedIn && settings.getEndOfYearShowModal()) {
+                if (isWhatsNewShowing()) return@observe
+                showEndOfYearModal()
             }
-
-            if (subscription != null) {
-                if (viewModel.shouldShowCancelled(subscription)) {
-                    val cancelledFragment = SubCancelledFragment.newInstance()
-                    showBottomSheet(cancelledFragment)
-                }
-            } else {
-                applicationScope.launch { userEpisodeManager.removeCloudStatusFromFiles(playbackManager) }
-            }
-
-            if (viewModel.shouldShowTrialFinished(signinState)) {
-                val trialFinished = TrialFinishedFragment()
-                showBottomSheet(trialFinished) {
-                    settings.setTrialFinishedSeen(true)
-                }
-            }
-
-            // Result is intentionally ignored; failures are logged internally by sendAuthToDataLayer
-            lifecycleScope.launch { watchSync.sendAuthToDataLayer() }
         }
 
         lifecycleScope.launch {
@@ -1443,9 +1188,6 @@ class MainActivity :
         updateNavAndStatusColors(playerOpen = false, playingPodcast = null)
 
         viewModel.isPlayerOpen = false
-        if (isProfileRootShown()) {
-            viewModel.onProfileShown()
-        }
         viewModel.closeMultiSelect()
         playerBottomSheetBackCallback?.isEnabled = false
         playerContainerCallbackUpdater?.invoke()
@@ -1457,12 +1199,6 @@ class MainActivity :
 
     override fun openTab(tabId: Int) {
         navigator.switchTab(tabId)
-    }
-
-    private suspend fun openLandingTabAfterOnboarding() {
-        val podcastCount = podcastManager.countSubscribed()
-        val landingTab = if (podcastCount == 0) VR.id.navigation_discover else VR.id.navigation_podcasts
-        openTab(landingTab)
     }
 
     override fun showBottomSheet(fragment: Fragment) {
@@ -1609,10 +1345,6 @@ class MainActivity :
         navigator.reset(tab = VR.id.navigation_filters, resetRootFragment = true)
     }
 
-    override fun closeProfileToRoot() {
-        navigator.reset(tab = VR.id.navigation_profile, resetRootFragment = false)
-    }
-
     override fun openCreatePlaylist() {
         closePlayer()
         navigator.reset(tab = VR.id.navigation_filters, resetRootFragment = false)
@@ -1678,27 +1410,6 @@ class MainActivity :
     override fun onSearchFolderClick(folderUuid: String) {
         val fragment = PodcastsFragment.newInstance(folderUuid)
         addFragment(fragment)
-    }
-
-    override fun showAccountUpgradeNow(autoSelectPlus: Boolean) {
-        showAccountUpgradeNowDialog(autoSelectPlus = autoSelectPlus)
-    }
-
-    private fun showAccountUpgradeNowDialog(autoSelectPlus: Boolean = false) {
-        val observer: Observer<SignInState> = Observer { value ->
-            val intent = if (value.isSignedInAsFree) {
-                AccountActivity.newUpgradeInstance(this)
-            } else if (autoSelectPlus) {
-                AccountActivity.newAutoSelectPlusInstance(
-                    this,
-                )
-            } else {
-                Intent(this, AccountActivity::class.java)
-            }
-            startActivity(intent)
-        }
-
-        viewModel.signInState.observeOnce(this, observer)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1803,10 +1514,6 @@ class MainActivity :
                     addFragment(PlaylistFragment.newInstance(deepLink.playlistUuid, type))
                 }
 
-                is CreateAccountDeepLink -> {
-                    openOnboardingFlow(OnboardingFlow.LoggedOut)
-                }
-
                 is ShowFiltersDeepLink -> {
                     closePlayer()
                     openTab(VR.id.navigation_filters)
@@ -1816,32 +1523,12 @@ class MainActivity :
                     // Do nothing when the user goes to https://pocketcasts.com/get it should either open the play store or the user's app
                 }
 
-                is ReferralsDeepLink -> {
-                    openReferralClaim(deepLink.code)
-                }
-
                 is ShowPodcastFromUrlDeepLink -> {
                     openPodcastUrl(deepLink.url)
                 }
 
-                is SonosDeepLink -> {
-                    startActivityForResult(
-                        SonosAppLinkActivity.buildIntent(deepLink.state, this),
-                        SonosAppLinkActivity.SONOS_APP_ACTIVITY_RESULT,
-                    )
-                }
-
                 is ShareListDeepLink -> {
                     addFragment(ShareListIncomingFragment.newInstance(deepLink.path, SourceView.fromString(deepLink.sourceView)))
-                }
-
-                is CloudFilesDeepLink -> {
-                    openCloudFiles()
-                }
-
-                is UpsellDeepLink -> {
-                    closePlayer()
-                    openOnboardingFlow(OnboardingFlow.Upsell(OnboardingUpgradeSource.DEEP_LINK))
                 }
 
                 is SmartFoldersDeepLink -> {
@@ -1850,14 +1537,6 @@ class MainActivity :
                         SuggestedFoldersFragment.newInstance(SuggestedFoldersFragment.Source.DEEPLINK).show(supportFragmentManager, "suggested_folders")
                     }
                     openTab(VR.id.navigation_podcasts)
-                }
-
-                is UpgradeAccountDeepLink -> {
-                    showAccountUpgradeNowDialog()
-                }
-
-                is PromoCodeDeepLink -> {
-                    openPromoCode(deepLink.code)
                 }
 
                 is NativeShareDeepLink -> {
@@ -1880,20 +1559,6 @@ class MainActivity :
                     }
                 }
 
-                is TrendingDeepLink -> {
-                    val podcastListFragment = supportFragmentManager.fragments.find { it is PodcastGridListFragment } as? PodcastGridListFragment
-                    if (podcastListFragment?.inferredId != TRENDING) {
-                        openDiscoverListDeeplink(TRENDING)
-                    }
-                }
-
-                is RecommendationsDeepLink -> {
-                    val podcastListFragment = supportFragmentManager.fragments.find { it is PodcastGridListFragment } as? PodcastGridListFragment
-                    if (podcastListFragment?.inferredId != RECOMMENDATIONS_USER) {
-                        openDiscoverListDeeplink(RECOMMENDATIONS_USER)
-                    }
-                }
-
                 is PlayFromSearchDeepLink -> {
                     playbackManager.mediaSessionManager.playFromSearchExternal(deepLink.query)
                 }
@@ -1903,20 +1568,6 @@ class MainActivity :
                     playbackManager.playQueue()
                 }
 
-                is SignInDeepLink -> {
-                    val onboardingFlow = when (SourceView.fromString(deepLink.sourceView)) {
-                        SourceView.ENGAGE_SDK_SIGN_IN -> OnboardingFlow.EngageSdk
-                        else -> OnboardingFlow.LoggedOut
-                    }
-                    openOnboardingFlow(onboardingFlow)
-                }
-
-                is PairDeviceDeepLink -> {
-                    if (supportFragmentManager.findFragmentByTag("device_approve") == null) {
-                        DeviceApproveFragment.newInstance(deepLink.userCode).show(supportFragmentManager, "device_approve")
-                    }
-                }
-
                 is ThemesDeepLink -> {
                     closePlayer()
                     addFragment(AppearanceSettingsFragment.newInstance())
@@ -1924,7 +1575,6 @@ class MainActivity :
 
                 is ShowPlaybackDeepLink -> {
                     closePlayer()
-                    openTab(VR.id.navigation_profile)
                     if (FeatureFlag.isEnabled(Feature.PLAYBACK_2026)) {
                         showPlayback2026OrAccount()
                     }
@@ -1935,7 +1585,7 @@ class MainActivity :
                     addFragment(DeveloperFragment())
                 }
 
-                null -> {
+                else -> {
                     LogBuffer.i("DeepLink", "Did not find any matching deep link for: $intent")
                 }
             }
@@ -1954,22 +1604,9 @@ class MainActivity :
         }
     }
 
-    private fun openReferralClaim(code: String) {
-        settings.referralClaimCode.set(code, false)
-        openTab(VR.id.navigation_profile)
-        val fragment = ReferralsGuestPassFragment.newInstance(ReferralsGuestPassFragment.ReferralsPageType.Claim)
-        showBottomSheet(fragment)
-    }
-
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         theme.setupThemeForConfig(this, newConfig)
-    }
-
-    override fun openCloudFiles() {
-        if (supportFragmentManager.fragments.find { it is CloudFilesFragment } == null) {
-            addFragment(CloudFilesFragment())
-        }
     }
 
     override fun openPodcastPage(uuid: String, sourceView: String?) {
@@ -2013,7 +1650,8 @@ class MainActivity :
         launch(Dispatchers.Main.immediate) {
             val fragment = when (val localEpisode = withContext(Dispatchers.Default) { episodeManager.findEpisodeByUuid(episodeUuid) }) {
                 is UserEpisode -> {
-                    CloudFileBottomSheetFragment.newInstance(localEpisode.uuid, forceDark = true)
+                    // Cloud files are gone; user episodes have no detail UI in this build.
+                    null
                 }
 
                 is PodcastEpisode -> {
@@ -2128,31 +1766,6 @@ class MainActivity :
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun openPromoCode(code: String) {
-        val accountIntent = AccountActivity.promoCodeInstance(this, code)
-        startActivityForResult(accountIntent, PROMOCODE_REQUEST_CODE)
-    }
-
-    private fun showUpgradedFromPromoCode(description: String) {
-        openTab(VR.id.navigation_profile)
-        PromoCodeUpgradedFragment.newInstance(description)
-            .show(supportFragmentManager, "upgraded_from_promocode")
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-
-        if (requestCode == SonosAppLinkActivity.SONOS_APP_ACTIVITY_RESULT) {
-            setResult(Activity.RESULT_OK, data)
-            finish()
-        } else if (requestCode == PROMOCODE_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
-            val message = data?.getStringExtra(AccountActivity.PROMO_CODE_RETURN_DESCRIPTION)
-            showUpgradedFromPromoCode(message ?: "")
-        }
-    }
-
     override fun checkNotificationPermission(onPermissionGranted: () -> Unit) {
         checkForNotificationPermission(onPermissionGranted)
     }
@@ -2190,7 +1803,6 @@ class MainActivity :
 
     private fun openImport() {
         closePlayer()
-        openTab(VR.id.navigation_profile)
         addFragment(SettingsFragment())
         addFragment(ExportSettingsFragment())
     }

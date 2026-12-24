@@ -89,17 +89,6 @@ internal class NotificationsSettingsViewModel @Inject constructor(
 
                 is NotificationPreferenceType.DailyReminderSettings -> Unit
 
-                is NotificationPreferenceType.EnableRecommendations -> {
-                    preferenceRepository.setPreference(preference)
-                    if (preference.isEnabled) {
-                        notificationScheduler.setupTrendingAndRecommendationsNotifications()
-                    } else {
-                        notificationScheduler.cancelScheduledTrendingAndRecommendationsNotifications()
-                    }
-                }
-
-                is NotificationPreferenceType.RecommendationSettings -> Unit
-
                 is NotificationPreferenceType.EnableNewFeaturesAndTips -> {
                     preferenceRepository.setPreference(preference)
                     if (preference.isEnabled) {
@@ -110,17 +99,6 @@ internal class NotificationsSettingsViewModel @Inject constructor(
                 }
 
                 is NotificationPreferenceType.NewFeaturesAndTipsSettings -> Unit
-
-                is NotificationPreferenceType.EnableOffers -> {
-                    preferenceRepository.setPreference(preference)
-                    if (preference.isEnabled) {
-                        notificationScheduler.setupOffersNotifications()
-                    } else {
-                        notificationScheduler.cancelScheduledOffersNotifications()
-                    }
-                }
-
-                is NotificationPreferenceType.OffersSettings -> Unit
 
                 is NotificationPreferenceType.NotifyOnThesePodcasts -> Unit
             }

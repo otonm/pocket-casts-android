@@ -72,7 +72,6 @@ fun BookmarksPage(
     onSwipeDeleteClick: (Bookmark, settleRow: () -> Unit) -> Unit,
     onShareBookmarkClick: () -> Unit,
     onEditBookmarkClick: () -> Unit,
-    onUpgradeClick: () -> Unit,
     showOptionsDialog: (Int) -> Unit,
     openFragment: (Fragment) -> Unit,
     onBookmarkDetailClick: (BookmarksViewModel.BookmarkDetailData) -> Unit,
@@ -99,7 +98,6 @@ fun BookmarksPage(
         onBookmarkArtworkClick = onBookmarkArtworkClick?.takeIf { sourceView != SourceView.PLAYER && FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS) },
         onFetchEpisode = bookmarksViewModel::resolveEpisode,
         onSearchTextChange = { bookmarksViewModel.onSearchTextChanged(it) },
-        onUpgradeClick = onUpgradeClick,
         openFragment = openFragment,
         modifier = modifier,
     )
@@ -157,7 +155,6 @@ private fun Content(
     onFetchEpisode: suspend (Bookmark) -> BaseEpisode?,
     onBookmarksOptionsMenuClick: () -> Unit,
     onSearchTextChange: (String) -> Unit,
-    onUpgradeClick: () -> Unit,
     openFragment: (Fragment) -> Unit,
     modifier: Modifier = Modifier,
     onBookmarkArtworkClick: ((Bookmark) -> Unit)? = null,
@@ -199,24 +196,6 @@ private fun Content(
                     onPrimaryButtonClick = {
                         openFragment(HeadphoneControlsSettingsFragment())
                     },
-                )
-            }
-
-            is UiState.Upsell -> Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            ) {
-                val smartBookmarksPromo = FeatureFlag.isEnabled(Feature.SMART_BOOKMARKS)
-                NoContentBanner(
-                    title = stringResource(
-                        if (smartBookmarksPromo) LR.string.smart_bookmarks_upsell_title else LR.string.bookmarks_empty_state_title,
-                    ),
-                    body = stringResource(
-                        if (smartBookmarksPromo) LR.string.smart_bookmarks_upsell_message else LR.string.bookmarks_free_user_empty_state_message,
-                    ),
-                    iconResourceId = IR.drawable.ic_bookmark,
-                    primaryButtonText = stringResource(LR.string.bookmarks_free_user_empty_state_button),
-                    colors = colors.noContent,
-                    onPrimaryButtonClick = onUpgradeClick,
                 )
             }
         }
@@ -352,7 +331,6 @@ private fun BookmarksPreview(
             onSwipeDeleteClick = { _, _ -> },
             onBookmarksOptionsMenuClick = {},
             onSearchTextChange = {},
-            onUpgradeClick = {},
             openFragment = {},
         )
     }

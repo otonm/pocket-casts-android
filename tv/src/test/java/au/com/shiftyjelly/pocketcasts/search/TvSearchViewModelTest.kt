@@ -23,7 +23,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.search.ImprovedSearchManager
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.Discover
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverPodcast
@@ -55,7 +54,6 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -70,9 +68,6 @@ class TvSearchViewModelTest {
         on { getListFeedResult(any(), anyOrNull()) } doSuspendableAnswer { invocation ->
             Result.success((invocation.mock as ListRepository).getListFeed(invocation.getArgument(0), invocation.getArgument(1)))
         }
-    }
-    private val syncManager = mock<SyncManager> {
-        on { isLoggedIn() } doReturn false
     }
     private val resources = mock<Resources>()
     private val context = mock<Context> {
@@ -166,27 +161,7 @@ class TvSearchViewModelTest {
     }
 
     @Test
-    fun `authenticated rows are dropped when logged out`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(
-            discover(
-                row(id = "public", title = "Public", source = "https://lists/public.json"),
-                row(id = "members", title = "Members", source = "https://lists/members.json", authenticated = true),
-            ),
-        )
-        whenever(listRepository.getListFeed(eq("https://lists/public.json"), any()))
-            .thenReturn(podcastFeed("podcast-public"))
-        whenever(listRepository.getListFeed(eq("https://lists/members.json"), any()))
-            .thenReturn(podcastFeed("podcast-members"))
-
-        val viewModel = createViewModel()
-
-        assertEquals(listOf("public"), viewModel.discoverRows.value.map { it.id })
-        verify(listRepository, never()).getListFeed(eq("https://lists/members.json"), any())
-    }
-
-    @Test
-    fun `authenticated rows are kept when logged in`() = runTest {
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
+    fun `authenticated rows are kept`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(
             discover(
                 row(id = "public", title = "Public", source = "https://lists/public.json"),
@@ -235,7 +210,7 @@ class TvSearchViewModelTest {
     @Test
     fun `categoryPodcasts maps the loaded category feed`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = false)).thenReturn(discover())
+        whenever(listRepository.getHomeDiscoverFeed(isLoggedIn = true)).thenReturn(discover())
         whenever(listRepository.getListFeed(eq("https://category/us.json"), any()))
             .thenReturn(podcastFeed("podcast-1", "podcast-2"))
 
@@ -593,10 +568,9 @@ class TvSearchViewModelTest {
     private fun subscribedPodcast(uuid: String) = Podcast(uuid = uuid, title = "Podcast $uuid", author = "Author")
 
     @Test
-    fun `matching folders are surfaced for a signed-in user`() = runTest {
+    fun `matching folders are surfaced for a search`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever { folderManager.getAll() }.thenReturn(listOf(folderEntity("Sugar Shows"), folderEntity("Comedy")))
         whenever { folderManager.findFolderPodcastsSorted(any()) }.thenReturn(emptyList())
 
@@ -612,7 +586,6 @@ class TvSearchViewModelTest {
     fun `changing a folder sort updates the folder in the search results`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever { folderManager.getAll() }.thenReturn(listOf(folderEntity("Sugar Shows")))
         val podcastA = subscribedPodcast("a")
         val podcastB = subscribedPodcast("b")
@@ -634,7 +607,6 @@ class TvSearchViewModelTest {
     fun `matching folders are sorted by name`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever { folderManager.getAll() }.thenReturn(listOf(folderEntity("Sugar Rush"), folderEntity("Sugar Beats")))
         whenever { folderManager.findFolderPodcastsSorted(any()) }.thenReturn(emptyList())
 
@@ -647,24 +619,9 @@ class TvSearchViewModelTest {
     }
 
     @Test
-    fun `folders are not searched for a signed-out user`() = runTest {
-        whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
-        whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(listOf(podcastItem("podcast-1")))
-
-        val viewModel = createViewModel()
-        viewModel.onQueryChange("sugar")
-        advanceUntilIdle()
-
-        val state = viewModel.searchState.value as TvSearchState.Results
-        assertTrue(state.folders.isEmpty())
-        verifyBlocking(folderManager, never()) { getAll() }
-    }
-
-    @Test
     fun `a matching folder alone counts as a result`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever { folderManager.getAll() }.thenReturn(listOf(folderEntity("Sugar")))
         whenever { folderManager.findFolderPodcastsSorted(any()) }.thenReturn(emptyList())
 
@@ -679,7 +636,6 @@ class TvSearchViewModelTest {
     fun `a folder search failure does not fail the whole search`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(listOf(podcastItem("podcast-1")))
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever { folderManager.getAll() }.thenThrow(RuntimeException("database unavailable"))
 
         val viewModel = createViewModel()
@@ -695,7 +651,6 @@ class TvSearchViewModelTest {
     fun `hasFolderResults reflects whether the terminal search found folders`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(emptyList())
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever { folderManager.getAll() }.thenReturn(listOf(folderEntity("Sugar")))
         whenever { folderManager.findFolderPodcastsSorted(any()) }.thenReturn(emptyList())
 
@@ -712,7 +667,6 @@ class TvSearchViewModelTest {
     fun `a terminal search without folders resets the folders filter`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenReturn(listOf(podcastItem("podcast-1")))
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever { folderManager.getAll() }.thenReturn(emptyList())
 
         val viewModel = createViewModel()
@@ -728,7 +682,6 @@ class TvSearchViewModelTest {
     fun `a failed search clears folder results and resets the folders filter`() = runTest {
         whenever(listRepository.getSearchDiscoverFeed()).thenReturn(discover())
         whenever { improvedSearchManager.combinedSearch(any()) }.thenThrow(RuntimeException("network"))
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
 
         val viewModel = createViewModel()
         viewModel.onFilterSelected(TvSearchFilter.Folders)
@@ -749,7 +702,6 @@ class TvSearchViewModelTest {
             applicationScope = CoroutineScope(coroutineRule.testDispatcher),
             context = context,
         ),
-        syncManager = syncManager,
         improvedSearchManager = improvedSearchManager,
         podcastManager = podcastManager,
         episodeManager = episodeManager,

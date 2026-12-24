@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.wear
 
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -10,16 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -30,16 +22,9 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavHostState
 import androidx.wear.tooling.preview.devices.WearDevices
-import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.wear.theme.WearAppTheme
 import au.com.shiftyjelly.pocketcasts.wear.ui.FilesScreen
-import au.com.shiftyjelly.pocketcasts.wear.ui.LoggingInScreen
-import au.com.shiftyjelly.pocketcasts.wear.ui.ScrollToTop
 import au.com.shiftyjelly.pocketcasts.wear.ui.WatchListScreen
-import au.com.shiftyjelly.pocketcasts.wear.ui.authentication.AUTHENTICATION_SUB_GRAPH
-import au.com.shiftyjelly.pocketcasts.wear.ui.authentication.RequirePlusScreen
-import au.com.shiftyjelly.pocketcasts.wear.ui.authentication.WatchSyncState
-import au.com.shiftyjelly.pocketcasts.wear.ui.authentication.authenticationNavGraph
 import au.com.shiftyjelly.pocketcasts.wear.ui.component.NowPlayingPager
 import au.com.shiftyjelly.pocketcasts.wear.ui.component.TimeTextWithConnectivity
 import au.com.shiftyjelly.pocketcasts.wear.ui.downloads.DownloadsScreen
@@ -58,7 +43,6 @@ import au.com.shiftyjelly.pocketcasts.wear.ui.starred.StarredScreen
 import com.google.android.horologist.compose.layout.AppScaffold
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -73,14 +57,7 @@ class MainActivity : ComponentActivity() {
                 val state by viewModel.state.collectAsState()
 
                 WearApp(
-                    signInState = state.signInState,
-                    showLoggingInScreen = state.showLoggingInScreen,
-                    syncState = state.syncState,
                     isConnected = state.isConnected,
-                    onShowLoginScreen = viewModel::onSignInConfirmationActionHandled,
-                    onRetrySync = viewModel::retrySync,
-                    onSyncScreenVisible = viewModel::restartSyncIfNeeded,
-                    signOut = viewModel::signOut,
                 )
             }
         }
@@ -94,35 +71,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun WearApp(
-    signInState: SignInState,
-    showLoggingInScreen: Boolean,
-    syncState: WatchSyncState,
     isConnected: Boolean,
-    onShowLoginScreen: () -> Unit,
-    onRetrySync: () -> Unit,
-    onSyncScreenVisible: () -> Unit,
-    signOut: () -> Unit,
 ) {
     val navController = rememberSwipeDismissableNavController()
     val swipeToDismissState = rememberSwipeToDismissBoxState()
     val navState = rememberSwipeDismissableNavHostState(swipeToDismissState)
-
-    if (showLoggingInScreen) {
-        navController.navigate(LoggingInScreen.ROUTE_WITH_DELAY)
-        onShowLoginScreen()
-    }
-
-    val userCanAccessWatch = signInState.isSignedInAsPlusOrPatron
-
-    val waitingForSignIn = remember { mutableStateOf(false) }
-    if (!userCanAccessWatch) {
-        waitingForSignIn.value = true
-    }
-
-    // Wrap in a State so that composable destinations inside the NavHost can read the latest value even though the nav graph is cached.
-    val currentSyncState = rememberUpdatedState(syncState)
-
-    val startDestination = if (userCanAccessWatch) WatchListScreen.ROUTE else RequirePlusScreen.ROUTE
 
     AppScaffold(
         timeText = {
@@ -131,18 +84,10 @@ private fun WearApp(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             SwipeDismissableNavHost(
-                startDestination = startDestination,
+                startDestination = WatchListScreen.ROUTE,
                 navController = navController,
                 state = navState,
             ) {
-                composable(
-                    route = RequirePlusScreen.ROUTE,
-                ) {
-                    RequirePlusScreen(
-                        onContinueToLogin = { navController.navigate(AUTHENTICATION_SUB_GRAPH) },
-                    )
-                }
-
                 composable(
                     route = WatchListScreen.ROUTE,
                 ) {
@@ -320,81 +265,10 @@ private fun WearApp(
 
                 settingsRoutes(navController)
 
-                authenticationNavGraph(
-                    navController = navController,
-                    onEmailSignInSuccess = {
-                        navController.navigate(LoggingInScreen.ROUTE)
-                    },
-                    googleSignInSuccessScreen = { googleAccount ->
-                        LoggingInScreen(
-                            avatarUrl = googleAccount.avatarUrl,
-                            name = googleAccount.name,
-                            onClose = {},
-                        )
-                    },
-                    syncState = currentSyncState,
-                    onRetrySync = onRetrySync,
-                    onSyncScreenVisible = onSyncScreenVisible,
-                )
-
-                loggingInScreens(
-                    onClose = {
-                        // Read the live graph because the captured startDestination is stale once sign in swaps the graph.
-                        val liveStartDestination = navController.graph.findStartDestination()
-                        val popped = navController.popBackStack(
-                            destinationId = liveStartDestination.id,
-                            inclusive = false,
-                        )
-                        if (popped && liveStartDestination.route == WatchListScreen.ROUTE) {
-                            ScrollToTop.initiate(navController)
-                        }
-                    },
-                )
-
                 composable(
                     route = EffectsScreen.ROUTE,
                 ) {
                     EffectsScreen()
-                }
-            }
-        }
-    }
-
-    when (signInState) {
-        is SignInState.SignedOut -> Unit
-
-        // Do nothing
-
-        is SignInState.SignedIn -> {
-            val subscription = signInState.subscription
-            val phoneLoginInProgress = syncState == WatchSyncState.Syncing || syncState == WatchSyncState.Success
-            when {
-                subscription == null && phoneLoginInProgress -> Unit
-
-                subscription == null -> {
-                    // This gets the user back to the start destination if they logged in as free. The
-                    // start destination should have been reset to the RequirePlusScreen already.
-                    signOut()
-                    val popped = navController.popBackStack(startDestination, inclusive = false)
-                    if (popped) {
-                        ScrollToTop.initiate(navController)
-                    }
-                    val email = if (signInState.email.length > 16) {
-                        buildString {
-                            append(signInState.email.substring(0, 6))
-                            append("…")
-                            append(signInState.email.takeLast(6))
-                        }
-                    } else {
-                        signInState.email
-                    }
-                    val message = stringResource(LR.string.log_in_free_account, email)
-                    Toast.makeText(LocalContext.current, message, Toast.LENGTH_LONG).show()
-                }
-
-                waitingForSignIn.value -> {
-                    navController.navigate(LoggingInScreen.ROUTE)
-                    waitingForSignIn.value = false
                 }
             }
         }
@@ -422,35 +296,8 @@ fun PodcastsScreenContent(
     }
 }
 
-private fun NavGraphBuilder.loggingInScreens(
-    onClose: () -> Unit,
-) {
-    composable(LoggingInScreen.ROUTE) {
-        LoggingInScreen(onClose = onClose)
-    }
-
-    composable(LoggingInScreen.ROUTE_WITH_DELAY) {
-        LoggingInScreen(
-            onClose = onClose,
-            // Because this login is not triggered by the user, make sure that the
-            // logging in screen is shown for enough time for the user to understand
-            // what is happening.
-            withMinimumDelay = true,
-        )
-    }
-}
-
 @Preview(device = WearDevices.SMALL_ROUND, showSystemUi = true)
 @Composable
 private fun DefaultPreview() {
-    WearApp(
-        signInState = SignInState.SignedOut,
-        showLoggingInScreen = false,
-        syncState = WatchSyncState.Syncing,
-        isConnected = true,
-        onShowLoginScreen = {},
-        onRetrySync = {},
-        onSyncScreenVisible = {},
-        signOut = {},
-    )
+    WearApp(isConnected = true)
 }

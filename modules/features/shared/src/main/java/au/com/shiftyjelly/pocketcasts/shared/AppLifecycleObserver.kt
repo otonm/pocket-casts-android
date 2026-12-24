@@ -7,7 +7,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationScheduler
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
@@ -15,7 +14,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.DefaultReleaseFeatureProvider
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.PreferencesFeatureProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -26,7 +24,6 @@ class AppLifecycleObserver(
     private val appLifecycleOwner: LifecycleOwner = ProcessLifecycleOwner.get(),
     private val appLifecycleProviderImpl: AppLifecycleProviderImpl,
     private val applicationScope: CoroutineScope,
-    private val blazeAdsManager: BlazeAdsManager,
     private val defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider,
     private val networkConnectionWatcher: NetworkConnectionWatcherImpl,
     private val preferencesFeatureProvider: PreferencesFeatureProvider,
@@ -39,7 +36,6 @@ class AppLifecycleObserver(
         @ApplicationContext appContext: Context,
         @ApplicationScope applicationScope: CoroutineScope,
         appLifecycleProviderImpl: AppLifecycleProviderImpl,
-        blazeAdsManager: BlazeAdsManager,
         defaultReleaseFeatureProvider: DefaultReleaseFeatureProvider,
         networkConnectionWatcher: NetworkConnectionWatcherImpl,
         preferencesFeatureProvider: PreferencesFeatureProvider,
@@ -50,7 +46,6 @@ class AppLifecycleObserver(
         applicationScope = applicationScope,
         appLifecycleOwner = ProcessLifecycleOwner.get(),
         appLifecycleProviderImpl = appLifecycleProviderImpl,
-        blazeAdsManager = blazeAdsManager,
         defaultReleaseFeatureProvider = defaultReleaseFeatureProvider,
         networkConnectionWatcher = networkConnectionWatcher,
         preferencesFeatureProvider = preferencesFeatureProvider,
@@ -66,14 +61,6 @@ class AppLifecycleObserver(
         networkConnectionWatcher.startWatching()
         applicationScope.launch {
             notificationScheduler.setupReEngagementNotification()
-            notificationScheduler.setupTrendingAndRecommendationsNotifications()
-        }
-    }
-
-    override fun onStart(owner: LifecycleOwner) {
-        super.onStart(owner)
-        applicationScope.launch {
-            blazeAdsManager.updateAds()
         }
     }
 
@@ -103,9 +90,6 @@ class AppLifecycleObserver(
             // new installations default to not displaying the tooltip
             settings.showPodcastsRecentlyPlayedSortOrderTooltip.set(false, updateModifiedAt = false)
 
-            // Anchor the cadence so new installs wait a full interval; upgrading users leave it null.
-            settings.freeAccountEncouragementLastShown.set(Instant.now(), updateModifiedAt = false)
-
             when (getAppPlatform()) {
                 // do nothing because this already defaults to true for all users on automotive
                 AppPlatform.Automotive -> {}
@@ -129,9 +113,6 @@ class AppLifecycleObserver(
                     // For new users we want to enable all notifications by default
                     settings.notifyRefreshPodcast.set(true, updateModifiedAt = false)
                     settings.dailyRemindersNotification.set(true, updateModifiedAt = false)
-                    settings.recommendationsNotification.set(true, updateModifiedAt = false)
-                    settings.newFeaturesNotification.set(true, updateModifiedAt = false)
-                    settings.offersNotification.set(true, updateModifiedAt = false)
 
                     notificationScheduler.setupOnboardingNotifications()
                 }

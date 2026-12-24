@@ -123,13 +123,6 @@ class TvFilesViewModelTest {
         verifyBlocking(playbackManager) { playNowSuspend(episode = file, sourceView = SourceView.FILES) }
     }
 
-    @Test
-    fun `showing the screen syncs files in the background`() = runTest {
-        createViewModel().onShown()
-
-        verify(userEpisodeManager).syncFilesInBackground(playbackManager)
-    }
-
     private fun createViewModel() = TvFilesViewModel(
         userEpisodeManager = userEpisodeManager,
         playbackManager = playbackManager,

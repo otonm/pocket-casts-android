@@ -83,14 +83,6 @@ fun AdvancedSettingsView(
             }
             item {
                 SettingSection(
-                    heading = stringResource(LR.string.settings_storage_section_heading_mobile_data),
-                    indent = false,
-                ) {
-                    SyncOnMeteredRow(state.backgroundSyncOnMeteredState)
-                }
-            }
-            item {
-                SettingSection(
                     heading = stringResource(LR.string.settings_advanced_heading_playback),
                     indent = false,
                 ) {
@@ -100,24 +92,6 @@ fun AdvancedSettingsView(
             }
         }
     }
-}
-
-@Composable
-private fun SyncOnMeteredRow(
-    state: AdvancedSettingsViewModel.State.BackgroundSyncOnMeteredState,
-    modifier: Modifier = Modifier,
-) {
-    SettingRow(
-        primaryText = stringResource(LR.string.settings_advanced_sync_on_metered),
-        secondaryText = stringResource(LR.string.settings_advanced_sync_on_metered_summary),
-        toggle = SettingRowToggle.Switch(state.isChecked, state.isEnabled),
-        indent = false,
-        modifier = modifier.toggleable(
-            value = state.isChecked,
-            role = Role.Switch,
-            onValueChange = { state.onCheckedChange(it) },
-        ),
-    )
 }
 
 @Composable
@@ -164,11 +138,6 @@ private fun AdvancedSettingsPreview(
     AppThemeWithBackground(themeType) {
         AdvancedSettingsView(
             state = AdvancedSettingsViewModel.State(
-                backgroundSyncOnMeteredState = AdvancedSettingsViewModel.State.BackgroundSyncOnMeteredState(
-                    isChecked = true,
-                    isEnabled = true,
-                    onCheckedChange = {},
-                ),
                 prioritizeSeekAccuracyState = AdvancedSettingsViewModel.State.PrioritizeSeekAccuracyState(
                     isChecked = true,
                     onCheckedChange = {},

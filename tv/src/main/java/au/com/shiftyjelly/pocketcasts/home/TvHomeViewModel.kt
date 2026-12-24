@@ -20,7 +20,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.SmartPlaylistDraft
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.model.DiscoverCategory
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -55,7 +54,6 @@ class TvHomeViewModel @Inject constructor(
     private val playlistManager: PlaylistManager,
     private val podcastDao: PodcastDao,
     private val upNextDao: UpNextDao,
-    private val syncManager: SyncManager,
     private val episodeManager: EpisodeManager,
     private val podcastManager: PodcastManager,
     private val playbackManager: PlaybackManager,
@@ -77,11 +75,7 @@ class TvHomeViewModel @Inject constructor(
     private var playbackStartedThisSession = false
 
     init {
-        viewModelScope.launch {
-            syncManager.isLoggedInObservable.asFlow()
-                .distinctUntilChanged()
-                .collect { load() }
-        }
+        load()
         observeLocalRowSignals()
     }
 
@@ -104,10 +98,9 @@ class TvHomeViewModel @Inject constructor(
 
     private suspend fun refreshLocalRows() {
         if (_uiState.value !is TvHomeUiState.Ready) return
-        val isLoggedIn = syncManager.isLoggedIn()
-        val localRows = loadLocalRows(isLoggedIn)
+        val localRows = loadLocalRows()
         _uiState.update { current ->
-            if (current is TvHomeUiState.Ready && isLoggedIn == syncManager.isLoggedIn()) {
+            if (current is TvHomeUiState.Ready) {
                 val nonLocalRows = current.rows.filterNot { it.id in LOCAL_ROW_IDS }
                 TvHomeUiState.Ready((localRows + nonLocalRows).distinctBy(TvDiscoverRow::id))
             } else {
@@ -132,11 +125,10 @@ class TvHomeViewModel @Inject constructor(
     }
 
     private suspend fun loadRows(): List<TvDiscoverRow> = coroutineScope {
-        val isLoggedIn = syncManager.isLoggedIn()
-        val localRowsDeferred = async { loadLocalRows(isLoggedIn) }
+        val localRowsDeferred = async { loadLocalRows() }
         val discoverRowsDeferred = async {
             try {
-                Result.success(discoverFeedLoader.load(isLoggedIn))
+                Result.success(discoverFeedLoader.load())
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -153,19 +145,15 @@ class TvHomeViewModel @Inject constructor(
         (localRows + discoverRows).distinctBy(TvDiscoverRow::id)
     }
 
-    private suspend fun loadLocalRows(isLoggedIn: Boolean): List<TvDiscoverRow> = coroutineScope {
+    private suspend fun loadLocalRows(): List<TvDiscoverRow> = coroutineScope {
         val upNextEpisodesDeferred = async {
             upNextDao.getUpNextBaseEpisodes(limit = UP_NEXT_LIMIT + 1)
         }
         val newReleasesDeferred = async {
-            if (isLoggedIn) {
-                playlistManager.smartEpisodesFlow(NEW_RELEASES_RULES)
-                    .first()
-                    .take(NEW_RELEASES_LIMIT)
-                    .map { it.episode }
-            } else {
-                emptyList()
-            }
+            playlistManager.smartEpisodesFlow(NEW_RELEASES_RULES)
+                .first()
+                .take(NEW_RELEASES_LIMIT)
+                .map { it.episode }
         }
         val upNextEpisodes = upNextEpisodesDeferred.await()
         val newReleases = newReleasesDeferred.await()
@@ -184,27 +172,25 @@ class TvHomeViewModel @Inject constructor(
                     )
                 }
             }
-            if (isLoggedIn) {
-                val queue = upNextEpisodes.drop(1)
-                if (queue.size >= UP_NEXT_ROW_MIN) {
-                    add(
-                        TvDiscoverRow.Episodes(
-                            id = UP_NEXT_ROW_ID,
-                            title = context.getString(LR.string.up_next),
-                            episodes = queue.map { it.toTvDiscoverEpisode(podcastTitles) },
-                            progressCardStyle = TvProgressCardStyle.Queue,
-                        ),
-                    )
-                }
-                if (newReleases.isNotEmpty()) {
-                    add(
-                        TvDiscoverRow.Episodes(
-                            id = NEW_RELEASES_ROW_ID,
-                            title = context.getString(LR.string.filters_title_new_releases),
-                            episodes = newReleases.map { it.toTvDiscoverEpisode(podcastTitles) },
-                        ),
-                    )
-                }
+            val queue = upNextEpisodes.drop(1)
+            if (queue.size >= UP_NEXT_ROW_MIN) {
+                add(
+                    TvDiscoverRow.Episodes(
+                        id = UP_NEXT_ROW_ID,
+                        title = context.getString(LR.string.up_next),
+                        episodes = queue.map { it.toTvDiscoverEpisode(podcastTitles) },
+                        progressCardStyle = TvProgressCardStyle.Queue,
+                    ),
+                )
+            }
+            if (newReleases.isNotEmpty()) {
+                add(
+                    TvDiscoverRow.Episodes(
+                        id = NEW_RELEASES_ROW_ID,
+                        title = context.getString(LR.string.filters_title_new_releases),
+                        episodes = newReleases.map { it.toTvDiscoverEpisode(podcastTitles) },
+                    ),
+                )
             }
         }
     }
@@ -212,7 +198,7 @@ class TvHomeViewModel @Inject constructor(
     fun retryDiscoverRow(row: TvDiscoverRow) {
         viewModelScope.launch {
             val reloaded = try {
-                discoverFeedLoader.reloadHomeRow(row.id, syncManager.isLoggedIn()) ?: row
+                discoverFeedLoader.reloadHomeRow(row.id) ?: row
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -229,7 +215,7 @@ class TvHomeViewModel @Inject constructor(
     }
 
     suspend fun categoryPodcasts(categoryId: Int, source: String): TvCategoryPodcasts {
-        return discoverFeedLoader.loadCategoryPodcasts(source, categoryId, syncManager.isLoggedIn())
+        return discoverFeedLoader.loadCategoryPodcasts(source, categoryId)
     }
 
     suspend fun categoryCoverUrls(category: DiscoverCategory): List<String> {

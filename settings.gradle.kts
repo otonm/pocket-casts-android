@@ -30,7 +30,6 @@ dependencyResolutionManagement {
             setUrl("https://a8c-libs.s3.amazonaws.com/android")
             content {
                 includeGroup("com.automattic")
-                includeGroup("com.automattic.tracks")
                 includeGroupByRegex("org.wordpress.*")
             }
         }
@@ -55,24 +54,19 @@ include(":tv")
 include(":wear")
 
 // features
-include(":modules:features:account")
-include(":modules:features:ads")
 include(":modules:features:appreview")
 include(":modules:features:cartheme")
 include(":modules:features:chat")
 include(":modules:features:discover")
 include(":modules:features:endofyear")
-include(":modules:features:engage")
 include(":modules:features:filters")
 include(":modules:features:navigation")
 include(":modules:features:player")
 include(":modules:features:podcasts")
-include(":modules:features:profile")
 include(":modules:features:search")
 include(":modules:features:settings")
 include(":modules:features:shared")
 include(":modules:features:reimagine")
-include(":modules:features:referrals")
 include(":modules:features:taskerplugin")
 include(":modules:features:transcripts")
 include(":modules:features:widgets")

@@ -9,7 +9,6 @@ import au.com.shiftyjelly.pocketcasts.endofyear.playback2026.Playback2026
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
-import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.player.view.bookmark.BookmarkArguments
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
@@ -21,14 +20,11 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.settings.whatsnew.WhatsNewFragment
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.multiselect.MultiSelectBookmarksHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Instant
 import javax.inject.Inject
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,7 +49,6 @@ class MainActivityViewModel
     private val multiSelectBookmarksHelper: MultiSelectBookmarksHelper,
     private val podcastManager: PodcastManager,
     private val bookmarkManager: BookmarkManager,
-    private val whatsNewManager: WhatsNewManager,
 ) : ViewModel() {
     private val _state = MutableStateFlow(State())
     val state = _state.asStateFlow()
@@ -76,8 +71,6 @@ class MainActivityViewModel
     val playbackNoticeFlow: StateFlow<PlaybackNoticeInfo?> = playbackNoticeManager.playbackNotice
         .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5_000), initialValue = null)
     val shouldShowStoriesModal = MutableStateFlow(false)
-    var waitingForSignInToShowStories = false
-    var waitingForSignInToShowPlayback2026 = false
 
     init {
         viewModelScope.launch {
@@ -105,35 +98,12 @@ class MainActivityViewModel
     val playbackState = playbackManager.playbackStateFlow.conflate()
 
     val signInState: LiveData<SignInState> = userManager.getSignInState().toLiveData()
-    val isSignedIn: Boolean
-        get() = signInState.value?.isSignedIn ?: false
-
-    fun shouldShowCancelled(subscription: Subscription): Boolean {
-        val renewing = subscription.isAutoRenewing
-        val cancelAcknowledged = settings.getCancelledAcknowledged()
-        val giftDays = subscription.giftDays
-        val expired = subscription.expiryDate.isBefore(Instant.now())
-
-        return !renewing && !cancelAcknowledged && giftDays == 0 && expired
-    }
-
-    fun shouldShowTrialFinished(signInState: SignInState): Boolean {
-        return signInState.isExpiredTrial && !settings.getTrialFinishedSeen()
-    }
 
     suspend fun isEndOfYearStoriesEligible() = endOfYearManager.isEligibleForEndOfYear()
 
     suspend fun shouldShowPlayback2026Sheet(): Boolean {
         if (settings.getEndOfYearShowModal() && isEndOfYearStoriesEligible()) return false
         return endOfYearManager.isEligibleForEndOfYear(Playback2026.YEAR)
-    }
-
-    val hasUnseenWhatsNew: Flow<Boolean> get() = whatsNewManager.hasUnseenMessages
-
-    fun onProfileShown() {
-        viewModelScope.launch {
-            whatsNewManager.markFeedAsSeen()
-        }
     }
 
     fun updateStoriesModalShowState(show: Boolean) {

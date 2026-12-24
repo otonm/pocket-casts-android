@@ -10,9 +10,6 @@ import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.models.type.Subscription
-import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
-import au.com.shiftyjelly.pocketcasts.payment.PaymentDataSource
-import au.com.shiftyjelly.pocketcasts.payment.PaymentResultCode
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
@@ -25,8 +22,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.sharing.SharingResponse
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
 import java.util.Date
@@ -96,7 +91,6 @@ class TranscriptViewModelTest {
 
     private fun createViewModel(
         source: TranscriptViewModel.Source = TranscriptViewModel.Source.Player,
-        paymentClient: PaymentClient = PaymentClient.test(),
     ) = TranscriptViewModel(
         context = context,
         transcriptManager = transcriptManager,
@@ -104,7 +98,6 @@ class TranscriptViewModelTest {
         userManager = mock {
             on { getSignInState() } doReturn signInStateFlow.asFlowable()
         },
-        paymentClient = paymentClient,
         source = source,
         sharingClient = object : TranscriptSharingClient {
             override suspend fun shareTranscript(request: SharingRequest): SharingResponse {
@@ -274,45 +267,7 @@ class TranscriptViewModelTest {
     fun `start with empty state`() = runTest {
         viewModel.uiState.test {
             val state = awaitItem()
-
-            // Free trial is available by default in the test PaymentClient
-            assertEquals(UiState.Empty.copy(paywallOffer = PaywallOffer.FreeTrial), state)
-        }
-    }
-
-    @Test
-    fun `paywall offer is intro offer when intro offer is enabled`() = runTest {
-        FeatureFlag.setEnabled(Feature.INTRO_PLUS_OFFER_ENABLED, true)
-        viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            assertEquals(PaywallOffer.IntroOffer(discountPercent = 50), awaitItem().paywallOffer)
-        }
-    }
-
-    @Test
-    fun `paywall offer is none when plans fail to load`() = runTest {
-        val dataSource = PaymentDataSource.fake().apply {
-            loadedProductsResultCode = PaymentResultCode.Unknown(0)
-        }
-        viewModel = createViewModel(paymentClient = PaymentClient.test(dataSource))
-
-        viewModel.uiState.test {
-            assertEquals(PaywallOffer.None, awaitItem().paywallOffer)
-        }
-    }
-
-    @Test
-    fun `paywall offer is none when trial is unavailable`() = runTest {
-        val dataSource = PaymentDataSource.fake().apply {
-            loadedProducts = loadedProducts.map { product ->
-                product.copy(pricingPlans = product.pricingPlans.copy(offerPlans = emptyList()))
-            }
-        }
-        viewModel = createViewModel(paymentClient = PaymentClient.test(dataSource))
-
-        viewModel.uiState.test {
-            assertEquals(PaywallOffer.None, awaitItem().paywallOffer)
+            assertEquals(UiState.Empty, state)
         }
     }
 
@@ -668,19 +623,6 @@ class TranscriptViewModelTest {
         syncedStateFlow.value = FingerprintTimingManager.State.Active(coverage = 1)
 
         awaitUiState { it.transcriptState is TranscriptState.Loaded && it.playingEpisodeUuid == "other-uuid" }
-
-        val seekTarget = viewModel.seekToTranscriptEntry(TranscriptEntry.Text("Line", startTimeMs = 30_000))
-
-        assertEquals(TranscriptViewModel.TapSeekResult.Unavailable, seekTarget)
-    }
-
-    @Test
-    fun `seek is unavailable when paywall is visible`() = runTest {
-        setUpTapToSeek()
-        signInStateFlow.value = SignInState.SignedOut
-        syncedStateFlow.value = FingerprintTimingManager.State.Active(coverage = 1)
-
-        awaitSyncedActive()
 
         val seekTarget = viewModel.seekToTranscriptEntry(TranscriptEntry.Text("Line", startTimeMs = 30_000))
 

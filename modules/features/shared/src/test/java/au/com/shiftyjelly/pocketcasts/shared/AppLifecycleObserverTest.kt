@@ -5,13 +5,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
-import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationScheduler
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.DefaultReleaseFeatureProvider
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.providers.PreferencesFeatureProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -50,19 +48,11 @@ class AppLifecycleObserverTest {
 
     @Mock private lateinit var showPodcastsRecentlyPlayedSortOrderSetting: UserSetting<Boolean>
 
-    @Mock private lateinit var freeAccountEncouragementLastShownSetting: UserSetting<Instant?>
-
     @Mock private lateinit var autoDownloadOnFollowPodcastSetting: UserSetting<Boolean>
 
     @Mock private lateinit var dailyRemindersNotificationSetting: UserSetting<Boolean>
 
     @Mock private lateinit var notifyNewEpisodesSetting: UserSetting<Boolean>
-
-    @Mock private lateinit var recommendationsNotificationSetting: UserSetting<Boolean>
-
-    @Mock private lateinit var newFeaturesNotificationSetting: UserSetting<Boolean>
-
-    @Mock private lateinit var offerNotificationSetting: UserSetting<Boolean>
 
     @Mock private lateinit var preferencesFeatureProvider: PreferencesFeatureProvider
 
@@ -76,8 +66,6 @@ class AppLifecycleObserverTest {
 
     @Mock private lateinit var notificationScheduler: NotificationScheduler
 
-    @Mock private lateinit var blazeAdsManager: BlazeAdsManager
-
     @Mock private lateinit var appLifecycleProviderImpl: AppLifecycleProviderImpl
 
     private var coroutineScope = CoroutineScope(UnconfinedTestDispatcher())
@@ -90,12 +78,8 @@ class AppLifecycleObserverTest {
         whenever(settings.autoDownloadOnFollowPodcast).thenReturn(autoDownloadOnFollowPodcastSetting)
         whenever(settings.dailyRemindersNotification).thenReturn(dailyRemindersNotificationSetting)
         whenever(settings.notifyRefreshPodcast).thenReturn(notifyNewEpisodesSetting)
-        whenever(settings.recommendationsNotification).thenReturn(recommendationsNotificationSetting)
-        whenever(settings.newFeaturesNotification).thenReturn(newFeaturesNotificationSetting)
-        whenever(settings.offersNotification).thenReturn(offerNotificationSetting)
         whenever(settings.useDarkUpNextTheme).thenReturn(useUpNextDarkThemeSetting)
         whenever(settings.showPodcastsRecentlyPlayedSortOrderTooltip).thenReturn(showPodcastsRecentlyPlayedSortOrderSetting)
-        whenever(settings.freeAccountEncouragementLastShown).thenReturn(freeAccountEncouragementLastShownSetting)
 
         whenever(appLifecycleOwner.lifecycle).thenReturn(appLifecycle)
 
@@ -103,7 +87,6 @@ class AppLifecycleObserverTest {
             appContext = context,
             appLifecycleOwner = appLifecycleOwner,
             appLifecycleProviderImpl = appLifecycleProviderImpl,
-            blazeAdsManager = blazeAdsManager,
             preferencesFeatureProvider = preferencesFeatureProvider,
             defaultReleaseFeatureProvider = defaultReleaseFeatureProvider,
             settings = settings,
@@ -133,15 +116,10 @@ class AppLifecycleObserverTest {
         verify(autoDownloadOnFollowPodcastSetting).set(true, updateModifiedAt = false)
         verify(dailyRemindersNotificationSetting).set(true, updateModifiedAt = false)
         verify(notifyNewEpisodesSetting).set(true, updateModifiedAt = false)
-        verify(recommendationsNotificationSetting).set(true, updateModifiedAt = false)
-        verify(newFeaturesNotificationSetting).set(true, updateModifiedAt = false)
-        verify(offerNotificationSetting).set(true, updateModifiedAt = false)
         verify(useUpNextDarkThemeSetting).set(false, updateModifiedAt = false)
-        verify(freeAccountEncouragementLastShownSetting).set(any(), any(), any(), any())
 
         verify(notificationScheduler, times(1)).setupOnboardingNotifications()
         verify(notificationScheduler, times(1)).setupReEngagementNotification()
-        verify(notificationScheduler, times(1)).setupTrendingAndRecommendationsNotifications()
     }
 
     @Test
@@ -159,7 +137,6 @@ class AppLifecycleObserverTest {
         verify(useUpNextDarkThemeSetting).set(false, updateModifiedAt = false)
         verify(notificationScheduler, never()).setupOnboardingNotifications()
         verify(notificationScheduler, times(1)).setupReEngagementNotification()
-        verify(notificationScheduler, times(1)).setupTrendingAndRecommendationsNotifications()
     }
 
     @Test
@@ -177,7 +154,6 @@ class AppLifecycleObserverTest {
         verify(useUpNextDarkThemeSetting).set(false, updateModifiedAt = false)
         verify(notificationScheduler, never()).setupOnboardingNotifications()
         verify(notificationScheduler, times(1)).setupReEngagementNotification()
-        verify(notificationScheduler, times(1)).setupTrendingAndRecommendationsNotifications()
     }
 
     @Test
@@ -209,9 +185,7 @@ class AppLifecycleObserverTest {
         verify(autoDownloadOnFollowPodcastSetting, never()).set(any(), any(), any(), any())
         verify(dailyRemindersNotificationSetting, never()).set(any(), any(), any(), any())
         verify(useUpNextDarkThemeSetting, never()).set(any(), any(), any(), any())
-        verify(freeAccountEncouragementLastShownSetting, never()).set(any(), any(), any(), any())
         verify(notificationScheduler, never()).setupOnboardingNotifications()
         verify(notificationScheduler, times(1)).setupReEngagementNotification()
-        verify(notificationScheduler, times(1)).setupTrendingAndRecommendationsNotifications()
     }
 }

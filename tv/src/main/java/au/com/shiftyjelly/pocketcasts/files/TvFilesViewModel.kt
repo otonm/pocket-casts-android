@@ -46,10 +46,6 @@ class TvFilesViewModel @Inject constructor(
             TvFilesUiState.Loading,
         )
 
-    fun onShown() {
-        userEpisodeManager.syncFilesInBackground(playbackManager)
-    }
-
     fun changeSortOrder(sortOrder: Settings.CloudSortOrder) {
         if (sortOrder == settings.cloudSortOrder.value) {
             return

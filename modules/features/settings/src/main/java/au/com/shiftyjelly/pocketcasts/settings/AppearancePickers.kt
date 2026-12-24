@@ -15,14 +15,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -45,7 +43,6 @@ import au.com.shiftyjelly.pocketcasts.compose.components.TextH40
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import kotlin.math.min
 import kotlin.math.roundToInt
-import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 internal data class AppearanceOption(
@@ -54,7 +51,6 @@ internal data class AppearanceOption(
     val imageContentDescription: String,
     @DrawableRes val badgeResId: Int?,
     val isSelected: Boolean,
-    val isLocked: Boolean,
 )
 
 @Composable
@@ -150,23 +146,12 @@ private fun AppearanceCell(
                     )
                 }
             }
-            if (option.isLocked) {
-                Icon(
-                    painter = painterResource(IR.drawable.ic_locked),
-                    contentDescription = stringResource(LR.string.settings_lock_image),
-                    tint = colors.primaryText02,
-                    modifier = Modifier.size(16.dp),
-                )
-            } else {
-                Box(Modifier)
-            }
             TextH40(
                 text = option.label,
             )
         },
         modifier = Modifier
             .background(colors.primaryUi04)
-            .alpha(if (option.isLocked) 0.65f else 1f)
             .clickable(interactionSource = null, indication = null, onClick = onClick),
     ) { measurables, _ ->
         val panelHeight = (cellWidth * if (isTall) 41f / 31f else 1f).roundToInt()
@@ -174,9 +159,7 @@ private fun AppearanceCell(
         val cardHeight = (cardWidth * if (isTall) 37f / 27f else 1f).roundToInt()
         val panel = measurables[0].measure(Constraints.fixed(cellWidth, panelHeight))
         val card = measurables[1].measure(Constraints.fixed(cardWidth, cardHeight))
-        val lock = measurables[2].measure(Constraints())
-        val titleStart = if (option.isLocked) margin + lock.width + margin else margin
-        val title = measurables[3].measure(Constraints.fixedWidth(cellWidth - titleStart - with(density) { 4.dp.roundToPx() }))
+        val title = measurables[2].measure(Constraints.fixedWidth(cellWidth - margin - with(density) { 4.dp.roundToPx() }))
         val titleTop = panelHeight + margin
         val bottomMargin = if (isTall) margin else with(density) { 16.dp.roundToPx() }
         val height = if (isTall) (cellWidth * (210f / 124f)).toInt() else titleTop + title.height + bottomMargin
@@ -184,8 +167,7 @@ private fun AppearanceCell(
         layout(cellWidth, height) {
             panel.place(0, 0)
             card.place(margin, margin)
-            lock.place(margin, titleY + (title.height - lock.height) / 2)
-            title.place(titleStart, titleY)
+            title.place(margin, titleY)
         }
     }
 }

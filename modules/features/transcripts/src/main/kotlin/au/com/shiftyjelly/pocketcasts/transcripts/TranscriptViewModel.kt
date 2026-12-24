@@ -6,13 +6,6 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
-import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
-import au.com.shiftyjelly.pocketcasts.payment.PaymentClient
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionOffer
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionPlan
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionPlans
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
-import au.com.shiftyjelly.pocketcasts.payment.getOrNull
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
@@ -22,8 +15,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.BookmarkTranscript
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
 import au.com.shiftyjelly.pocketcasts.utils.search.kmpSearch
@@ -32,8 +23,6 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.math.BigDecimal
-import java.math.RoundingMode
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,7 +48,6 @@ class TranscriptViewModel @AssistedInject constructor(
     private val transcriptManager: TranscriptManager,
     private val episodeManager: EpisodeManager,
     private val userManager: UserManager,
-    private val paymentClient: PaymentClient,
     private val sharingClient: TranscriptSharingClient,
     private val bookmarkManager: BookmarkManager,
     val fingerprintTimingManager: FingerprintTimingManager,
@@ -73,14 +61,6 @@ class TranscriptViewModel @AssistedInject constructor(
     val messages = _messages.receiveAsFlow()
 
     init {
-        viewModelScope.launch {
-            val subscriptionPlans = paymentClient.loadSubscriptionPlans().getOrNull()
-            // YearlyInstallments A/B experiment removed; resolved to Control (no installment offers)
-            val paywallOffer = subscriptionPlans?.let { findPaywallOffer(it, isInstallment = false) } ?: PaywallOffer.None
-            _uiState.update { state ->
-                state.copy(paywallOffer = paywallOffer)
-            }
-        }
         viewModelScope.launch {
             userManager.getSignInState().asFlow().collect { signInState ->
                 _uiState.update { state ->
@@ -447,12 +427,9 @@ data class UiState(
     val transcriptState: TranscriptState,
     val searchState: SearchState,
     val isPlusUser: Boolean,
-    val paywallOffer: PaywallOffer,
     val syncedState: FingerprintTimingManager.State = FingerprintTimingManager.State.Idle,
     val playingEpisodeUuid: String? = null,
 ) {
-    val isPaywallVisible get() = !isPlusUser && (transcriptState as? TranscriptState.Loaded)?.transcript?.isGenerated == true
-
     val isTextTranscriptLoaded get() = (transcriptState as? TranscriptState.Loaded)?.transcript is Transcript.Text
 
     val transcriptEpisodeUuid get() = (transcriptState as? TranscriptState.Loaded)?.transcript?.episodeUuid
@@ -464,7 +441,6 @@ data class UiState(
     val isGeneratedTextTranscript get() = ((transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text)?.isGenerated == true
 
     val isTapToSeekAvailable get() = isGeneratedTextTranscript &&
-        !isPaywallVisible &&
         transcriptEpisodeUuid != null &&
         transcriptEpisodeUuid == playingEpisodeUuid
 
@@ -479,38 +455,8 @@ data class UiState(
             transcriptState = TranscriptState.Loading,
             searchState = SearchState.Empty,
             isPlusUser = false,
-            paywallOffer = PaywallOffer.None,
         )
     }
-}
-
-sealed interface PaywallOffer {
-    data object None : PaywallOffer
-
-    data object FreeTrial : PaywallOffer
-
-    data class IntroOffer(val discountPercent: Int) : PaywallOffer
-}
-
-// Mirrors the offer the upsell flow selects, so the paywall CTA matches what the user sees next
-private fun findPaywallOffer(subscriptionPlans: SubscriptionPlans, isInstallment: Boolean): PaywallOffer {
-    val isIntroOffer = FeatureFlag.isEnabled(Feature.INTRO_PLUS_OFFER_ENABLED)
-    val offer = if (isIntroOffer) SubscriptionOffer.IntroOffer else SubscriptionOffer.Trial
-    val offerPlan = subscriptionPlans
-        .findOfferPlan(SubscriptionTier.Plus, BillingCycle.Yearly, offer, isInstallment)
-        .getOrNull()
-        ?: return PaywallOffer.None
-    if (!isIntroOffer) return PaywallOffer.FreeTrial
-    return offerPlan.introDiscountPercent()?.let(PaywallOffer::IntroOffer) ?: PaywallOffer.None
-}
-
-private fun SubscriptionPlan.WithOffer.introDiscountPercent(): Int? {
-    if (pricingPhases.size < 2) return null
-    val regularPrice = recurringPrice.amount
-    if (regularPrice.signum() <= 0) return null
-    val introFraction = pricingPhases.first().price.amount.divide(regularPrice, 4, RoundingMode.HALF_UP)
-    return BigDecimal.ONE.minus(introFraction).movePointRight(2).setScale(0, RoundingMode.HALF_UP).toInt()
-        .takeIf { it > 0 }
 }
 
 sealed interface TranscriptState {

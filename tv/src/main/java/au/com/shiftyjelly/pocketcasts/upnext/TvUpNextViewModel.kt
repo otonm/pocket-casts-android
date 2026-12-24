@@ -1,16 +1,12 @@
 package au.com.shiftyjelly.pocketcasts.upnext
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.UpNextSyncWorker
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -25,8 +21,6 @@ import timber.log.Timber
 
 @HiltViewModel
 class TvUpNextViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val syncManager: SyncManager,
     private val upNextQueue: UpNextQueue,
     private val playbackManager: PlaybackManager,
 ) : ViewModel() {
@@ -48,10 +42,6 @@ class TvUpNextViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(stopTimeout = 300.milliseconds, replayExpiration = Duration.ZERO),
             TvUpNextUiState.Loading,
         )
-
-    fun onShown() {
-        UpNextSyncWorker.enqueue(syncManager, context)
-    }
 
     fun play(episode: BaseEpisode) {
         viewModelScope.launch {

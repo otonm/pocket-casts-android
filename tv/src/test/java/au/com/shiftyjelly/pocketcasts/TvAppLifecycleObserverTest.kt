@@ -7,7 +7,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -39,8 +38,6 @@ class TvAppLifecycleObserverTest {
 
     @Mock private lateinit var settings: Settings
 
-    @Mock private lateinit var syncManager: SyncManager
-
     @Mock private lateinit var podcastManager: PodcastManager
 
     @Mock private lateinit var appLifecycleOwner: LifecycleOwner
@@ -54,7 +51,6 @@ class TvAppLifecycleObserverTest {
         observer = TvAppLifecycleObserver(
             appContext = context,
             settings = settings,
-            syncManager = syncManager,
             podcastManager = podcastManager,
             clock = Clock.fixed(NOW, ZoneOffset.UTC),
             appLifecycleOwner = appLifecycleOwner,
@@ -99,8 +95,7 @@ class TvAppLifecycleObserverTest {
     }
 
     @Test
-    fun returningFromBackgroundRefreshesWhenSignedIn() {
-        stubSignedIn()
+    fun returningFromBackgroundRefreshes() {
         whenever(settings.getLastRefreshTime()).thenReturn(TWO_MINUTES_AGO)
 
         returnFromBackground()
@@ -110,7 +105,6 @@ class TvAppLifecycleObserverTest {
 
     @Test
     fun returningFromBackgroundSkipsRefreshWhenLastRefreshWasRecent() {
-        stubSignedIn()
         whenever(settings.getLastRefreshTime()).thenReturn(THIRTY_SECONDS_AGO)
 
         returnFromBackground()
@@ -119,17 +113,7 @@ class TvAppLifecycleObserverTest {
     }
 
     @Test
-    fun returningFromBackgroundSkipsRefreshWhenSignedOut() {
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-
-        returnFromBackground()
-
-        verify(podcastManager, never()).refreshPodcasts(any())
-    }
-
-    @Test
     fun returningFromBackgroundSkipsRefreshWhenFullySignedOut() {
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
         whenever(settings.getFullySignedOut()).thenReturn(true)
 
         returnFromBackground()
@@ -139,7 +123,6 @@ class TvAppLifecycleObserverTest {
 
     @Test
     fun resumeWithoutGoingToBackgroundDoesNotRefresh() {
-        stubSignedIn()
         whenever(settings.getLastRefreshTime()).thenReturn(TWO_MINUTES_AGO)
         returnFromBackground()
 
@@ -155,11 +138,6 @@ class TvAppLifecycleObserverTest {
         observer.onStop(appLifecycleOwner)
         observer.onStart(appLifecycleOwner)
         observer.onResume(appLifecycleOwner)
-    }
-
-    private fun stubSignedIn() {
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
-        whenever(settings.getFullySignedOut()).thenReturn(false)
     }
 
     @Suppress("DEPRECATION")

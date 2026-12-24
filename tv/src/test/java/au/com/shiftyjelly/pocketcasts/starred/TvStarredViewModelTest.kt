@@ -1,11 +1,9 @@
 package au.com.shiftyjelly.pocketcasts.starred
 
-import android.content.Context
 import app.cash.turbine.test
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import java.util.Date
@@ -18,7 +16,6 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,8 +28,6 @@ class TvStarredViewModelTest {
     private val episodeManager = mock<EpisodeManager> {
         on { findStarredEpisodesFlow(any()) } doReturn starredEpisodes
     }
-    private val syncManager = mock<SyncManager>()
-    private val context = mock<Context>()
     private val playbackManager = mock<PlaybackManager>()
 
     @Test
@@ -96,17 +91,8 @@ class TvStarredViewModelTest {
         verifyBlocking(playbackManager) { playNowSuspend(episode = episode, sourceView = SourceView.STARRED) }
     }
 
-    @Test
-    fun `showing the screen checks whether the user is signed in before syncing`() = runTest {
-        createViewModel().onShown()
-
-        verify(syncManager).isLoggedIn()
-    }
-
     private fun createViewModel() = TvStarredViewModel(
-        context = context,
         episodeManager = episodeManager,
-        syncManager = syncManager,
         playbackManager = playbackManager,
     )
 

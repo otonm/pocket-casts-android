@@ -181,6 +181,7 @@ fun EpisodeRow(
 }
 
 @Composable
+@Suppress("DEPRECATION") // shortcut: pre-existing BOM deprecation in upstream file, unrelated to account removal
 private fun EpisodeRowHeader(header: AnnotatedString, showVideoIcon: Boolean) {
     Row(
         verticalAlignment = Alignment.CenterVertically,

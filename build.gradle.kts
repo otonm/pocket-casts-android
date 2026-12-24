@@ -264,6 +264,7 @@ subprojects {
     plugins.withType<BasePlugin>().configureEach {
         configure<CommonExtension> {
             compileSdk = project.property("compileSdkVersion") as Int
+            compileSdkMinor = project.findProperty("compileSdkVersionMinor") as? Int
 
             with(compileOptions) {
                 isCoreLibraryDesugaringEnabled = true
