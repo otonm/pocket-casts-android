@@ -134,6 +134,7 @@ import au.com.shiftyjelly.pocketcasts.podcasts.view.podcasts.PodcastsFragment
 import au.com.shiftyjelly.pocketcasts.podcasts.view.share.ShareListIncomingFragment
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.AppReviewReason
+import au.com.shiftyjelly.pocketcasts.profile.ProfileFragment
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
 import au.com.shiftyjelly.pocketcasts.repositories.di.NotificationPermissionChecker
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
@@ -458,6 +459,7 @@ class MainActivity :
                     true,
                 )
             }
+            put(VR.id.navigation_profile) { FragmentInfo(ProfileFragment(), true) }
         }
 
         if (!tabs.keys.contains(selectedTab)) {
