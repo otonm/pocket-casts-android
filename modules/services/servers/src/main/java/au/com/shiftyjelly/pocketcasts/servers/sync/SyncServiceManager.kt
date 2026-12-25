@@ -1,31 +1,12 @@
 package au.com.shiftyjelly.pocketcasts.servers.sync
 
-import au.com.shiftyjelly.pocketcasts.models.entity.PlaylistEntity
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.StatsBundle
 import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
-import au.com.shiftyjelly.pocketcasts.preferences.RefreshToken
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.servers.di.Cached
-import au.com.shiftyjelly.pocketcasts.servers.sync.forgotpassword.ForgotPasswordRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.forgotpassword.ForgotPasswordResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.history.HistoryYearResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.history.HistoryYearSyncRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceApproveRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceAuthorizeRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceAuthorizeResponse
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceTokenRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceTokenResponse
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.ExchangeSonosResponse
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginGoogleRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginPocketCastsRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenResponse
-import au.com.shiftyjelly.pocketcasts.servers.sync.register.RegisterRequest
-import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.extensions.parseIsoDate
-import com.google.protobuf.StringValue
-import com.pocketcasts.service.api.BookmarksResponse
 import com.pocketcasts.service.api.Playback2026Archetype
 import com.pocketcasts.service.api.PodcastRatingAddRequest
 import com.pocketcasts.service.api.PodcastRatingResponse
@@ -35,21 +16,11 @@ import com.pocketcasts.service.api.ReferralCodeResponse
 import com.pocketcasts.service.api.ReferralRedemptionRequest
 import com.pocketcasts.service.api.ReferralRedemptionResponse
 import com.pocketcasts.service.api.ReferralValidationResponse
-import com.pocketcasts.service.api.SupportFeedbackRequest
 import com.pocketcasts.service.api.UuidsRequest
-import com.pocketcasts.service.api.WebFeedCreateRequest
-import com.pocketcasts.service.api.WebFeedCreateResponse
 import com.pocketcasts.service.api.WinbackResponse
-import com.pocketcasts.service.api.bookmarkRequest
-import dagger.Lazy
-import io.reactivex.Completable
-import io.reactivex.Single
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.Cache
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.asRequestBody
 import retrofit2.HttpException
@@ -63,108 +34,17 @@ import retrofit2.Response
 open class SyncServiceManager @Inject constructor(
     private val service: SyncService,
     val settings: Settings,
-    @Cached val cache: Lazy<Cache>,
-    appPlatform: AppPlatform,
 ) {
 
     companion object {
-        const val SCOPE_MOBILE = "mobile"
-        const val SCOPE_TV = "tv"
-        const val SCOPE_WATCH = "watch"
-
-        // Credentials come from UserFileAuthInterceptor, not from the URL.
+        // The playback path is still built for compatibility, but no longer carries credentials:
+        // the account surface is gone, so no token is ever issued.
         internal const val USER_FILE_PLAYBACK_PATH = "/files/url/token/"
     }
-
-    private val scope = when (appPlatform) {
-        AppPlatform.Tv -> SCOPE_TV
-        AppPlatform.WearOs -> SCOPE_WATCH
-        AppPlatform.Phone, AppPlatform.Automotive -> SCOPE_MOBILE
-    }
-
-    suspend fun register(email: String, password: String): LoginTokenResponse {
-        val request = RegisterRequest(email = email, password = password, scope = scope)
-        return service.register(request)
-    }
-
-    suspend fun login(email: String, password: String): LoginTokenResponse {
-        val request = LoginPocketCastsRequest(email = email, password = password, scope = scope)
-        return service.loginPocketCasts(request)
-    }
-
-    suspend fun loginGoogle(idToken: String): LoginTokenResponse {
-        val request = LoginGoogleRequest(idToken = idToken, scope = scope)
-        return service.loginGoogle(request)
-    }
-
-    /**
-     * Update the access token using the refresh token.
-     * If any 4xx is returned the user should be logged out and asked to login.
-     */
-    suspend fun loginToken(refreshToken: RefreshToken): LoginTokenResponse {
-        val request = LoginTokenRequest(refreshToken = refreshToken)
-        return service.loginToken(request)
-    }
-
-    suspend fun deviceAuthorize(): DeviceAuthorizeResponse {
-        val request = DeviceAuthorizeRequest(scope = scope)
-        return service.deviceAuthorize(request)
-    }
-
-    suspend fun deviceToken(deviceCode: String): DeviceTokenResponse {
-        val request = DeviceTokenRequest(deviceCode = deviceCode)
-        return service.deviceToken(request)
-    }
-
-    suspend fun deviceApprove(token: AccessToken, userCode: String, approve: Boolean) {
-        val request = DeviceApproveRequest(userCode = userCode, deny = !approve)
-        service.deviceApprove(addBearer(token), request)
-    }
-
-    suspend fun forgotPassword(email: String): ForgotPasswordResponse {
-        val request = ForgotPasswordRequest(email = email)
-        return service.forgotPassword(request)
-    }
-
-    suspend fun exchangeSonos(token: AccessToken): ExchangeSonosResponse {
-        return service.exchangeSonos(addBearer(token))
-    }
-
-    suspend fun emailChange(newEmail: String, password: String, token: AccessToken): UserChangeResponse {
-        val request = EmailChangeRequest(
-            newEmail,
-            password,
-            scope,
-        )
-        return service.emailChange(addBearer(token), request)
-    }
-
-    suspend fun deleteAccount(token: AccessToken): UserChangeResponse = service.deleteAccount(addBearer(token))
-
-    suspend fun updatePassword(newPassword: String, oldPassword: String, token: AccessToken): LoginTokenResponse {
-        val request = UpdatePasswordRequest(newPassword = newPassword, oldPassword = oldPassword, scope = scope)
-        return service.updatePassword(authorization = addBearer(token), request = request)
-    }
-
-    fun redeemPromoCode(code: String, token: AccessToken): Single<PromoCodeResponse> {
-        val request = PromoCodeRequest(code)
-        return service.redeemPromoCode(addBearer(token), request)
-    }
-
-    fun validatePromoCode(code: String): Single<PromoCodeResponse> = service.validatePromoCode(PromoCodeRequest(code))
 
     suspend fun getPodcastEpisodes(podcastUuid: String, token: AccessToken): PodcastEpisodesResponse {
         val request = PodcastEpisodesRequest(podcastUuid)
         return service.getPodcastEpisodes(addBearer(token), request)
-    }
-
-    suspend fun getFilters(token: AccessToken): List<PlaylistEntity> {
-        val response = service.getFilterList(addBearer(token), buildBasicRequest())
-        return response.filters?.mapNotNull { it.toFilter() } ?: emptyList()
-    }
-
-    suspend fun getBookmarks(token: AccessToken): BookmarksResponse {
-        return service.getBookmarkList(addBearer(token), bookmarkRequest {})
     }
 
     suspend fun getWhatsNewReadMessageIds(messageIds: Collection<String>, token: AccessToken): Set<String> {
@@ -198,8 +78,6 @@ open class SyncServiceManager @Inject constructor(
         val request = HistoryYearSyncRequest(count = count, year = year)
         return service.historyYear(addBearer(token), request)
     }
-
-    fun episodeSync(request: EpisodeSyncRequest, token: AccessToken): Completable = service.episodeProgressSync(addBearer(token), request)
 
     suspend fun subscriptionStatus(token: AccessToken): SubscriptionStatusResponse = service.subscriptionStatus(addBearer(token))
 
@@ -272,39 +150,6 @@ open class SyncServiceManager @Inject constructor(
         return service.getPodcastRatings(addBearer(token)).body()
     }
 
-    suspend fun sendAnonymousFeedback(subject: String, inbox: String, message: String): Response<Void> {
-        val request = SupportFeedbackRequest.newBuilder()
-            .setSubject(subject)
-            .setInbox(inbox)
-            .setMessage(message)
-            .build()
-        return service.sendAnonymousFeedback(request)
-    }
-
-    suspend fun sendFeedback(subject: String, inbox: String, message: String, token: AccessToken): Response<Void> {
-        val request = SupportFeedbackRequest.newBuilder()
-            .setSubject(subject)
-            .setInbox(inbox)
-            .setMessage(message)
-            .build()
-        return service.sendFeedback(addBearer(token), request)
-    }
-
-    suspend fun createWebFeedPodcast(token: AccessToken, url: String): WebFeedCreateResponse {
-        val request = WebFeedCreateRequest.newBuilder()
-            .setUrl(url)
-            .build()
-        return service.createWebFeedPodcast(addBearer(token), request)
-    }
-
-    suspend fun pollWebFeedPodcast(token: AccessToken, pollUuid: String, url: String): WebFeedCreateResponse {
-        val request = WebFeedCreateRequest.newBuilder()
-            .setPollUuid(StringValue.of(pollUuid))
-            .setUrl(url)
-            .build()
-        return service.createWebFeedPodcast(addBearer(token), request)
-    }
-
     // Referral
     suspend fun getReferralCode(token: AccessToken): Response<ReferralCodeResponse> {
         return service.getReferralCode(addBearer(token))
@@ -323,17 +168,6 @@ open class SyncServiceManager @Inject constructor(
             .setCode(code)
             .build()
         return service.redeemReferralCode(addBearer(token), request)
-    }
-
-    suspend fun signOut() {
-        withContext(Dispatchers.IO) { cache.get().evictAll() }
-    }
-
-    private fun buildBasicRequest(): BasicRequest {
-        return BasicRequest(
-            model = Settings.SYNC_API_MODEL,
-            version = Settings.SYNC_API_VERSION,
-        )
     }
 
     private fun addBearer(token: AccessToken): String {

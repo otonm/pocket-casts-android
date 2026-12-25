@@ -1,14 +1,11 @@
 package au.com.shiftyjelly.pocketcasts.repositories.di
 
-import android.accounts.AccountManager
 import android.content.Context
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import au.com.shiftyjelly.pocketcasts.repositories.lists.ListRepository
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncAccountManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.server.ListWebService
-import au.com.shiftyjelly.pocketcasts.servers.sync.TokenHandler
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Util
 import dagger.Module
@@ -21,10 +18,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 class RepositoryProviderModule {
-
-    @Provides
-    @Singleton
-    fun provideTokenHandler(syncAccountManager: SyncAccountManager): TokenHandler = syncAccountManager
 
     @Provides
     @Singleton
@@ -48,11 +41,5 @@ class RepositoryProviderModule {
             syncManager,
             platform,
         )
-    }
-
-    @Provides
-    @Singleton
-    fun provideAccountManager(@ApplicationContext context: Context): AccountManager {
-        return AccountManager.get(context)
     }
 }

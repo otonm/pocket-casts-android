@@ -16,7 +16,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,7 +43,6 @@ interface UserManager {
 class UserManagerImpl @Inject constructor(
     @ApplicationContext val application: Context,
     val settings: Settings,
-    val syncManager: SyncManager,
     val subscriptionManager: SubscriptionManager,
     val podcastManager: PodcastManager,
     val userEpisodeManager: UserEpisodeManager,

@@ -10,8 +10,6 @@ import au.com.shiftyjelly.pocketcasts.models.type.MediaKind
 import au.com.shiftyjelly.pocketcasts.models.type.MediaKindMoshiAdapter
 import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortType
 import au.com.shiftyjelly.pocketcasts.models.type.PodcastsSortTypeMoshiAdapter
-import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
-import au.com.shiftyjelly.pocketcasts.preferences.RefreshToken
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.servers.OkHttpInterceptor
 import au.com.shiftyjelly.pocketcasts.servers.adapters.ExecutorEnqueueAdapterFactory
@@ -101,8 +99,6 @@ class NetworkModule {
             .add(Date::class.java, Rfc3339DateJsonAdapter().nullSafe())
             .add(EpisodePlayingStatus::class.java, EpisodePlayingStatusMoshiAdapter())
             .add(PodcastsSortType::class.java, PodcastsSortTypeMoshiAdapter())
-            .add(AccessToken::class.java, AccessToken.Adapter)
-            .add(RefreshToken::class.java, RefreshToken.Adapter)
             .add(BlazeAdLocation::class.java, BlazeAdLocationMoshiAdapter())
             .add(MediaKind::class.java, MediaKindMoshiAdapter().nullSafe())
             .add(AutoCompleteResult.jsonAdapter)
@@ -458,14 +454,6 @@ annotation class NoCacheTokened
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class Downloads
-
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
-annotation class TokenInterceptor
-
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
-annotation class UserFileInterceptor
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
