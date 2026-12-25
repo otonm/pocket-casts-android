@@ -141,14 +141,8 @@ fun ShelfBottomSheetPage(
                     }
 
                     ShelfItem.StreamSelector -> shelfSharedViewModel.onVideoToggleClick()
-
-                    ShelfItem.EpisodeChat -> {
-                        val podcast = playerViewModel.podcast ?: return@MenuShelfItems
-                        val episode = playerViewModel.episode as? PodcastEpisode ?: return@MenuShelfItems
-                        shelfSharedViewModel.onEpisodeChatClick(podcast, episode, enabled)
-                    }
                 }
-                val keepsSheetOpen = item == ShelfItem.Cast || (item == ShelfItem.EpisodeChat && !enabled)
+                val keepsSheetOpen = item == ShelfItem.Cast
                 if (!keepsSheetOpen) onDismiss()
             },
             onMove = { from, to ->

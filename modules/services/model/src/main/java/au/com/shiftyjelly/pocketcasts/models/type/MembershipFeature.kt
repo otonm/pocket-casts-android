@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.models.type
 
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import com.squareup.moshi.JsonClass
 import java.time.Instant
 

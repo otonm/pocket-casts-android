@@ -54,7 +54,6 @@ fun ShelfItemRow(
     modifier: Modifier = Modifier,
     isEditable: Boolean = true,
     isTranscriptAvailable: Boolean = false,
-    isEpisodeChatAvailable: Boolean = false,
     isVideoEnabled: Boolean = true,
     @StringRes badgeTextId: Int? = null,
     onClick: ((ShelfItem, Boolean) -> Unit)? = null,
@@ -62,7 +61,6 @@ fun ShelfItemRow(
     val subtitleResId = item.subtitleId(episode)
     val isEnabled = when (item) {
         ShelfItem.Transcript -> isTranscriptAvailable
-        ShelfItem.EpisodeChat -> isEpisodeChatAvailable
         else -> true
     }
     val showVideoToggleLabel = item == ShelfItem.StreamSelector && !isEditable
@@ -186,9 +184,9 @@ private fun ShelfItemWithBadgePreview(
                 uuid = "",
                 publishedDate = Date(),
             ),
-            item = ShelfItem.EpisodeChat,
+            item = ShelfItem.Bookmark,
             isEditable = false,
-            badgeTextId = LR.string.episode_chat_beta_badge,
+            badgeTextId = LR.string.bookmark_new_badge,
             onClick = { _, _ -> },
         )
     }

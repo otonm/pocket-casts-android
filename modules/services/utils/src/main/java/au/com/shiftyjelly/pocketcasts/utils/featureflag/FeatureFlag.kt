@@ -1,7 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.utils.featureflag
 
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.ReleaseVersion.Companion.comparedToEarlyPatronAccess
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration
@@ -58,7 +56,7 @@ object FeatureFlag {
      * rather than cached or default values.
      *
      * This method can be used before calling any feature flag accessor method
-     * (e.g., [isEnabled], [isEnabledFlow], [isEnabledForUser], [isExclusiveToPatron])
+     * (e.g., [isEnabled], [isEnabledFlow])
      * to ensure remote configuration is loaded.
      *
      * @param timeout Maximum time to wait for remote providers to initialize. Defaults to 5 seconds.
@@ -81,17 +79,6 @@ object FeatureFlag {
         return featureFlows.computeIfAbsent(feature) { MutableStateFlow(isEnabled(feature)) }
     }
 
-    fun isEnabledForUser(
-        feature: Feature,
-        subscriptionTier: SubscriptionTier?,
-    ): Boolean {
-        return isEnabled(feature) && isFeatureAllowedForCurrentVersion(feature, subscriptionTier)
-    }
-
-    fun isExclusiveToPatron(
-        feature: Feature,
-    ): Boolean = isEnabledForUser(feature, SubscriptionTier.Patron) && !isEnabledForUser(feature, SubscriptionTier.Plus)
-
     fun setEnabled(
         feature: Feature,
         enabled: Boolean,
@@ -108,40 +95,6 @@ object FeatureFlag {
     fun updateFeatureFlowValues() {
         for ((feature, flow) in featureFlows) {
             flow.value = isEnabled(feature)
-        }
-    }
-
-    private fun isFeatureAllowedForCurrentVersion(
-        feature: Feature,
-        subscriptionTier: SubscriptionTier?,
-    ): Boolean {
-        return when (subscriptionTier) {
-            SubscriptionTier.Patron -> true
-
-            SubscriptionTier.Plus -> when (feature.tier) {
-                is FeatureTier.Free -> true
-
-                is FeatureTier.Patron -> false
-
-                is FeatureTier.Plus -> {
-                    val provider = findProviderForFeature<FeatureProvider>(feature) ?: return true
-                    val releaseVersion = provider.currentReleaseVersion
-                    val isReleaseCandidate = releaseVersion.releaseCandidate != null
-                    val earlyAccessState = feature.tier.patronExclusiveAccessRelease?.let { featureVersion ->
-                        releaseVersion.comparedToEarlyPatronAccess(featureVersion)
-                    }
-                    when (earlyAccessState) {
-                        EarlyAccessState.Before, EarlyAccessState.During -> isReleaseCandidate
-                        EarlyAccessState.After, null -> true
-                    }
-                }
-            }
-
-            null -> when (feature.tier) {
-                is FeatureTier.Free -> true
-                is FeatureTier.Patron -> false
-                is FeatureTier.Plus -> false
-            }
         }
     }
 

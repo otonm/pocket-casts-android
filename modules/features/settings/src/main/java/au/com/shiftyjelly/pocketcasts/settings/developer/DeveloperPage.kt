@@ -30,7 +30,6 @@ import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.components.HorizontalDivider
 import au.com.shiftyjelly.pocketcasts.compose.components.SettingRow
 import au.com.shiftyjelly.pocketcasts.compose.components.SettingSectionHeader
-import au.com.shiftyjelly.pocketcasts.payment.mock.MockBillingConfig
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -55,11 +54,8 @@ fun DeveloperPage(
     onResetNotificationsPrompt: () -> Unit,
     onShowAppReviewPrompt: () -> Unit,
     onClearAppReviewSettings: () -> Unit,
-    onResetEpisodeChatSurvey: () -> Unit,
     onTriggerPlaybackError: () -> Unit,
     onTriggerConnectionError: () -> Unit,
-    mockBillingState: MockBillingState,
-    mockBillingActions: MockBillingActions,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -85,11 +81,6 @@ fun DeveloperPage(
         item {
             TriggerUpdateEpisodeDetails(onClick = onTriggerUpdateEpisodeDetails)
         }
-
-        item {
-            SectionHeader(text = "Google Play billing")
-        }
-        mockBillingSection(state = mockBillingState, actions = mockBillingActions)
 
         item {
             SectionHeader(text = "Notifications")
@@ -138,10 +129,6 @@ fun DeveloperPage(
         item {
             ClearAppReviewSettings(onClick = onClearAppReviewSettings)
         }
-        item {
-            ResetEpisodeChatSurvey(onClick = onResetEpisodeChatSurvey)
-        }
-
         item {
             SectionHeader(text = "What's New feed")
         }
@@ -406,19 +393,6 @@ private fun ClearAppReviewSettings(
 }
 
 @Composable
-private fun ResetEpisodeChatSurvey(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SettingRow(
-        primaryText = "Reset episode chat survey",
-        secondaryText = "Show the survey again after the next answered episode chat",
-        icon = rememberVectorPainter(Icons.Outlined.RestartAlt),
-        modifier = modifier.clickable { onClick() },
-    )
-}
-
-@Composable
 private fun TriggerPlaybackError(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -496,15 +470,7 @@ private fun DeveloperPagePreview() {
         onResetNotificationsPrompt = {},
         onShowAppReviewPrompt = {},
         onClearAppReviewSettings = {},
-        onResetEpisodeChatSurvey = {},
         onTriggerPlaybackError = {},
         onTriggerConnectionError = {},
-        mockBillingState = MockBillingState(config = MockBillingConfig(isEnabled = true), canToggleMock = true),
-        mockBillingActions = MockBillingActions(
-            onMockEnabledChange = {},
-            onOfferEligibilityChange = { _, _ -> },
-            onFailProductsLoadingChange = {},
-            onPurchaseOutcomeChange = {},
-        ),
     )
 }

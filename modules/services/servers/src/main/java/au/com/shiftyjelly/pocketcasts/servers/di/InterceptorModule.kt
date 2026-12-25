@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.servers.di
 
 import android.content.Context
-import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.servers.BuildConfig
 import au.com.shiftyjelly.pocketcasts.servers.CleanAndRetryInterceptor
@@ -9,9 +8,6 @@ import au.com.shiftyjelly.pocketcasts.servers.OkHttpInterceptor
 import au.com.shiftyjelly.pocketcasts.servers.PlatformUserAgent
 import au.com.shiftyjelly.pocketcasts.servers.interceptors.BasicAuthInterceptor
 import au.com.shiftyjelly.pocketcasts.servers.interceptors.InternationalizationInterceptor
-import au.com.shiftyjelly.pocketcasts.servers.interceptors.UserFileAuthInterceptor
-import au.com.shiftyjelly.pocketcasts.servers.sync.TokenHandler
-import au.com.shiftyjelly.pocketcasts.servers.sync.getAccessTokenBlocking
 import au.com.shiftyjelly.pocketcasts.servers.toClientInterceptor
 import au.com.shiftyjelly.pocketcasts.servers.toNetworkInterceptor
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
@@ -22,11 +18,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import java.net.HttpURLConnection
 import kotlin.time.Duration.Companion.minutes
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
-import okhttp3.Request
 import okhttp3.logging.HttpLoggingInterceptor
 
 @InstallIn(SingletonComponent::class)
@@ -102,55 +95,6 @@ object InterceptorModule {
     private val basicAuthInterceptor = BasicAuthInterceptor().toClientInterceptor()
 
     @Provides
-    @TokenInterceptor
-    fun provideTokenInterceptor(
-        tokenHandler: TokenHandler,
-    ): Interceptor {
-        val unauthenticatedEndpoints = setOf("security") // Don't attach a token to these methods because they get the token
-
-        fun buildRequestWithToken(original: Request, token: AccessToken?): Request {
-            val builder = original.newBuilder()
-            if (token != null) {
-                builder.addHeader("Authorization", "Bearer ${token.value}")
-            }
-            return builder.build()
-        }
-
-        return Interceptor { chain ->
-            val original = chain.request()
-            if (unauthenticatedEndpoints.contains(original.url.encodedPathSegments.firstOrNull())) {
-                chain.proceed(original)
-            } else {
-                val token = tokenHandler.getAccessTokenBlocking()
-                return@Interceptor if (token != null) {
-                    val response = chain.proceed(buildRequestWithToken(original, token))
-                    if (response.code == HttpURLConnection.HTTP_UNAUTHORIZED) {
-                        tokenHandler.invalidateAccessToken()
-                        response.close()
-                        val newToken = tokenHandler.getAccessTokenBlocking()
-                        chain.proceed(buildRequestWithToken(original, newToken))
-                    } else {
-                        response
-                    }
-                } else {
-                    chain.proceed(original)
-                }
-            }
-        }
-    }
-
-    @Provides
-    @UserFileInterceptor
-    fun provideUserFileAuthInterceptor(
-        tokenHandler: TokenHandler,
-    ): Interceptor {
-        return UserFileAuthInterceptor(
-            apiUrl = Settings.SERVER_API_URL.toHttpUrl(),
-            tokenHandler = tokenHandler,
-        )
-    }
-
-    @Provides
     @I18nInterceptor
     fun provideI18nInterceptor(
         @ApplicationContext context: Context,
@@ -206,13 +150,11 @@ object InterceptorModule {
     @NoCacheTokened
     fun provideNoCacheTokenedInterceptors(
         @ApplicationContext context: Context,
-        @TokenInterceptor interceptor: Interceptor,
         @I18nInterceptor i18nInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
             add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
-            add(interceptor.toClientInterceptor())
 
             if (BuildConfig.DEBUG) {
                 val loggingInterceptor = HttpLoggingInterceptor().apply {
@@ -228,14 +170,12 @@ object InterceptorModule {
     fun provideDownloadsInterceptors(
         @ApplicationContext context: Context,
         @I18nInterceptor i18nInterceptor: Interceptor,
-        @UserFileInterceptor userFileAuthInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
             add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
             add(basicAuthInterceptor)
             add(downloadsCleanAndRetryInterceptor)
-            add(userFileAuthInterceptor.toClientInterceptor())
 
             if (BuildConfig.DEBUG) {
                 val loggingInterceptor = HttpLoggingInterceptor().apply {
@@ -273,14 +213,12 @@ object InterceptorModule {
     fun providePlayerInterceptors(
         @ApplicationContext context: Context,
         @I18nInterceptor i18nInterceptor: Interceptor,
-        @UserFileInterceptor userFileAuthInterceptor: Interceptor,
     ): List<OkHttpInterceptor> {
         return buildList {
             add(userAgentInterceptor(context).toClientInterceptor())
             add(i18nInterceptor.toClientInterceptor())
             add(basicAuthInterceptor)
             add(playerCleanAndRetryInterceptor)
-            add(userFileAuthInterceptor.toClientInterceptor())
 
             if (BuildConfig.DEBUG) {
                 val loggingInterceptor = HttpLoggingInterceptor().apply {

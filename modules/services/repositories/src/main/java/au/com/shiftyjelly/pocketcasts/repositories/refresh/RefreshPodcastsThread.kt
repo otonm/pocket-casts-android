@@ -39,7 +39,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.sync.NotificationBroadcastRec
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.servers.RefreshResponse
 import au.com.shiftyjelly.pocketcasts.servers.ServiceManager
-import au.com.shiftyjelly.pocketcasts.servers.sync.exception.RefreshTokenExpiredException
 import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
@@ -133,15 +132,7 @@ class RefreshPodcastsThread(
             Timber.e(e)
             LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "Refresh failed")
 
-            if (e is RefreshTokenExpiredException) {
-                LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, "Signed out user because the refresh token has expired.")
-
-                val userManager = entryPoint.userManager()
-                val playbackManager = entryPoint.playbackManager()
-                userManager.signOut(playbackManager, wasInitiatedByUser = false)
-            } else {
-                refreshFailedOrCancelled(e.message ?: "Unknown error")
-            }
+            refreshFailedOrCancelled(e.message ?: "Unknown error")
 
             return ListenableWorker.Result.failure()
         }

@@ -1,10 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.servers.sync
 
 import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
-import au.com.shiftyjelly.pocketcasts.utils.AppPlatform
 import com.pocketcasts.service.api.UuidListResponse
 import com.pocketcasts.service.api.UuidsRequest
-import dagger.Lazy
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -32,7 +30,7 @@ class SyncServiceManagerWhatsNewTest {
             .addConverterFactory(ProtoConverterFactory.create())
             .build()
             .create<SyncService>()
-        manager = SyncServiceManager(service, mock(), Lazy { mock() }, AppPlatform.Phone)
+        manager = SyncServiceManager(service, mock())
     }
 
     @After

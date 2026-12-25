@@ -1,15 +1,13 @@
 package au.com.shiftyjelly.pocketcasts.repositories.user
 
 import au.com.shiftyjelly.pocketcasts.models.type.SignInState
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
+import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationScheduler
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,7 +19,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -30,13 +27,11 @@ import org.mockito.kotlin.verify
 class UserManagerImplTest {
 
     private val settings = mock<Settings>()
-    private val syncManager = mock<SyncManager>()
     private val playbackManager = mock<PlaybackManager>()
     private val podcastManager = mock<PodcastManager>()
     private val subscriptionManager = mock<SubscriptionManager>()
     private val notificationScheduler = mock<NotificationScheduler>()
     private val whatsNewManager = mock<WhatsNewManager>()
-    private val chatManager = mock<ChatManager>()
     private val userEpisodeManager = mock<UserEpisodeManager>()
 
     @Test
@@ -77,14 +72,12 @@ class UserManagerImplTest {
             ),
         )
 
-        verify(syncManager, never()).signOut(any())
         verify(podcastManager, never()).deleteAllPodcasts()
     }
 
     private fun TestScope.createUserManager() = UserManagerImpl(
         application = mock(),
         settings = settings,
-        syncManager = syncManager,
         subscriptionManager = subscriptionManager,
         podcastManager = podcastManager,
         userEpisodeManager = userEpisodeManager,
@@ -93,6 +86,5 @@ class UserManagerImplTest {
         applicationScope = CoroutineScope(StandardTestDispatcher(testScheduler)),
         notificationScheduler = notificationScheduler,
         whatsNewManager = { whatsNewManager },
-        chatManager = { chatManager },
     )
 }

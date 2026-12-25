@@ -43,7 +43,6 @@ import au.com.shiftyjelly.pocketcasts.models.db.dao.BlazeAdDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.BookmarkDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.ChapterDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.EndOfYearDao
-import au.com.shiftyjelly.pocketcasts.models.db.dao.EpisodeChatDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.EpisodeDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.ExternalDataDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.FolderDao
@@ -64,8 +63,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.ChapterIndices
 import au.com.shiftyjelly.pocketcasts.models.entity.CuratedPodcast
 import au.com.shiftyjelly.pocketcasts.models.entity.EpisodeAlternateEnclosure
-import au.com.shiftyjelly.pocketcasts.models.entity.EpisodeChat
-import au.com.shiftyjelly.pocketcasts.models.entity.EpisodeChatMessage
 import au.com.shiftyjelly.pocketcasts.models.entity.Folder
 import au.com.shiftyjelly.pocketcasts.models.entity.ManualPlaylistEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PlaylistEntity
@@ -111,11 +108,9 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
         UserCategoryVisits::class,
         ManualPlaylistEpisode::class,
         BlazeAd::class,
-        EpisodeChat::class,
-        EpisodeChatMessage::class,
         EpisodeAlternateEnclosure::class,
     ],
-    version = 141,
+    version = 142,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 81, to = 82, spec = AppDatabase.Companion.DeleteSilenceRemovedMigration::class),
@@ -169,7 +164,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun userNotificationsDao(): UserNotificationsDao
     abstract fun userCategoryVisitsDao(): UserCategoryVisitsDao
     abstract fun blazeAdDao(): BlazeAdDao
-    abstract fun episodeChatDao(): EpisodeChatDao
     abstract fun alternateEnclosureDao(): AlternateEnclosureDao
 
     fun databaseFiles() = openHelper.readableDatabase.path?.let {
@@ -1538,6 +1532,11 @@ abstract class AppDatabase : RoomDatabase() {
             database.execSQL("DROP TABLE IF EXISTS `bump_stats`")
         }
 
+        val MIGRATION_141_142 = addMigration(141, 142) { database ->
+            database.execSQL("DROP TABLE IF EXISTS `episode_chat_messages`")
+            database.execSQL("DROP TABLE IF EXISTS `episode_chats`")
+        }
+
         fun addMigrations(databaseBuilder: Builder<AppDatabase>, context: Context) {
             databaseBuilder.addMigrations(
                 addMigration(1, 2) { },
@@ -1968,6 +1967,7 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_138_139,
                 MIGRATION_139_140,
                 MIGRATION_140_141,
+                MIGRATION_141_142,
             )
         }
 

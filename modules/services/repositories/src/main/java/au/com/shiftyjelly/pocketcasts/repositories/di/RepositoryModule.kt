@@ -2,15 +2,12 @@ package au.com.shiftyjelly.pocketcasts.repositories.di
 
 import android.content.Context
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
-import au.com.shiftyjelly.pocketcasts.payment.PurchaseApprover
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.SettingsImpl
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManagerImpl
-import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
-import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.chromecast.CastManager
 import au.com.shiftyjelly.pocketcasts.repositories.chromecast.CastManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadManager
@@ -60,13 +57,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.search.ImprovedSearchManager
 import au.com.shiftyjelly.pocketcasts.repositories.search.ImprovedSearchManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManager
 import au.com.shiftyjelly.pocketcasts.repositories.searchhistory.SearchHistoryManagerImpl
-import au.com.shiftyjelly.pocketcasts.repositories.subscription.MockAwarePurchaseApprover
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.subscription.SubscriptionManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.sync.PodcastRefresher
 import au.com.shiftyjelly.pocketcasts.repositories.sync.PodcastRefresherImpl
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncAccountManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncAccountManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.HtmlParser
@@ -120,10 +114,6 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun providesSyncAccountManager(syncAccountManagerImpl: SyncAccountManagerImpl): SyncAccountManager
-
-    @Binds
-    @Singleton
     abstract fun providesFolderManager(folderManagerImpl: FolderManagerImpl): FolderManager
 
     @Binds
@@ -133,10 +123,6 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun providesBookmarkManager(bookmarkManager: BookmarkManagerImpl): BookmarkManager
-
-    @Binds
-    @Singleton
-    abstract fun providesChatManager(chatManagerImpl: ChatManagerImpl): ChatManager
 
     @Binds
     @Singleton
@@ -209,9 +195,6 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun provideUpNextHistoryManager(upNextHistoryManagerImpl: UpNextHistoryManagerImpl): UpNextHistoryManager
-
-    @Binds
-    abstract fun providePurchaseApprover(approver: MockAwarePurchaseApprover): PurchaseApprover
 
     @Binds
     abstract fun provideNotificationManager(notificationManagerImpl: NotificationManagerImpl): NotificationManager

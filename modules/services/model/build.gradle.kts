@@ -21,7 +21,6 @@ dependencies {
     ksp(libs.moshi.kotlin.codegen)
     ksp(libs.room.compiler)
 
-    api(libs.billing.ktx)
     api(libs.moshi)
     api(libs.okhttp)
     api(libs.room)

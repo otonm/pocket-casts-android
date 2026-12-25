@@ -22,7 +22,6 @@ dependencies {
     ksp(libs.hilt.compiler)
     ksp(libs.moshi.kotlin.codegen)
 
-    api(libs.billing.ktx)
     api(libs.dagger.hilt.android)
     api(libs.hilt.work)
     api(libs.media3.datasource)
@@ -39,7 +38,6 @@ dependencies {
     api(projects.modules.services.fingerprint)
     api(projects.modules.services.localization)
     api(projects.modules.services.model)
-    api(projects.modules.services.payment)
     api(projects.modules.services.preferences)
     api(projects.modules.services.protobuf)
     api(projects.modules.services.servers)

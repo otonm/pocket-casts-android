@@ -49,21 +49,10 @@ class ShelfViewModel @AssistedInject constructor(
                 }
         }
         viewModelScope.launch {
-            transcriptManager.observeIsGeneratedTranscriptAvailable(episodeId)
-                .collectLatest { isAvailable ->
-                    _uiState.update { it.copy(isEpisodeChatAvailable = isAvailable) }
-                }
-        }
-        viewModelScope.launch {
             FeatureFlag.isEnabledFlow(Feature.SMART_BOOKMARKS).map { isSmartBookmarksEnabled ->
                 isSmartBookmarksEnabled && isSmartBookmarksPromoRelease
             }.collectLatest { showBadge ->
                 _uiState.update { it.copy(showBookmarkNewBadge = showBadge) }
-            }
-        }
-        viewModelScope.launch {
-            FeatureFlag.isEnabledFlow(Feature.EPISODE_CHAT_FREE_BETA).collectLatest { isFreeBeta ->
-                _uiState.update { it.copy(showEpisodeChatBetaBadge = isFreeBeta) }
             }
         }
     }
@@ -143,9 +132,7 @@ class ShelfViewModel @AssistedInject constructor(
         val shelfRowItems: List<ShelfRowItem> = emptyList(),
         val episode: BaseEpisode? = null,
         val isTranscriptAvailable: Boolean = false,
-        val isEpisodeChatAvailable: Boolean = false,
         val showBookmarkNewBadge: Boolean = false,
-        val showEpisodeChatBetaBadge: Boolean = false,
     )
 
     companion object {

@@ -2,16 +2,11 @@ package au.com.shiftyjelly.pocketcasts.player.viewmodel
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.chat.EpisodeChatAccess
 import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.Chapter
 import au.com.shiftyjelly.pocketcasts.models.to.Chapters
-import au.com.shiftyjelly.pocketcasts.models.type.Subscription
-import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
-import au.com.shiftyjelly.pocketcasts.payment.BillingCycle
-import au.com.shiftyjelly.pocketcasts.payment.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.NavigationState
 import au.com.shiftyjelly.pocketcasts.player.viewmodel.ShelfSharedViewModel.SnackbarMessage
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
@@ -25,7 +20,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.shownotes.ShowNotesManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.servers.shownotes.ShowNotesState
 import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
@@ -33,7 +27,6 @@ import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import java.time.Instant
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -96,21 +89,7 @@ class ShelfSharedViewModelTest {
     @Mock
     private lateinit var showNotesManager: ShowNotesManager
 
-    @Mock
-    private lateinit var syncManager: SyncManager
-
     private lateinit var shelfSharedViewModel: ShelfSharedViewModel
-
-    private val episodeChatTooltipDismissedSetting = mock<UserSetting<Boolean>>()
-
-    private val plusSubscription = Subscription(
-        tier = SubscriptionTier.Plus,
-        billingCycle = BillingCycle.Monthly,
-        platform = SubscriptionPlatform.Android,
-        expiryDate = Instant.now(),
-        isAutoRenewing = true,
-        giftDays = 0,
-    )
 
     private val transcriptEpisode = PodcastEpisode("episodeUuid", podcastUuid = "podcastUuid", publishedDate = Date())
     private val transcriptOnShelfItems = listOf(ShelfItem.Transcript) + (ShelfItem.entries - ShelfItem.Transcript)
@@ -461,337 +440,15 @@ class ShelfSharedViewModelTest {
         verify(showNotesManager, never()).loadShowNotes(any(), any())
     }
 
-    @Test
-    fun `given episode chat enabled and transcript available, then episode chat is first in the overflow menu`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = true, isEpisodeChatEnabled = true)
-
-        val state = awaitLoadedState()
-
-        assertEquals(ShelfItem.EpisodeChat, state.playerBottomSheetShelfItems.first())
-    }
-
-    @Test
-    fun `given episode chat enabled and no transcript, then episode chat stays in the overflow menu`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = false, isEpisodeChatEnabled = true)
-
-        val state = awaitLoadedState()
-
-        assertEquals(ShelfItem.EpisodeChat, state.playerBottomSheetShelfItems.first())
-    }
-
-    @Test
-    fun `given episode chat disabled, then episode chat is hidden everywhere`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = true, isEpisodeChatEnabled = false)
-
-        val state = awaitLoadedState()
-
-        assertFalse(ShelfItem.EpisodeChat in state.shelfItems)
-    }
-
-    @Test
-    fun `given episode chat on shelf and no transcript, then it keeps its shelf slot`() = runTest {
-        val shelfItems = listOf(ShelfItem.EpisodeChat) + (ShelfItem.entries - ShelfItem.EpisodeChat)
-        initViewModel(currentEpisode = transcriptEpisode, shelfItems = shelfItems, isEpisodeChatEnabled = true)
-
-        val state = awaitLoadedState()
-
-        assertEquals(shelfItems.take(4), state.playerShelfItems)
-    }
-
-    @Test
-    fun `given episode chat enabled and transcript not loaded, when player opened, then show notes are loaded`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, shelfItems = transcriptInOverflowItems, isEpisodeChatEnabled = true)
-
-        shelfSharedViewModel.setPlayerOpen(true)
-
-        verify(showNotesManager).loadShowNotes(podcastUuid = "podcastUuid", episodeUuid = "episodeUuid")
-    }
-
-    @Test
-    fun `given episode chat enabled and only an author transcript, when player opened, then show notes are loaded`() = runTest {
-        initViewModel(
-            currentEpisode = transcriptEpisode,
-            shelfItems = transcriptInOverflowItems,
-            isTranscriptAvailable = true,
-            isGeneratedTranscriptAvailable = false,
-            isEpisodeChatEnabled = true,
-        )
-
-        shelfSharedViewModel.setPlayerOpen(true)
-
-        verify(showNotesManager).loadShowNotes(podcastUuid = "podcastUuid", episodeUuid = "episodeUuid")
-    }
-
-    @Test
-    fun `given only an author transcript, when episode chat is turned on with the player open, then show notes are loaded`() = runTest {
-        initViewModel(
-            currentEpisode = transcriptEpisode,
-            shelfItems = transcriptOnShelfItems,
-            isTranscriptAvailable = true,
-            isGeneratedTranscriptAvailable = false,
-        )
-        shelfSharedViewModel.setPlayerOpen(true)
-        verify(showNotesManager, never()).loadShowNotes(any(), any())
-
-        FeatureFlag.setEnabled(Feature.EPISODE_CHAT, true)
-
-        verify(showNotesManager).loadShowNotes(podcastUuid = "podcastUuid", episodeUuid = "episodeUuid")
-    }
-
-    @Test
-    fun `given episode chat enabled and a generated transcript, when player opened, then show notes are not loaded`() = runTest {
-        initViewModel(
-            currentEpisode = transcriptEpisode,
-            shelfItems = transcriptInOverflowItems,
-            isTranscriptAvailable = true,
-            isEpisodeChatEnabled = true,
-        )
-
-        shelfSharedViewModel.setPlayerOpen(true)
-
-        verify(showNotesManager, never()).loadShowNotes(any(), any())
-    }
-
-    @Test
-    fun `given paid user, when episode chat clicked, then chat is shown`() = runTest {
-        initViewModel(subscription = plusSubscription)
-        val podcast = Podcast(uuid = "podcastUuid")
-
-        shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
-            assertEquals(
-                NavigationState.ShowEpisodeChat(
-                    podcast = podcast,
-                    episode = transcriptEpisode,
-                    access = EpisodeChatAccess.Chat(isBeta = false),
-                ),
-                awaitItem(),
-            )
-        }
-    }
-
-    @Test
-    fun `given signed in free user and free beta, when episode chat clicked, then beta chat is shown`() = runTest {
-        initViewModel(subscription = null)
-        FeatureFlag.setEnabled(Feature.EPISODE_CHAT_FREE_BETA, true)
-        whenever(syncManager.isLoggedIn()).thenReturn(true)
-        val podcast = Podcast(uuid = "podcastUuid")
-
-        shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
-            assertEquals(
-                NavigationState.ShowEpisodeChat(
-                    podcast = podcast,
-                    episode = transcriptEpisode,
-                    access = EpisodeChatAccess.Chat(isBeta = true),
-                ),
-                awaitItem(),
-            )
-        }
-    }
-
-    @Test
-    fun `given signed out user and free beta, when episode chat clicked, then sign in is offered`() = runTest {
-        initViewModel(subscription = null)
-        FeatureFlag.setEnabled(Feature.EPISODE_CHAT_FREE_BETA, true)
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        val podcast = Podcast(uuid = "podcastUuid")
-
-        shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
-            assertEquals(
-                NavigationState.ShowEpisodeChat(
-                    podcast = podcast,
-                    episode = transcriptEpisode,
-                    access = EpisodeChatAccess.SignIn,
-                ),
-                awaitItem(),
-            )
-        }
-    }
-
-    @Test
-    fun `given signed out user without free beta, when episode chat clicked, then paywall is shown`() = runTest {
-        initViewModel(subscription = null)
-        FeatureFlag.setEnabled(Feature.EPISODE_CHAT_FREE_BETA, false)
-        whenever(syncManager.isLoggedIn()).thenReturn(false)
-        val podcast = Podcast(uuid = "podcastUuid")
-
-        shelfSharedViewModel.navigationState.test {
-            shelfSharedViewModel.onEpisodeChatClick(podcast, transcriptEpisode, isEpisodeChatAvailable = true)
-            assertEquals(
-                NavigationState.ShowEpisodeChat(
-                    podcast = podcast,
-                    episode = transcriptEpisode,
-                    access = EpisodeChatAccess.Paywall,
-                ),
-                awaitItem(),
-            )
-        }
-    }
-
-    @Test
-    fun `given no transcript, when episode chat clicked, then the needs transcript message is shown`() = runTest {
-        initViewModel(subscription = plusSubscription)
-
-        shelfSharedViewModel.snackbarMessages.test {
-            shelfSharedViewModel.onEpisodeChatClick(Podcast(uuid = "podcastUuid"), transcriptEpisode, isEpisodeChatAvailable = false)
-            assertEquals(SnackbarMessage.EpisodeChatNeedsTranscript, awaitItem())
-        }
-    }
-
-    @Test
-    fun `given no transcript, then episode chat tooltip is not shown`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = false, isEpisodeChatEnabled = true)
-        shelfSharedViewModel.setPlayerOpen(true)
-
-        assertFalse(awaitLoadedState { it.isEpisodeChatPromoActive }.showEpisodeChatTooltip)
-    }
-
-    @Test
-    fun `given only an author transcript, then episode chat is unavailable`() = runTest {
-        initViewModel(
-            currentEpisode = transcriptEpisode,
-            isTranscriptAvailable = true,
-            isGeneratedTranscriptAvailable = false,
-            isEpisodeChatEnabled = true,
-        )
-
-        val state = awaitLoadedState()
-
-        assertTrue(state.isTranscriptAvailable)
-        assertFalse(state.isEpisodeChatAvailable)
-    }
-
-    @Test
-    fun `given only an author transcript, then episode chat tooltip is not shown`() = runTest {
-        initViewModel(
-            currentEpisode = transcriptEpisode,
-            isTranscriptAvailable = true,
-            isGeneratedTranscriptAvailable = false,
-            isEpisodeChatEnabled = true,
-        )
-        shelfSharedViewModel.setPlayerOpen(true)
-
-        assertFalse(awaitLoadedState { it.isEpisodeChatPromoActive }.showEpisodeChatTooltip)
-    }
-
-    @Test
-    fun `given episode chat in overflow menu and player open, then episode chat tooltip is shown`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = true, isEpisodeChatEnabled = true)
-        shelfSharedViewModel.setPlayerOpen(true)
-
-        assertTrue(awaitLoadedState { it.isEpisodeChatPromoActive }.showEpisodeChatTooltip)
-    }
-
-    @Test
-    fun `given episode chat tooltip dismissed, then episode chat tooltip is not shown`() = runTest {
-        initViewModel(
-            currentEpisode = transcriptEpisode,
-            isTranscriptAvailable = true,
-            isEpisodeChatEnabled = true,
-            isEpisodeChatTooltipDismissed = true,
-        )
-        shelfSharedViewModel.setPlayerOpen(true)
-
-        assertFalse(awaitLoadedState().showEpisodeChatTooltip)
-    }
-
-    @Test
-    fun `given episode chat on the shelf, then episode chat tooltip is not shown`() = runTest {
-        val shelfItems = listOf(ShelfItem.EpisodeChat) + (ShelfItem.entries - ShelfItem.EpisodeChat)
-        initViewModel(
-            currentEpisode = transcriptEpisode,
-            isTranscriptAvailable = true,
-            isEpisodeChatEnabled = true,
-            shelfItems = shelfItems,
-        )
-        shelfSharedViewModel.setPlayerOpen(true)
-
-        assertFalse(awaitLoadedState { it.isEpisodeChatPromoActive }.showEpisodeChatTooltip)
-    }
-
-    @Test
-    fun `given smart bookmarks tooltip shown, then episode chat tooltip waits`() {
-        val state = ShelfSharedViewModel.UiState(
-            shelfItems = ShelfItem.entries,
-            isTranscriptAvailable = true,
-            isSmartBookmarksPromoActive = true,
-            isEpisodeChatPromoActive = true,
-        )
-
-        assertTrue(state.showBookmarkOverflowTooltip)
-        assertFalse(state.showEpisodeChatTooltip)
-    }
-
-    @Test
-    fun `when episode chat tooltip tapped, then dismissal is saved`() = runTest {
-        initViewModel()
-
-        shelfSharedViewModel.onEpisodeChatTooltipTapped()
-
-        verify(episodeChatTooltipDismissedSetting).set(true, updateModifiedAt = false)
-    }
-
-    @Test
-    fun `given episode chat tooltip showing, when more button clicked, then tooltip is dismissed`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = true, isEpisodeChatEnabled = true)
-        shelfSharedViewModel.setPlayerOpen(true)
-        awaitLoadedState { it.showEpisodeChatTooltip }
-
-        shelfSharedViewModel.onMoreClick()
-
-        verify(episodeChatTooltipDismissedSetting).set(true, updateModifiedAt = false)
-    }
-
-    @Test
-    fun `given episode chat tooltip not showing, when more button clicked, then tooltip is kept for later`() = runTest {
-        initViewModel(currentEpisode = transcriptEpisode, isTranscriptAvailable = false, isEpisodeChatEnabled = true)
-        shelfSharedViewModel.setPlayerOpen(true)
-        awaitLoadedState { it.isEpisodeChatPromoActive }
-
-        shelfSharedViewModel.onMoreClick()
-
-        verify(episodeChatTooltipDismissedSetting, never()).set(any(), any(), any(), any())
-    }
-
-    @Test
-    fun `when episode chat clicked, then episode chat tooltip is dismissed`() = runTest {
-        initViewModel()
-
-        shelfSharedViewModel.onEpisodeChatClick(Podcast(uuid = "podcastUuid"), transcriptEpisode, isEpisodeChatAvailable = true)
-
-        verify(episodeChatTooltipDismissedSetting).set(true, updateModifiedAt = false)
-    }
-
-    private suspend fun awaitLoadedState(
-        isReady: (ShelfSharedViewModel.UiState) -> Boolean = { true },
-    ): ShelfSharedViewModel.UiState {
-        var state = shelfSharedViewModel.uiState.value
-        shelfSharedViewModel.uiState.test {
-            state = awaitItem()
-            while (state.episode == null || !isReady(state)) {
-                state = awaitItem()
-            }
-            cancelAndIgnoreRemainingEvents()
-        }
-        return state
-    }
-
     private fun initViewModel(
-        subscription: Subscription? = plusSubscription,
         currentEpisode: PodcastEpisode? = null,
         hlsAvailable: Boolean = false,
         streamVideoState: StreamVideoState = StreamVideoState.NotVideo,
         audioOnly: Boolean = false,
         isTranscriptAvailable: Boolean = false,
-        isGeneratedTranscriptAvailable: Boolean = isTranscriptAvailable,
         shelfItems: List<ShelfItem> = ShelfItem.entries,
-        isEpisodeChatEnabled: Boolean = false,
-        isEpisodeChatTooltipDismissed: Boolean = false,
     ) {
         FeatureFlag.setEnabled(Feature.HLS_STREAMING, true)
-        FeatureFlag.setEnabled(Feature.EPISODE_CHAT, isEpisodeChatEnabled)
 
         whenever(playbackManager.upNextQueue).thenReturn(upNextQueue)
         val upNextState = if (currentEpisode != null) {
@@ -808,7 +465,6 @@ class ShelfSharedViewModelTest {
 
         if (currentEpisode != null) {
             whenever(transcriptManager.observeIsTranscriptAvailable(currentEpisode.uuid)).thenReturn(flowOf(isTranscriptAvailable))
-            whenever(transcriptManager.observeIsGeneratedTranscriptAvailable(currentEpisode.uuid)).thenReturn(flowOf(isGeneratedTranscriptAvailable))
         }
 
         val userSetting = mock<UserSetting<List<ShelfItem>>>()
@@ -822,13 +478,6 @@ class ShelfSharedViewModelTest {
         val smartBookmarksTooltipDismissedSetting = mock<UserSetting<Boolean>>()
         whenever(smartBookmarksTooltipDismissedSetting.flow).thenReturn(MutableStateFlow(false))
         whenever(settings.smartBookmarksTooltipDismissed).thenReturn(smartBookmarksTooltipDismissedSetting)
-
-        whenever(episodeChatTooltipDismissedSetting.flow).thenReturn(MutableStateFlow(isEpisodeChatTooltipDismissed))
-        whenever(settings.episodeChatTooltipDismissed).thenReturn(episodeChatTooltipDismissedSetting)
-
-        val userSubscriptionSetting = mock<UserSetting<Subscription?>>()
-        whenever(userSubscriptionSetting.value).thenReturn(subscription)
-        whenever(settings.cachedSubscription).thenReturn(userSubscriptionSetting)
 
         whenever(playbackManager.streamVideoState).thenReturn(MutableStateFlow(streamVideoState))
         whenever(playbackManager.streamHlsAvailable).thenReturn(MutableStateFlow(hlsAvailable))
@@ -848,7 +497,6 @@ class ShelfSharedViewModelTest {
             transcriptManager = transcriptManager,
             showNotesManager = showNotesManager,
             downloadQueue = mock(),
-            syncManager = syncManager,
             ioDispatcher = coroutineRule.testDispatcher,
         )
     }

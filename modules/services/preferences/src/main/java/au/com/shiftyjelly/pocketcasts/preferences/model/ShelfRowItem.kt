@@ -40,12 +40,6 @@ enum class ShelfItem(
         iconId = { IR.drawable.ic_share },
         showIf = { it is PodcastEpisode },
     ),
-    EpisodeChat(
-        id = "episode_chat",
-        titleId = { LR.string.episode_chat_shelf_title },
-        iconId = { IR.drawable.ic_episode_chat },
-        showIf = { it is PodcastEpisode },
-    ),
     AddToPlaylist(
         id = "add_to_playlist",
         titleId = { LR.string.add_to_playlist_description },

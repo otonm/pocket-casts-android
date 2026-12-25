@@ -101,49 +101,23 @@ class AdvancedSettingsTest {
     }
 
     @Test
-    fun savedShelfItemsWithoutEpisodeChatGetItFirstInTheOverflowMenu() {
-        val savedItems = ShelfItem.entries - ShelfItem.EpisodeChat
-        sharedPreferences.edit().putString("shelfItems", savedItems.joinToString(",") { it.id }).commit()
-
-        val items = settings.shelfItems.value
-
-        assertEquals(savedItems.take(4) + ShelfItem.EpisodeChat + savedItems.drop(4), items)
-    }
-
-    @Test
-    fun savedShelfItemsWithoutTranscriptAndEpisodeChatGetBothInserted() {
-        val savedItems = ShelfItem.entries - ShelfItem.Transcript - ShelfItem.EpisodeChat
+    fun savedShelfItemsWithoutTranscriptGetItInserted() {
+        val savedItems = ShelfItem.entries - ShelfItem.Transcript
         sharedPreferences.edit().putString("shelfItems", savedItems.joinToString(",") { it.id }).commit()
 
         val items = settings.shelfItems.value
 
         assertEquals(ShelfItem.Transcript, items[3])
-        assertEquals(ShelfItem.EpisodeChat, items[4])
         assertEquals(ShelfItem.entries.size, items.size)
     }
 
     @Test
-    fun savedShelfItemsKeepEpisodeChatAtItsCustomPosition() {
-        val savedItems = (ShelfItem.entries - ShelfItem.EpisodeChat) + ShelfItem.EpisodeChat
-        settings.shelfItems.set(savedItems, updateModifiedAt = false)
-
-        val reloaded = SettingsImpl(
-            sharedPreferences = sharedPreferences,
-            privatePreferences = sharedPreferences,
-            context = InstrumentationRegistry.getInstrumentation().targetContext,
-            moshi = NetworkModule().provideMoshi(),
-        )
-
-        assertEquals(savedItems, reloaded.shelfItems.value)
-    }
-
-    @Test
-    fun shortSavedShelfItemsStillGetEpisodeChat() {
+    fun shortSavedShelfItemsStillGetTranscript() {
         sharedPreferences.edit().putString("shelfItems", "effects,sleep").commit()
 
         val items = settings.shelfItems.value
 
-        assertEquals(listOf(ShelfItem.Effects, ShelfItem.Sleep, ShelfItem.Transcript, ShelfItem.EpisodeChat), items.take(4))
+        assertEquals(listOf(ShelfItem.Effects, ShelfItem.Sleep, ShelfItem.Transcript), items.take(3))
         assertEquals(ShelfItem.entries.size, items.size)
     }
 
