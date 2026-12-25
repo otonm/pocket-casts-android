@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 
 @Singleton
 open class SyncAccountManagerImpl @Inject constructor(
-    private val tokenErrorNotification: TokenErrorNotification,
     private val accountManager: AccountManager,
 ) : TokenHandler,
     SyncAccountManager {
@@ -94,11 +93,9 @@ open class SyncAccountManagerImpl @Inject constructor(
                 val token = bundle.getString(AccountManager.KEY_AUTHTOKEN)
                 // Token failed to refresh
                 if (token == null) {
-                    val intent = bundle.findParcelable<Intent>(AccountManager.KEY_INTENT)
-                    if (intent == null) {
+                    if (bundle.findParcelable<Intent>(AccountManager.KEY_INTENT) == null) {
                         throw NetworkErrorException()
                     } else {
-                        tokenErrorNotification.show(intent)
                         throw RefreshTokenExpiredException()
                     }
                 } else {

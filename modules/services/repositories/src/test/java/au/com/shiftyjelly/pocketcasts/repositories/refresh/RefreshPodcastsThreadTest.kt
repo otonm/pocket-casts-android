@@ -5,15 +5,12 @@ import android.net.ConnectivityManager
 import android.net.NetworkInfo
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
-import au.com.shiftyjelly.pocketcasts.repositories.sync.data.DataSyncProcess
 import au.com.shiftyjelly.pocketcasts.servers.ServiceManager
 import dagger.hilt.EntryPoints
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mockito.mockConstruction
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -61,20 +58,14 @@ class RefreshPodcastsThreadTest {
             on { serviceManager() } doReturn serviceManager
         }
 
-        mockConstruction(DataSyncProcess::class.java).use { dataSyncConstructions ->
-            mockStatic(EntryPoints::class.java).use { entryPoints ->
-                entryPoints.`when`<RefreshPodcastsThread.RefreshPodcastsThreadEntryPoint> {
-                    EntryPoints.get(any(), eq(RefreshPodcastsThread.RefreshPodcastsThreadEntryPoint::class.java))
-                }.thenReturn(entryPoint)
+        mockStatic(EntryPoints::class.java).use { entryPoints ->
+            entryPoints.`when`<RefreshPodcastsThread.RefreshPodcastsThreadEntryPoint> {
+                EntryPoints.get(any(), eq(RefreshPodcastsThread.RefreshPodcastsThreadEntryPoint::class.java))
+            }.thenReturn(entryPoint)
 
-                RefreshPodcastsThread(context, runNow = true).run()
-            }
-
-            runBlocking { verify(serviceManager).refreshPodcastsSync(any()) }
-            assertTrue(
-                "Refreshing podcasts must not construct DataSyncProcess",
-                dataSyncConstructions.constructed().isEmpty(),
-            )
+            RefreshPodcastsThread(context, runNow = true).run()
         }
+
+        runBlocking { verify(serviceManager).refreshPodcastsSync(any()) }
     }
 }

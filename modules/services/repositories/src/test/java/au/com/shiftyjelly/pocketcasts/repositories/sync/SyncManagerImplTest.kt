@@ -10,7 +10,6 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.FilePost
 import au.com.shiftyjelly.pocketcasts.servers.sync.PodcastEpisodesResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.SyncServiceManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.UserChangeResponse
-import com.squareup.moshi.Moshi
 import java.util.Date
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -43,9 +42,6 @@ class SyncManagerImplTest {
     @Mock
     private lateinit var syncServiceManager: SyncServiceManager
 
-    @Mock
-    private lateinit var moshi: Moshi
-
     private lateinit var syncManager: SyncManagerImpl
 
     @Before
@@ -57,7 +53,6 @@ class SyncManagerImplTest {
             settings = settings,
             syncAccountManager = syncAccountManager,
             syncServiceManager = syncServiceManager,
-            moshi = moshi,
         )
     }
 

@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class SyncAccountManagerImplTest {
     private val accountManager = mock<AccountManager>()
-    private val syncAccountManager = SyncAccountManagerImpl(mock(), accountManager)
+    private val syncAccountManager = SyncAccountManagerImpl(accountManager)
 
     @Test
     fun `emailFlow emits the current email`() = runTest {

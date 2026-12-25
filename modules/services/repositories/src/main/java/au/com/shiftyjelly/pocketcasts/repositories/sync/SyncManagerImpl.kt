@@ -5,8 +5,6 @@ import android.content.Context
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.PlaylistEntity
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
-import au.com.shiftyjelly.pocketcasts.models.to.HistorySyncRequest
-import au.com.shiftyjelly.pocketcasts.models.to.HistorySyncResponse
 import au.com.shiftyjelly.pocketcasts.models.to.StatsBundle
 import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
 import au.com.shiftyjelly.pocketcasts.preferences.AccountConstants
@@ -14,24 +12,18 @@ import au.com.shiftyjelly.pocketcasts.preferences.RefreshToken
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UploadProgressManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.toUploadData
-import au.com.shiftyjelly.pocketcasts.servers.model.AuthResultModel
 import au.com.shiftyjelly.pocketcasts.servers.sync.EpisodeSyncRequest
 import au.com.shiftyjelly.pocketcasts.servers.sync.FileAccount
 import au.com.shiftyjelly.pocketcasts.servers.sync.FileImageUploadData
 import au.com.shiftyjelly.pocketcasts.servers.sync.FilePost
 import au.com.shiftyjelly.pocketcasts.servers.sync.FilesResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.LoginIdentity
-import au.com.shiftyjelly.pocketcasts.servers.sync.NamedSettingsCaller
-import au.com.shiftyjelly.pocketcasts.servers.sync.NamedSettingsRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.NamedSettingsResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.PodcastEpisodesResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.PromoCodeResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.ServerFile
 import au.com.shiftyjelly.pocketcasts.servers.sync.SubscriptionPurchaseRequest
 import au.com.shiftyjelly.pocketcasts.servers.sync.SubscriptionStatusResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.SyncServiceManager
-import au.com.shiftyjelly.pocketcasts.servers.sync.UpNextSyncRequest
-import au.com.shiftyjelly.pocketcasts.servers.sync.UpNextSyncResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.UserChangeResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.bookmark.toBookmark
 import au.com.shiftyjelly.pocketcasts.servers.sync.exception.RefreshTokenExpiredException
@@ -39,28 +31,16 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.history.HistoryYearResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.DeviceAuthorizeResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.ExchangeSonosResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenResponse
-import au.com.shiftyjelly.pocketcasts.servers.sync.parseErrorResponse
-import au.com.shiftyjelly.pocketcasts.servers.sync.parseTokenErrorResponse
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import com.jakewharton.rxrelay2.BehaviorRelay
-import com.pocketcasts.service.api.BookmarksResponse
-import com.pocketcasts.service.api.EpisodesResponse
 import com.pocketcasts.service.api.Playback2026Archetype
 import com.pocketcasts.service.api.PodcastRatingResponse
 import com.pocketcasts.service.api.PodcastRatingsResponse
-import com.pocketcasts.service.api.PodcastsEpisodesRequest
 import com.pocketcasts.service.api.ReferralCodeResponse
 import com.pocketcasts.service.api.ReferralRedemptionResponse
 import com.pocketcasts.service.api.ReferralValidationResponse
-import com.pocketcasts.service.api.StarredEpisodesResponse
-import com.pocketcasts.service.api.SyncUpdateRequest
-import com.pocketcasts.service.api.SyncUpdateResponse
-import com.pocketcasts.service.api.UpNextResponse
-import com.pocketcasts.service.api.UserPlaylistListResponse
-import com.pocketcasts.service.api.UserPodcastListResponse
 import com.pocketcasts.service.api.WebFeedCreateResponse
 import com.pocketcasts.service.api.WinbackResponse
-import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.reactivex.Completable
 import io.reactivex.Single
@@ -68,7 +48,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.rx2.rxSingle
@@ -76,7 +55,6 @@ import retrofit2.HttpException
 import retrofit2.Response
 import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
-import com.pocketcasts.service.api.UpNextSyncRequest as UpNextSyncRequestProtobuf
 
 @Singleton
 class SyncManagerImpl @Inject constructor(
@@ -84,9 +62,7 @@ class SyncManagerImpl @Inject constructor(
     private val settings: Settings,
     private val syncAccountManager: SyncAccountManager,
     private val syncServiceManager: SyncServiceManager,
-    private val moshi: Moshi,
-) : NamedSettingsCaller,
-    SyncManager {
+) : SyncManager {
 
     private companion object {
         const val MAX_POLL_ATTEMPTS = 20
@@ -170,107 +146,12 @@ class SyncManagerImpl @Inject constructor(
         isLoggedInObservable.accept(false)
     }
 
-    override suspend fun loginWithGoogle(
-        idToken: String,
-        signInSource: SignInSource,
-    ): LoginResult = handleLogin(signInSource, LoginIdentity.Google) {
-        syncServiceManager.loginGoogle(idToken)
-    }
-
-    override suspend fun loginWithToken(
-        token: RefreshToken,
-        loginIdentity: LoginIdentity,
-        signInSource: SignInSource,
-    ): LoginResult = handleLogin(signInSource, loginIdentity) {
-        syncServiceManager.loginToken(token)
-    }
-
-    override suspend fun loginWithEmailAndPassword(
-        email: String,
-        password: String,
-        signInSource: SignInSource,
-    ): LoginResult = handleLogin(signInSource, LoginIdentity.PocketCasts) {
-        syncServiceManager.login(email = email, password = password)
-    }
-
     override suspend fun deviceAuthorize(): DeviceAuthorizeResponse {
         return syncServiceManager.deviceAuthorize()
     }
 
     override suspend fun deviceApprove(userCode: String, approve: Boolean) = getCacheTokenOrLogin { token ->
         syncServiceManager.deviceApprove(token, userCode, approve)
-    }
-
-    override suspend fun loginWithDeviceAuth(
-        deviceCode: String,
-        signInSource: SignInSource,
-        isNewAccount: Boolean,
-    ): LoginResult {
-        return try {
-            val response = syncServiceManager.deviceToken(deviceCode)
-            val email = response.email.orEmpty()
-            val uuid = response.uuid.orEmpty()
-            syncAccountManager.addAccount(
-                email = email,
-                uuid = uuid,
-                refreshToken = response.refreshToken,
-                accessToken = response.accessToken,
-                loginIdentity = LoginIdentity.QrCode,
-            )
-            isLoggedInObservable.accept(true)
-            settings.setFullySignedOut(false)
-            settings.setLastModified(null)
-            val result = AuthResultModel(
-                token = response.accessToken,
-                uuid = uuid,
-                isNewAccount = isNewAccount,
-            )
-            LoginResult.Success(result)
-        } catch (ex: HttpException) {
-            val tokenError = ex.parseTokenErrorResponse(moshi)
-            LoginResult.Failed(
-                message = tokenError?.errorDescription ?: context.resources.getString(LR.string.error_login_failed),
-                messageId = tokenError?.error,
-            )
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            Timber.e(ex, "Device auth failed")
-            exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.error_login_failed)
-        }
-    }
-
-    private suspend fun handleLogin(
-        signInSource: SignInSource,
-        loginIdentity: LoginIdentity,
-        loginFunction: suspend () -> LoginTokenResponse,
-    ): LoginResult {
-        val loginResult = try {
-            val response = loginFunction()
-            val result = handleTokenResponse(loginIdentity = loginIdentity, response = response)
-            LoginResult.Success(result)
-        } catch (ex: Exception) {
-            Timber.e(ex, "Failed to sign in with Pocket Casts")
-            exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.error_login_failed)
-        }
-
-        return loginResult
-    }
-
-    override suspend fun createUserWithEmailAndPassword(
-        email: String,
-        password: String,
-        signInSource: SignInSource.UserInitiated,
-    ): LoginResult {
-        val loginResult = try {
-            val response = syncServiceManager.register(email = email, password = password)
-            val result = handleTokenResponse(loginIdentity = LoginIdentity.PocketCasts, response = response)
-            LoginResult.Success(result)
-        } catch (ex: Exception) {
-            Timber.e(ex, "Failed to create a Pocket Casts account")
-            exceptionToAuthResult(exception = ex, fallbackMessage = LR.string.server_login_unable_to_create_account)
-        }
-        return loginResult
     }
 
     override suspend fun forgotPassword(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
@@ -353,10 +234,6 @@ class SyncManagerImpl @Inject constructor(
 
 // History
 
-    override suspend fun historySync(request: HistorySyncRequest): HistorySyncResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.historySync(request, token)
-    }
-
     override suspend fun historyYear(year: Int, count: Boolean): HistoryYearResponse = getCacheTokenOrLogin { token ->
         syncServiceManager.historyYear(year, count, token)
     }
@@ -379,40 +256,12 @@ class SyncManagerImpl @Inject constructor(
 
 // Sync
 
-    override suspend fun syncUpdateOrThrow(request: SyncUpdateRequest): SyncUpdateResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.syncUpdateOrThrow(token, request)
-    }
-
-    override suspend fun getLastSyncAtOrThrow(): String = getCacheTokenOrLogin { token ->
-        syncServiceManager.getLastSyncAtOrThrow(token)
-    }
-
-    override suspend fun getHomeFolderOrThrow(): UserPodcastListResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.getHomeFolder(token)
-    }
-
-    override suspend fun getPlaylistsOrThrow(): UserPlaylistListResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.getPlaylists(token)
-    }
-
-    override suspend fun getBookmarksOrThrow(): BookmarksResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.getBookmarks(token)
-    }
-
-    override suspend fun getEpisodesOrThrow(request: PodcastsEpisodesRequest): EpisodesResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.getEpisodes(request, token)
-    }
-
     override suspend fun getPodcastEpisodes(podcastUuid: String): PodcastEpisodesResponse = getCacheTokenOrLogin { token ->
         syncServiceManager.getPodcastEpisodes(podcastUuid, token)
     }
 
     override fun episodeSyncRxCompletable(request: EpisodeSyncRequest): Completable = getCacheTokenOrLoginRxCompletable { token ->
         syncServiceManager.episodeSync(request, token)
-    }
-
-    override suspend fun getStarredEpisodesOrThrow(): StarredEpisodesResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.getStarredEpisodes(token)
     }
 
     override suspend fun createWebFeedPodcast(url: String): WebFeedCreateResponse {
@@ -491,20 +340,6 @@ class SyncManagerImpl @Inject constructor(
         syncServiceManager.loadStats(token)
     }
 
-    override suspend fun namedSettings(
-        request: NamedSettingsRequest,
-    ): NamedSettingsResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.namedSettings(request, token)
-    }
-
-    override suspend fun upNextSync(request: UpNextSyncRequest): UpNextSyncResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.upNextSync(request, token)
-    }
-
-    override suspend fun upNextSyncProtobuf(request: UpNextSyncRequestProtobuf): UpNextResponse = getCacheTokenOrLogin { token ->
-        syncServiceManager.upNextSyncProtobuf(request, token)
-    }
-
     // Referral
     override suspend fun getReferralCode(): Response<ReferralCodeResponse> {
         return getCacheTokenOrLogin { token ->
@@ -531,19 +366,6 @@ class SyncManagerImpl @Inject constructor(
     }
 
 // private methods
-
-    private fun exceptionToAuthResult(exception: Exception, fallbackMessage: Int): LoginResult.Failed {
-        val resources = context.resources
-        var message: String? = null
-        var messageId: String? = null
-        if (exception is HttpException) {
-            val errorResponse = exception.parseErrorResponse(moshi)
-            message = errorResponse?.messageLocalized(resources)
-            messageId = errorResponse?.messageId
-        }
-        message = message ?: resources.getString(fallbackMessage)
-        return LoginResult.Failed(message = message, messageId = messageId)
-    }
 
     private suspend fun downloadTokens(
         email: String,
@@ -621,27 +443,5 @@ class SyncManagerImpl @Inject constructor(
 
     private fun isHttpClientError(throwable: Throwable?): Boolean {
         return throwable is HttpException && throwable.code() in 400..499
-    }
-
-    private fun handleTokenResponse(loginIdentity: LoginIdentity, response: LoginTokenResponse): AuthResultModel {
-        LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Signed in successfully")
-        // Store details in android account manager
-        syncAccountManager.addAccount(
-            email = response.email,
-            uuid = response.uuid,
-            refreshToken = response.refreshToken,
-            accessToken = response.accessToken,
-            loginIdentity = loginIdentity,
-        )
-        isLoggedInObservable.accept(true)
-
-        settings.setFullySignedOut(false)
-        settings.setLastModified(null)
-
-        return AuthResultModel(
-            token = response.accessToken,
-            uuid = response.uuid,
-            isNewAccount = response.isNew,
-        )
     }
 }

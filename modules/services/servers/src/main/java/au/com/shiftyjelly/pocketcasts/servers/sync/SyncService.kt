@@ -1,7 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.servers.sync
 
-import au.com.shiftyjelly.pocketcasts.models.to.HistorySyncRequest
-import au.com.shiftyjelly.pocketcasts.models.to.HistorySyncResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.forgotpassword.ForgotPasswordRequest
 import au.com.shiftyjelly.pocketcasts.servers.sync.forgotpassword.ForgotPasswordResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.history.HistoryYearResponse
@@ -19,26 +17,16 @@ import au.com.shiftyjelly.pocketcasts.servers.sync.login.LoginTokenResponse
 import au.com.shiftyjelly.pocketcasts.servers.sync.register.RegisterRequest
 import com.pocketcasts.service.api.BookmarkRequest
 import com.pocketcasts.service.api.BookmarksResponse
-import com.pocketcasts.service.api.EpisodesResponse
 import com.pocketcasts.service.api.Playback2026ArchetypeResponse
 import com.pocketcasts.service.api.PodcastRatingAddRequest
 import com.pocketcasts.service.api.PodcastRatingResponse
 import com.pocketcasts.service.api.PodcastRatingShowRequest
 import com.pocketcasts.service.api.PodcastRatingsResponse
-import com.pocketcasts.service.api.PodcastsEpisodesRequest
 import com.pocketcasts.service.api.ReferralCodeResponse
 import com.pocketcasts.service.api.ReferralRedemptionRequest
 import com.pocketcasts.service.api.ReferralRedemptionResponse
 import com.pocketcasts.service.api.ReferralValidationResponse
-import com.pocketcasts.service.api.StarredEpisodesResponse
 import com.pocketcasts.service.api.SupportFeedbackRequest
-import com.pocketcasts.service.api.SyncUpdateRequest
-import com.pocketcasts.service.api.SyncUpdateResponse
-import com.pocketcasts.service.api.UpNextResponse
-import com.pocketcasts.service.api.UserPlaylistListRequest
-import com.pocketcasts.service.api.UserPlaylistListResponse
-import com.pocketcasts.service.api.UserPodcastListRequest
-import com.pocketcasts.service.api.UserPodcastListResponse
 import com.pocketcasts.service.api.UuidListResponse
 import com.pocketcasts.service.api.UuidsRequest
 import com.pocketcasts.service.api.WebFeedCreateRequest
@@ -58,7 +46,6 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Url
-import com.pocketcasts.service.api.UpNextSyncRequest as UpNextSyncRequestProtobuf
 
 interface SyncService {
     @POST("/user/login_pocket_casts")
@@ -97,43 +84,11 @@ interface SyncService {
     @POST("/user/update_password")
     suspend fun updatePassword(@Header("Authorization") authorization: String, @Body request: UpdatePasswordRequest): LoginTokenResponse
 
-    @POST("/user/named_settings/update")
-    suspend fun namedSettings(@Header("Authorization") authorization: String, @Body request: NamedSettingsRequest): NamedSettingsResponse
-
-    @Headers("Content-Type: application/octet-stream")
-    @POST("/user/sync/update")
-    suspend fun syncUpdate(@Header("Authorization") authorization: String, @Body request: SyncUpdateRequest): SyncUpdateResponse
-
-    @POST("/up_next/sync")
-    suspend fun upNextSync(@Header("Authorization") authorization: String, @Body request: UpNextSyncRequest): UpNextSyncResponse
-
-    @Headers("Content-Type: application/octet-stream")
-    @POST("/up_next/sync")
-    suspend fun upNextSyncProtobuf(@Header("Authorization") authorization: String, @Body request: UpNextSyncRequestProtobuf): UpNextResponse
-
-    @POST("/user/last_sync_at")
-    suspend fun getLastSyncAt(@Header("Authorization") authorization: String, @Body request: BasicRequest): LastSyncAtResponse
-
     @POST("/user/podcast/episodes")
     suspend fun getPodcastEpisodes(@Header("Authorization") authorization: String, @Body request: PodcastEpisodesRequest): PodcastEpisodesResponse
 
-    @Headers("Content-Type: application/octet-stream")
-    @POST("/user/podcast/list")
-    suspend fun getPodcastList(@Header("Authorization") authorization: String, @Body request: UserPodcastListRequest): UserPodcastListResponse
-
     @POST("/user/playlist/list")
     suspend fun getFilterList(@Header("Authorization") authorization: String, @Body request: BasicRequest): FilterListResponse
-
-    @Headers("Content-Type: application/octet-stream")
-    @POST("/user/playlist/list")
-    suspend fun getPlaylists(@Header("Authorization") authorization: String, @Body request: UserPlaylistListRequest): UserPlaylistListResponse
-
-    @Headers("Content-Type: application/octet-stream")
-    @POST("/user/episodes")
-    suspend fun getEpisodes(@Header("Authorization") authorization: String, @Body request: PodcastsEpisodesRequest): EpisodesResponse
-
-    @POST("/history/sync")
-    suspend fun historySync(@Header("Authorization") authorization: String, @Body request: HistorySyncRequest): HistorySyncResponse
 
     @POST("/history/year")
     suspend fun historyYear(@Header("Authorization") authorization: String, @Body request: HistoryYearSyncRequest): HistoryYearResponse
@@ -246,10 +201,6 @@ interface SyncService {
     @Headers("Content-Type: application/octet-stream")
     @POST("/referrals/redeem")
     suspend fun redeemReferralCode(@Header("Authorization") authorization: String, @Body request: ReferralRedemptionRequest): Response<ReferralRedemptionResponse>
-
-    @Headers("Content-Type: application/octet-stream")
-    @POST("/starred/list")
-    suspend fun getStarredEpisodes(@Header("Authorization") authorization: String): StarredEpisodesResponse
 
     @Headers("Content-Type: application/octet-stream")
     @POST("/web-feeds/create")
