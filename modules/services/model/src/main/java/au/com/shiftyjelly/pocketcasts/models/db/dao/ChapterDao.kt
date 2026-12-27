@@ -40,11 +40,8 @@ abstract class ChapterDao {
                 insertAll(newEpisodeChapters)
             }
 
-            newEpisodeChapters.all { it.origin == ChapterOrigin.Generated } &&
-                findEpisodeChapters(episodeUuid).any { it.origin != ChapterOrigin.Generated } -> Unit
-
             findEpisodeChapters(episodeUuid).let { currentChapters ->
-                currentChapters.none { it.origin == ChapterOrigin.NativeMedia } && (currentChapters.size <= chapters.size || currentChapters.all { it.origin == ChapterOrigin.Generated })
+                currentChapters.none { it.origin == ChapterOrigin.NativeMedia } && currentChapters.size <= chapters.size
             } -> {
                 deleteForEpisode(episodeUuid)
                 insertAll(newEpisodeChapters)
@@ -57,9 +54,6 @@ abstract class ChapterDao {
 
     @Query("SELECT COUNT(*) FROM episode_chapters WHERE episode_uuid IS :episodeUuid")
     abstract suspend fun countForEpisode(episodeUuid: String): Int
-
-    @Query("SELECT COUNT(*) FROM episode_chapters WHERE episode_uuid IS :episodeUuid AND origin = :origin")
-    abstract suspend fun countGeneratedForEpisode(episodeUuid: String, origin: Int = ChapterOrigin.Generated.id): Int
 
     @Query("SELECT * FROM episode_chapters WHERE episode_uuid IS :episodeUuid ORDER BY start_time ASC")
     protected abstract fun observeRawChaptersForEpisode(episodeUuid: String): Flow<List<Chapter>>

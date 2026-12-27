@@ -848,7 +848,6 @@ class PlayerHeaderFragment :
             TranscriptPage(
                 uiState = state,
                 viewModel = transcriptViewModel,
-                fingerprintTimingManager = transcriptViewModel.fingerprintTimingManager,
                 playbackManager = transcriptViewModel.playbackManager,
                 toolbarPadding = PaddingValues(horizontal = 16.dp),
                 transcriptPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = navigationBarPadding + if (isPortraitPlayer) 96.dp else 16.dp),

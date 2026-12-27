@@ -35,7 +35,7 @@ dependencies {
     api(libs.work.runtime)
 
     api(projects.modules.services.coroutines)
-    api(projects.modules.services.fingerprint)
+    api(projects.modules.services.whisper)
     api(projects.modules.services.localization)
     api(projects.modules.services.model)
     api(projects.modules.services.preferences)

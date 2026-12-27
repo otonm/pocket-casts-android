@@ -55,9 +55,10 @@ class AutoDownloadSettingsViewModel @Inject constructor(
         settings.autoDownloadUnmeteredOnly.flow,
         settings.autoDownloadOnlyWhenCharging.flow,
         settings.autoDownloadOnlyWhenEnoughStorage.flow,
+        settings.autoTranscribeDownloads.flow,
         podcastsFlow,
         playlistsFlow,
-        transform = { upNext, newEpisodes, onFollow, limit, unmetered, whenCharging, whenStorage, podcasts, playlists ->
+        transform = { upNext, newEpisodes, onFollow, limit, unmetered, whenCharging, whenStorage, autoTranscribe, podcasts, playlists ->
             if (podcasts != null && playlists != null) {
                 UiState(
                     isUpNextDownloadEnabled = upNext,
@@ -67,6 +68,7 @@ class AutoDownloadSettingsViewModel @Inject constructor(
                     isOnUnmeteredDownloadEnabled = unmetered,
                     isOnlyWhenChargingDownloadEnabled = whenCharging,
                     isOnlyWhenEnoughStorageDownloadEnabled = whenStorage,
+                    isAutoTranscribeEnabled = autoTranscribe,
                     podcasts = podcasts,
                     playlists = playlists,
                 )
@@ -111,6 +113,10 @@ class AutoDownloadSettingsViewModel @Inject constructor(
 
     fun changeOnlyWhenEnoughStorage(enable: Boolean) {
         settings.autoDownloadOnlyWhenEnoughStorage.set(enable, updateModifiedAt = true)
+    }
+
+    fun changeAutoTranscribeDownloads(enable: Boolean) {
+        settings.autoTranscribeDownloads.set(enable, updateModifiedAt = true)
     }
 
     fun changePodcastAutoDownload(podcastUuid: String, enable: Boolean) {
@@ -213,6 +219,7 @@ class AutoDownloadSettingsViewModel @Inject constructor(
         val isOnUnmeteredDownloadEnabled: Boolean,
         val isOnlyWhenChargingDownloadEnabled: Boolean,
         val isOnlyWhenEnoughStorageDownloadEnabled: Boolean,
+        val isAutoTranscribeEnabled: Boolean,
         val podcasts: List<Podcast>,
         val playlists: List<PlaylistPreview>,
     )

@@ -2551,6 +2551,11 @@
     <string name="notification_channel_description_bookmark">Shows when bookmark is added using headphones</string>
     <string name="notification_channel_description_fix_downloads">Shows when downloads fix is triggered</string>
     <string name="notification_channel_description_fix_downloads_complete">Shows when downloads fix is complete</string>
+    <string name="notification_channel_description_transcription">Shows when an episode is being transcribed on this device</string>
+    <string name="notification_transcription_title">Transcribing episode</string>
+    <string name="notification_transcription_preparing">Preparing transcription</string>
+    <string name="notification_transcription_model_downloading">Downloading transcription model… %1$d%%</string>
+    <string name="notification_transcription_in_progress">Transcribing audio</string>
     <string name="notification_channel_description_daily_reminders">Shows helpful suggestions to support your listening routine.</string>
     <string name="notification_channel_description_trending_and_recommendations">Shows trending podcasts and curated recommendations to help you discover new favorites</string>
     <string name="notification_channel_description_new_features_and_tips">Shows notifications about new features, updates, and handy tips to help you optimize your Pocket Casts experience</string>
@@ -2608,6 +2613,14 @@
     <string name="transcript_generated_header">This transcript is automatically generated and available to Plus&#160;subscribers only.</string>
     <string name="transcript_share">Share transcript</string>
     <string name="transcript_tap_to_seek_streaming_unavailable">Download the episode to tap to seek</string>
+    <string name="transcript_generate">Generate transcript</string>
+    <string name="transcript_generating">Transcribing…</string>
+    <string name="transcript_generating_model">Downloading transcription model… %1$d%%</string>
+    <string name="transcript_generate_failed">Transcription failed</string>
+    <string name="transcript_generate_requires_download">Download the episode to transcribe it on this device</string>
+    <string name="settings_transcription">Transcription</string>
+    <string name="settings_auto_transcribe_downloads">Auto-transcribe downloads</string>
+    <string name="settings_auto_transcribe_downloads_description">Transcribe downloaded episodes on this device</string>
 
     <!-- Chat -->
     <string name="chat_beta_sheet_title">Ask about this episode is in beta</string>

@@ -639,12 +639,6 @@ class SettingsImpl @Inject constructor(
         sharedPrefs = sharedPreferences,
     )
 
-    override val showGeneratedChapters: UserSetting<Boolean> = UserSetting.BoolPref(
-        sharedPrefKey = "autoGenerateChapters",
-        defaultValue = false,
-        sharedPrefs = sharedPreferences,
-    )
-
     override val showWhatsNewDot: UserSetting<Boolean> = UserSetting.BoolPref(
         sharedPrefKey = "showWhatsNewDot",
         defaultValue = true,
@@ -666,6 +660,12 @@ class SettingsImpl @Inject constructor(
     override val autoDownloadOnFollowPodcast = UserSetting.BoolPref(
         sharedPrefKey = "autoDownloadOnFollowPodcast",
         defaultValue = false,
+        sharedPrefs = sharedPreferences,
+    )
+
+    override val autoTranscribeDownloads = UserSetting.BoolPref(
+        sharedPrefKey = "autoTranscribeDownloads",
+        defaultValue = true,
         sharedPrefs = sharedPreferences,
     )
 

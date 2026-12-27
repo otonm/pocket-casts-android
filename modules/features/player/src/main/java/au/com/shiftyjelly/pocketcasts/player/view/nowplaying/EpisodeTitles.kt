@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -86,12 +85,9 @@ fun EpisodeTitles(
         }
     }.observeAsState(PlayerHeadingSectionState())
 
-    val resolvingChapterIndex by playerViewModel.resolvingChapterIndex.collectAsState()
-
     Content(
         state = state,
         playerColors = playerColors,
-        resolvingChapterIndex = resolvingChapterIndex,
         onPreviousChapterClick = { playerViewModel.onPreviousChapterClick() },
         onNextChapterClick = { playerViewModel.onNextChapterClick() },
         onChapterTitleClick = { playerViewModel.onChapterTitleClick(it) },
@@ -110,13 +106,10 @@ private fun Content(
     onChapterTitleClick: (Chapter) -> Unit,
     onPodcastTitleClick: () -> Unit,
     modifier: Modifier = Modifier,
-    resolvingChapterIndex: Int? = null,
     textAlign: TextAlign = TextAlign.Center,
     playerColors: PlayerColors = MaterialTheme.theme.rememberPlayerColorsOrDefault(),
 ) {
     val currentChapterIndex = state.chapter?.index
-    val isResolvingPrevious = resolvingChapterIndex != null && currentChapterIndex != null && resolvingChapterIndex < currentChapterIndex
-    val isResolvingNext = resolvingChapterIndex != null && currentChapterIndex != null && resolvingChapterIndex > currentChapterIndex
 
     CompositionLocalProvider(
         LocalRippleConfiguration provides RippleConfiguration(color = playerColors.contrast01),
@@ -128,7 +121,6 @@ private fun Content(
                 ChapterPreviousButton(
                     enabled = !state.isFirstChapter,
                     alpha = if (state.isFirstChapter) 0.5f else 1f,
-                    isResolving = isResolvingPrevious,
                     iconTint = playerColors.contrast01,
                     onClick = onPreviousChapterClick,
                 )
@@ -209,7 +201,6 @@ private fun Content(
                         enabled = !state.isLastChapter,
                         alpha = if (state.isLastChapter) 0.5f else 1f,
                         progress = state.chapterProgress,
-                        isResolving = isResolvingNext,
                         iconTint = playerColors.contrast01,
                         progressTint = playerColors.contrast04,
                         onClick = onNextChapterClick,
@@ -234,7 +225,6 @@ private fun Content(
 private fun ChapterPreviousButton(
     enabled: Boolean,
     alpha: Float,
-    isResolving: Boolean,
     iconTint: Color,
     onClick: () -> Unit,
 ) {
@@ -250,19 +240,11 @@ private fun ChapterPreviousButton(
             contentAlignment = Alignment.Center,
             modifier = Modifier.clip(CircleShape),
         ) {
-            if (isResolving) {
-                CircularProgressIndicator(
-                    color = iconTint,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(16.dp),
-                )
-            } else {
-                Icon(
-                    painter = painterResource(R.drawable.ic_chapter_skipbackwards),
-                    tint = iconTint,
-                    contentDescription = null,
-                )
-            }
+            Icon(
+                painter = painterResource(R.drawable.ic_chapter_skipbackwards),
+                tint = iconTint,
+                contentDescription = null,
+            )
         }
     }
 }
@@ -272,7 +254,6 @@ private fun ChapterNextButtonWithChapterProgressCircle(
     enabled: Boolean,
     progress: Float,
     alpha: Float,
-    isResolving: Boolean,
     iconTint: Color,
     progressTint: Color,
     onClick: () -> Unit,
@@ -285,19 +266,11 @@ private fun ChapterNextButtonWithChapterProgressCircle(
             .alpha(alpha)
             .semantics { this.contentDescription = contentDescription },
     ) {
-        if (isResolving) {
-            CircularProgressIndicator(
-                color = iconTint,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(16.dp),
-            )
-        } else {
-            Icon(
-                painter = painterResource(R.drawable.ic_chapter_skipforward),
-                tint = iconTint,
-                contentDescription = null,
-            )
-        }
+        Icon(
+            painter = painterResource(R.drawable.ic_chapter_skipforward),
+            tint = iconTint,
+            contentDescription = null,
+        )
 
         ChapterProgressCircle(
             progress = progress,
@@ -422,7 +395,6 @@ private fun PlayerHeadingSectionPreview(
                         isChaptersPresent = true,
                         chapter = Chapter("Chapter", 0.milliseconds, 100.milliseconds, index = 1, uiIndex = 2),
                     ),
-                    resolvingChapterIndex = 2,
                     onPreviousChapterClick = {},
                     onNextChapterClick = {},
                     onChapterTitleClick = {},

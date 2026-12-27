@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.models.db
 
-import android.content.Context
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -100,9 +99,8 @@ class AutoArchiveTest {
         val settings = mock<Settings> {
             on { autoDownloadUpNext } doReturn UserSetting.Mock(false, mock())
         }
-        val context = mock<Context>()
         val syncManager = mock<SyncManager>()
-        return UpNextQueueImpl(db, settings, episodeManager, syncManager, mock(), context)
+        return UpNextQueueImpl(db, settings, episodeManager, syncManager, mock())
     }
 
     @Test

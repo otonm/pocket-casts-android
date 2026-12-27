@@ -62,8 +62,6 @@ google-id = "1.2.1"
 lustro = "0.1.0"
 
 [libraries]
-# JNA (required by UniFFI-generated fingerprint bindings)
-jna = { module = "net.java.dev.jna:jna", version = "5.19.1" }
 
 # About Libraries
 aboutlibraries-compose = { module = "com.mikepenz:aboutlibraries-compose", version.ref = "aboutlibraries" }

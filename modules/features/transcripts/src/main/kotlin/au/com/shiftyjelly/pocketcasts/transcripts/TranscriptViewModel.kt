@@ -7,13 +7,12 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.BookmarkTranscript
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
@@ -23,22 +22,16 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.reactive.asFlow
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @HiltViewModel(assistedFactory = TranscriptViewModel.Factory::class)
@@ -47,10 +40,9 @@ class TranscriptViewModel @AssistedInject constructor(
     @ApplicationContext private val context: Context,
     private val transcriptManager: TranscriptManager,
     private val episodeManager: EpisodeManager,
-    private val userManager: UserManager,
+    private val transcriptionManager: TranscriptionManager,
     private val sharingClient: TranscriptSharingClient,
     private val bookmarkManager: BookmarkManager,
-    val fingerprintTimingManager: FingerprintTimingManager,
     val playbackManager: PlaybackManager,
 ) : ViewModel() {
 
@@ -61,16 +53,6 @@ class TranscriptViewModel @AssistedInject constructor(
     val messages = _messages.receiveAsFlow()
 
     init {
-        viewModelScope.launch {
-            userManager.getSignInState().asFlow().collect { signInState ->
-                _uiState.update { state ->
-                    state.copy(isPlusUser = signInState.isSignedInAsPlusOrPatron)
-                }
-            }
-        }
-        viewModelScope.launch {
-            playbackManager.userSeeks.collect { activeTapResolve?.cancel() }
-        }
         observePlaybackState()
     }
 
@@ -79,11 +61,11 @@ class TranscriptViewModel @AssistedInject constructor(
 
     private var loadTranscriptJob: Job? = null
     private var searchJob: Job? = null
+    private var transcriptionStatusJob: Job? = null
 
     fun loadTranscript(episodeUuid: String) {
         loadTranscriptJob?.cancel()
-        syncedStateJob?.cancel()
-        syncedPlaybackJob?.cancel()
+        transcriptionStatusJob?.cancel()
         loadTranscriptJob = viewModelScope.launch {
             searchJob?.cancelAndJoin()
 
@@ -91,7 +73,6 @@ class TranscriptViewModel @AssistedInject constructor(
                 state.copy(
                     transcriptState = TranscriptState.Loading,
                     searchState = SearchState.Empty,
-                    syncedState = FingerprintTimingManager.State.Idle,
                 )
             }
 
@@ -111,39 +92,35 @@ class TranscriptViewModel @AssistedInject constructor(
                     TranscriptState.Failure
                 }
             }
-            _uiState.update { state -> state.copy(transcriptState = transcriptState) }
-
-            if (transcriptState is TranscriptState.Loaded && transcriptState.transcript is Transcript.Text) {
-                observeSyncedState()
-                // Playback can start after the transcript is shown, for example from the episode details toolbar.
-                observePlaybackForSyncing(episodeUuid)
+            _uiState.update { state ->
+                state.copy(
+                    transcriptState = transcriptState,
+                    isEpisodeDownloaded = episodeManager.findByUuid(episodeUuid)?.isDownloaded == true,
+                )
             }
+
+            observeTranscriptionStatus(episodeUuid)
         }
     }
 
-    private var syncedStateJob: Job? = null
-    private var syncedPlaybackJob: Job? = null
-
-    private fun observeSyncedState() {
-        syncedStateJob?.cancel()
-        syncedStateJob = viewModelScope.launch {
-            fingerprintTimingManager.stateFlow.collect { syncedState ->
-                _uiState.update { state -> state.copy(syncedState = syncedState) }
-            }
-        }
+    /** Queues on-device Whisper transcription for the open episode. */
+    fun generateTranscript() {
+        val uuid = episodeUuid ?: return
+        transcriptionManager.enqueueTranscription(uuid)
     }
 
-    private fun observePlaybackForSyncing(episodeUuid: String) {
-        syncedPlaybackJob?.cancel()
-        syncedPlaybackJob = viewModelScope.launch {
-            playbackManager.playbackStateFlow
-                .map { it.episodeUuid }
-                .distinctUntilChanged()
-                .collect { playingEpisodeUuid ->
-                    if (playingEpisodeUuid == episodeUuid) {
-                        fingerprintTimingManager.onTranscriptShown(episodeUuid)
-                    }
+    private fun observeTranscriptionStatus(episodeUuid: String) {
+        transcriptionStatusJob?.cancel()
+        transcriptionStatusJob = viewModelScope.launch {
+            transcriptionManager.observeStatus(episodeUuid).collect { status ->
+                _uiState.update { state -> state.copy(transcriptionStatus = status) }
+                // Transcription finished while the dialog was open: show the new transcript.
+                if (status == TranscriptionStatus.Completed &&
+                    _uiState.value.transcriptState !is TranscriptState.Loaded
+                ) {
+                    reloadTranscript()
                 }
+            }
         }
     }
 
@@ -159,96 +136,32 @@ class TranscriptViewModel @AssistedInject constructor(
 
     sealed interface TapSeekResult {
         data class Seeked(val positionMs: Int) : TapSeekResult
-        data object Resolving : TapSeekResult
         data object Unavailable : TapSeekResult
     }
 
     /**
-     * Seeks playback to the tapped transcript [entry]. Seeks immediately when the mapping is dense
-     * around the entry; otherwise reports [TapSeekResult.Resolving] and the caller follows up with
-     * [resolveAndSeekToEntry]. The caller uses the returned position to drive the highlight
-     * directly rather than re-deriving it from the (lossy) playback position.
+     * Seeks playback to the tapped transcript [entry]. Whisper timestamps are
+     * playback positions, so the seek is direct; returns the position sought
+     * to so the caller can hold the tapped row lit until the seek settles.
      */
     fun seekToTranscriptEntry(entry: TranscriptEntry): TapSeekResult {
         val textEntry = entry as? TranscriptEntry.Text ?: return TapSeekResult.Unavailable
         if (textEntry.startTimeMs < 0) return TapSeekResult.Unavailable
-        val currentState = _uiState.value
-        if (!currentState.isTapToSeekAvailable) return TapSeekResult.Unavailable
+        if (!_uiState.value.isTapToSeekAvailable) return TapSeekResult.Unavailable
 
-        val episodeUuid = currentState.transcriptEpisodeUuid ?: return TapSeekResult.Unavailable
-        val densePlayback = if (currentState.isSyncedActive) {
-            fingerprintTimingManager.densePlaybackTime(episodeUuid, textEntry.startTimeMs.milliseconds)
-        } else {
-            null
-        }
-        if (densePlayback == null) return TapSeekResult.Resolving
-
-        val seekTimeMs = densePlayback.inWholeMilliseconds.toInt()
+        val seekTimeMs = textEntry.startTimeMs.toInt()
         performTapSeek(seekTimeMs)
         return TapSeekResult.Seeked(seekTimeMs)
-    }
-
-    private var activeTapResolve: Job? = null
-
-    /**
-     * Bounded on-demand resolve for entries outside the dense mapping, mirroring generated chapter
-     * seeks. Returns the playback position (ms) sought to, or `null` when the resolve failed.
-     * Last tap wins.
-     */
-    suspend fun resolveAndSeekToEntry(entry: TranscriptEntry): Int? {
-        val textEntry = entry as? TranscriptEntry.Text ?: return null
-        val currentState = _uiState.value
-        val episodeUuid = currentState.transcriptEpisodeUuid ?: return null
-
-        val myJob = currentCoroutineContext().job
-        activeTapResolve?.takeIf { it !== myJob }?.cancel()
-        activeTapResolve = myJob
-        try {
-            val episode = episodeManager.findByUuid(episodeUuid)
-            if (episode == null) {
-                notifyTapToSeekUnavailable(currentState.syncedState)
-                return null
-            }
-            val result = fingerprintTimingManager.resolvePlaybackTime(episode, textEntry.startTimeMs.milliseconds)
-            return when (result) {
-                is ChapterSeekResult.Resolved -> {
-                    // Resolving can take seconds; drop the seek if the episode changed meanwhile.
-                    if (playbackManager.getCurrentEpisode()?.uuid != episodeUuid) return null
-                    val seekTimeMs = result.playbackTime.inWholeMilliseconds.toInt()
-                    performTapSeek(seekTimeMs)
-                    seekTimeMs
-                }
-
-                is ChapterSeekResult.Unresolved -> {
-                    notifyTapToSeekUnavailable(currentState.syncedState)
-                    null
-                }
-            }
-        } finally {
-            if (activeTapResolve === myJob) activeTapResolve = null
-        }
     }
 
     private fun performTapSeek(seekTimeMs: Int) {
         playbackManager.seekToTimeMs(seekTimeMs)
     }
 
-    // Prompt to download only when it could help, not if already downloaded or sync is unavailable.
-    private fun notifyTapToSeekUnavailable(syncedState: FingerprintTimingManager.State) {
-        if (syncedState is FingerprintTimingManager.State.Unavailable) return
-        val uuid = episodeUuid ?: return
-        viewModelScope.launch {
-            val episode = episodeManager.findByUuid(uuid)
-            if (episode?.isDownloaded == true) return@launch
-            _messages.send(TranscriptMessage.TapToSeekStreamingUnavailable)
-        }
-    }
-
     override fun onCleared() {
         super.onCleared()
         loadTranscriptJob?.cancel()
-        syncedStateJob?.cancel()
-        syncedPlaybackJob?.cancel()
+        transcriptionStatusJob?.cancel()
     }
 
     fun reloadTranscript() {
@@ -272,7 +185,9 @@ class TranscriptViewModel @AssistedInject constructor(
         viewModelScope.launch {
             searchJob?.cancelAndJoin()
             _uiState.update { state ->
-                state.copy(searchState = SearchState.Empty)
+                state.copy(
+                    searchState = SearchState.Empty,
+                )
             }
         }
     }
@@ -319,7 +234,9 @@ class TranscriptViewModel @AssistedInject constructor(
             searchJob?.cancelAndJoin()
             _uiState.update { state ->
                 val isSearchOpen = state.searchState.isSearchOpen
-                state.copy(searchState = SearchState.Empty.copy(isSearchOpen = isSearchOpen))
+                state.copy(
+                    searchState = SearchState.Empty.copy(isSearchOpen = isSearchOpen),
+                )
             }
         }
     }
@@ -383,8 +300,8 @@ class TranscriptViewModel @AssistedInject constructor(
         val referenceTimeMs = model.referenceTimeMsAt(span.start) ?: return null
         val episode = episodeManager.findByUuid(transcript.episodeUuid) ?: return null
 
-        val playbackMs = fingerprintTimingManager.playbackTimeMs(forReferenceTime = referenceTimeMs / 1000.0) ?: return null
-        val timeSecs = playbackMs / 1000
+        // Generated (Whisper) timestamps are playback positions; no mapping needed.
+        val timeSecs = (referenceTimeMs / 1000).toInt()
         val referenceTimeSecs = (referenceTimeMs / 1000).toInt()
 
         val isNew = bookmarkManager.findByEpisodeTime(episode, timeSecs) == null
@@ -418,7 +335,6 @@ class TranscriptViewModel @AssistedInject constructor(
 }
 
 sealed interface TranscriptMessage {
-    data object TapToSeekStreamingUnavailable : TranscriptMessage
     data object BookmarkFailed : TranscriptMessage
     data class OpenBookmarkEditor(val bookmarkUuid: String, val isNewBookmark: Boolean, val fromEpisode: Boolean) : TranscriptMessage
 }
@@ -426,16 +342,16 @@ sealed interface TranscriptMessage {
 data class UiState(
     val transcriptState: TranscriptState,
     val searchState: SearchState,
-    val isPlusUser: Boolean,
-    val syncedState: FingerprintTimingManager.State = FingerprintTimingManager.State.Idle,
+    val transcriptionStatus: TranscriptionStatus = TranscriptionStatus.Idle,
+    val isEpisodeDownloaded: Boolean = false,
     val playingEpisodeUuid: String? = null,
 ) {
     val isTextTranscriptLoaded get() = (transcriptState as? TranscriptState.Loaded)?.transcript is Transcript.Text
 
     val transcriptEpisodeUuid get() = (transcriptState as? TranscriptState.Loaded)?.transcript?.episodeUuid
 
-    val isSyncedActive get() = syncedState is FingerprintTimingManager.State.Active &&
-        transcriptEpisodeUuid != null &&
+    /** True when the transcript's episode is the one playing; drives highlighting and tap-to-seek. */
+    val isTimingActive get() = transcriptEpisodeUuid != null &&
         transcriptEpisodeUuid == playingEpisodeUuid
 
     val isGeneratedTextTranscript get() = ((transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text)?.isGenerated == true
@@ -444,17 +360,15 @@ data class UiState(
         transcriptEpisodeUuid != null &&
         transcriptEpisodeUuid == playingEpisodeUuid
 
-    // Passages only exist against the generated transcript, which needs the fingerprint mapping
-    // (playing + synced) to place the bookmark on the audio.
-    val isBookmarkFromSelectionAvailable get() = isPlusUser &&
-        isGeneratedTextTranscript &&
-        isSyncedActive
+    // Passages only exist against the generated (Whisper) transcript, whose
+    // timestamps are playback positions.
+    val isBookmarkFromSelectionAvailable get() = isGeneratedTextTranscript &&
+        isTimingActive
 
     companion object {
         val Empty = UiState(
             transcriptState = TranscriptState.Loading,
             searchState = SearchState.Empty,
-            isPlusUser = false,
         )
     }
 }

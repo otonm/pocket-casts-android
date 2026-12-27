@@ -591,6 +591,31 @@ class EpisodeFragment : BaseFragment() {
                                     }
                                 },
                         )
+                    } else {
+                        // No transcript yet: offer on-device generation (the dialog explains
+                        // when the episode still needs to be downloaded).
+                        val episode = (viewModel.state.value as? EpisodeFragmentState.Loaded)?.episode
+                        if (episode != null) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClickLabel = stringResource(LR.string.transcript),
+                                    ) {
+                                        if (parentFragmentManager.findFragmentByTag("episode_transcript") == null) {
+                                            TranscriptFragment.newInstance(episode.uuid, episode.podcastUuid)
+                                                .show(parentFragmentManager, "episode_transcript")
+                                        }
+                                    }
+                                    .padding(vertical = 12.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(LR.string.transcript),
+                                    color = episodeIconColor,
+                                )
+                            }
+                        }
                     }
                 }
             }

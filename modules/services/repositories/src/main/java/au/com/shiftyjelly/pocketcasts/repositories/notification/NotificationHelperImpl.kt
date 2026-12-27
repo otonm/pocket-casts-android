@@ -120,6 +120,14 @@ class NotificationHelperImpl @Inject constructor(@ApplicationContext private val
         }
         channelList.add(fixDownloadsCompleteChannel)
 
+        val transcriptionChannel = NotificationChannel(Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_TRANSCRIPTION.id, "Transcription", NotificationManager.IMPORTANCE_LOW).apply {
+            description = context.getString(LR.string.notification_channel_description_transcription)
+            setShowBadge(false)
+            enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        channelList.add(transcriptionChannel)
+
         val dailyRemindersChannel = NotificationChannel(Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_DAILY_REMINDERS.id, "Daily Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = context.getString(LR.string.notification_channel_description_daily_reminders)
             setShowBadge(false)
@@ -169,6 +177,10 @@ class NotificationHelperImpl @Inject constructor(@ApplicationContext private val
 
     override fun downloadsFixCompleteChannelBuilder(): NotificationCompat.Builder {
         return NotificationCompat.Builder(context, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_FIX_DOWNLOADS_COMPLETE.id)
+    }
+
+    override fun transcriptionChannelBuilder(): NotificationCompat.Builder {
+        return NotificationCompat.Builder(context, Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_TRANSCRIPTION.id)
     }
 
     override fun dailyRemindersChannelBuilder(): NotificationCompat.Builder {

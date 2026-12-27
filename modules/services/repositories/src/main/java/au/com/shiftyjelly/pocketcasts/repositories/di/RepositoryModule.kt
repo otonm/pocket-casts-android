@@ -70,6 +70,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptParser
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.WebVttParser
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStoreImpl
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
@@ -204,6 +208,12 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun provideTranscriptManager(transcriptsManagerImpl: TranscriptManagerImpl): TranscriptManager
+
+    @Binds
+    abstract fun provideTranscriptStore(transcriptStoreImpl: TranscriptStoreImpl): TranscriptStore
+
+    @Binds
+    abstract fun provideTranscriptionManager(transcriptionManagerImpl: TranscriptionManagerImpl): TranscriptionManager
 
     @Binds
     abstract fun providePlaylistManager(playlistManagerImpl: PlaylistManagerImpl): PlaylistManager

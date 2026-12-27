@@ -1,31 +1,21 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcript
 
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
-import au.com.shiftyjelly.pocketcasts.models.to.ChapterOrigin
-import au.com.shiftyjelly.pocketcasts.models.to.Chapters
-import au.com.shiftyjelly.pocketcasts.models.to.DbChapter
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
 import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.ChapterManager
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.GeneratedChaptersFixture
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.testSubscription
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.HtmlParser.ScriptDetectedException
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
 import au.com.shiftyjelly.pocketcasts.servers.podcast.TranscriptService
-import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
-import com.squareup.moshi.Moshi
+import java.io.IOException
 import java.util.Date
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -38,6 +28,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import okio.BufferedSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,6 +40,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -59,19 +51,12 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Transcript as DbTranscript
 @OptIn(ExperimentalCoroutinesApi::class)
 class TranscriptManagerTest {
     @get:Rule
-    val featureFlagRule = InMemoryFeatureFlagRule()
-
-    @get:Rule
     val coroutineRule = MainCoroutineRule()
 
     private val localTranscriptsFlow = MutableStateFlow(emptyList<DbTranscript>())
     private val service = TestTranscriptService()
     private val parsers = TranscriptType.entries.associateWith { TestParser(it) }
-    private val chapterManager: ChapterManager = mock<ChapterManager> {
-        on { observerChaptersForEpisode(any()) } doReturn flowOf(Chapters(emptyList()))
-    }.also { runBlocking { whenever(it.hasChapters(any())).thenReturn(false) } }
-    private val generatedChapters = GeneratedChaptersFixture()
-    private val applicationScope = CoroutineScope(coroutineRule.testDispatcher)
+    private val transcriptStore: TranscriptStore = mock()
 
     private val vttDbTranscript = createDbTranscript("text/vtt")
     private val srtDbTranscript = createDbTranscript("application/srt")
@@ -95,10 +80,7 @@ class TranscriptManagerTest {
         episodeManager = mock {
             on { findByUuid(any()) } doAnswer { podcastEpisode }
         },
-        chapterManager = chapterManager,
-        applicationScope = applicationScope,
-        generatedChaptersAvailability = generatedChapters.availability,
-        moshi = Moshi.Builder().build(),
+        transcriptStore = transcriptStore,
         parsers = parsers,
     )
 
@@ -281,6 +263,28 @@ class TranscriptManagerTest {
     }
 
     @Test
+    fun `load local whisper transcript from the store`() = runTest {
+        val localUrl = TranscriptStore.localTranscriptUrl("episode-id")
+        localTranscriptsFlow.value = listOf(createDbTranscript(type = "text/vtt", url = localUrl, isGenerated = true))
+        whenever(transcriptStore.openLocalTranscript(localUrl)) doReturn Buffer().writeUtf8("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n")
+
+        val transcript = transcriptManager.loadTranscript("episode-id")
+
+        assertNotNull(transcript)
+        assertEquals(localUrl, transcript?.url)
+        verify(transcriptStore).openLocalTranscript(localUrl)
+    }
+
+    @Test
+    fun `local transcript with missing file loads as null`() = runTest {
+        val localUrl = TranscriptStore.localTranscriptUrl("episode-id")
+        localTranscriptsFlow.value = listOf(createDbTranscript(type = "text/vtt", url = localUrl, isGenerated = true))
+        whenever(transcriptStore.openLocalTranscript(localUrl)) doThrow IOException("missing")
+
+        assertNull(transcriptManager.loadTranscript("episode-id"))
+    }
+
+    @Test
     fun `load transcript if local ones are loaded in time`() = runTest {
         val transcript = async { transcriptManager.loadTranscript("episode-id") }
 
@@ -420,284 +424,6 @@ class TranscriptManagerTest {
         val transcript = transcriptManager.loadTranscript("episode-id")
 
         assertNotNull(transcript)
-    }
-
-    @Test
-    fun `save ai chapters when no existing chapters`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        assertEquals(GeneratedChaptersResult.Loaded, transcriptManager.loadGeneratedChapters("episode-id"))
-
-        verify(chapterManager).updateChapters(
-            "episode-id",
-            listOf(
-                DbChapter(index = 0, episodeUuid = "episode-id", startTimeMs = 15000, title = "Introduction", origin = ChapterOrigin.Generated),
-                DbChapter(index = 1, episodeUuid = "episode-id", startTimeMs = 73000, title = "Main Topic", origin = ChapterOrigin.Generated),
-                DbChapter(index = 2, episodeUuid = "episode-id", startTimeMs = 180000, title = "Wrap Up", origin = ChapterOrigin.Generated),
-            ),
-        )
-    }
-
-    @Test
-    fun `do not fetch meta when existing chapters present`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        val existingChapter = au.com.shiftyjelly.pocketcasts.models.to.Chapter(
-            title = "Existing",
-            startTime = 0.seconds,
-            endTime = 60.seconds,
-            index = 0,
-            uiIndex = 1,
-        )
-        val chapterManagerWithExisting: ChapterManager = mock<ChapterManager> {
-            on { observerChaptersForEpisode(any()) } doReturn flowOf(Chapters(listOf(existingChapter)))
-        }.also { runBlocking { whenever(it.hasChapters(any())).thenReturn(true) } }
-        val managerWithChapters = TranscriptManagerImpl(
-            transcriptDao = mock { on { observeTranscripts(any()) } doReturn localTranscriptsFlow },
-            transcriptService = service,
-            episodeManager = mock {
-                on { findByUuid(any()) } doReturn podcastEpisode
-            },
-            chapterManager = chapterManagerWithExisting,
-            applicationScope = applicationScope,
-            generatedChaptersAvailability = generatedChapters.availability,
-            moshi = Moshi.Builder().build(),
-            parsers = parsers,
-        )
-
-        assertEquals(GeneratedChaptersResult.Loaded, managerWithChapters.loadGeneratedChapters("episode-id"))
-
-        assertEquals(0, service.metaRequestCount)
-        verify(chapterManagerWithExisting, never()).updateChapters(any(), any())
-    }
-
-    @Test
-    fun `do not save generated chapters when the meta has none`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_NO_CHAPTERS
-
-        assertEquals(GeneratedChaptersResult.Unavailable, transcriptManager.loadGeneratedChapters("episode-id"))
-
-        verify(chapterManager, never()).updateChapters(any(), any())
-    }
-
-    @Test
-    fun `do not fetch meta when generated chapters are disabled`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, false)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        transcriptManager.loadGeneratedChapters("episode-id")
-
-        assertEquals(0, service.metaRequestCount)
-        verify(chapterManager, never()).updateChapters(any(), any())
-    }
-
-    @Test
-    fun `do not fetch meta for free users`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        generatedChapters.subscriptionFlow.value = null
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        assertEquals(GeneratedChaptersResult.Unavailable, transcriptManager.loadGeneratedChapters("episode-id"))
-
-        assertEquals(0, service.metaRequestCount)
-        verify(chapterManager, never()).updateChapters(any(), any())
-    }
-
-    @Test
-    fun `do not fetch meta when the generated chapters setting is off`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        generatedChapters.showGeneratedChaptersFlow.value = false
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        assertEquals(GeneratedChaptersResult.Unavailable, transcriptManager.loadGeneratedChapters("episode-id"))
-
-        assertEquals(0, service.metaRequestCount)
-    }
-
-    @Test
-    fun `fetch meta for Patron users`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        generatedChapters.subscriptionFlow.value = testSubscription(SubscriptionTier.Patron)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        assertEquals(GeneratedChaptersResult.Loaded, transcriptManager.loadGeneratedChapters("episode-id"))
-
-        assertEquals(1, service.metaRequestCount)
-    }
-
-    @Test
-    fun `stop fetching meta after Plus lapses`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        transcriptManager.loadGeneratedChapters("episode-id")
-        generatedChapters.subscriptionFlow.value = null
-        transcriptManager.loadGeneratedChapters("episode-id")
-
-        assertEquals(1, service.metaRequestCount)
-    }
-
-    @Test
-    fun `report no generated chapters right away when the episode has no generated transcript`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        podcastEpisode.hasGeneratedTranscript = false
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        val result = transcriptManager.loadGeneratedChapters("episode-id")
-
-        assertEquals(GeneratedChaptersResult.Unavailable, result)
-        assertEquals(0, service.metaRequestCount)
-        assertEquals(0, testScheduler.currentTime)
-    }
-
-    @Test
-    fun `fetch meta without waiting for the generated transcript row`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        val result = transcriptManager.loadGeneratedChapters("episode-id")
-
-        assertEquals(GeneratedChaptersResult.Loaded, result)
-        assertTrue(service.metaRequestUrls.single().endsWith("/generated_transcripts/podcast-id/episode-id-meta.json"))
-        assertEquals(0, testScheduler.currentTime)
-    }
-
-    @Test
-    fun `report no generated chapters when the meta is missing`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaErrorCode = 404
-
-        assertEquals(GeneratedChaptersResult.Unavailable, transcriptManager.loadGeneratedChapters("episode-id"))
-    }
-
-    @Test
-    fun `report a failure when the meta request fails with a server error`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaErrorCode = 503
-
-        assertEquals(GeneratedChaptersResult.Failed, transcriptManager.loadGeneratedChapters("episode-id"))
-    }
-
-    @Test
-    fun `report a failure when the meta request fails`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.shouldThrow = true
-
-        assertEquals(GeneratedChaptersResult.Failed, transcriptManager.loadGeneratedChapters("episode-id"))
-
-        verify(chapterManager, never()).updateChapters(any(), any())
-    }
-
-    @Test
-    fun `share one meta request between concurrent loads of the same episode`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-        service.metaGate = CompletableDeferred()
-
-        val loads = List(3) { async { transcriptManager.loadGeneratedChapters("episode-id") } }
-        runCurrent()
-        service.metaGate?.complete(Unit)
-
-        assertEquals(List(3) { GeneratedChaptersResult.Loaded }, loads.awaitAll())
-        assertEquals(1, service.metaRequestCount)
-    }
-
-    @Test
-    fun `reuse a failed load for a few seconds and fetch meta again after that`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaErrorCode = 503
-
-        assertEquals(GeneratedChaptersResult.Failed, transcriptManager.loadGeneratedChapters("episode-id"))
-        service.metaErrorCode = null
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        advanceTimeBy(2.seconds)
-        assertEquals(GeneratedChaptersResult.Failed, transcriptManager.loadGeneratedChapters("episode-id"))
-        assertEquals(0, service.metaRequestCount)
-
-        advanceTimeBy(2.seconds)
-        assertEquals(GeneratedChaptersResult.Loaded, transcriptManager.loadGeneratedChapters("episode-id"))
-        assertEquals(1, service.metaRequestCount)
-    }
-
-    @Test
-    fun `do not reuse a successful load`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaJsonResponse = META_JSON_NO_CHAPTERS
-
-        assertEquals(GeneratedChaptersResult.Unavailable, transcriptManager.loadGeneratedChapters("episode-id"))
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-
-        assertEquals(GeneratedChaptersResult.Loaded, transcriptManager.loadGeneratedChapters("episode-id"))
-        assertEquals(2, service.metaRequestCount)
-    }
-
-    @Test
-    fun `do not save generated chapters that finish loading after they were turned off`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-        service.metaGate = CompletableDeferred()
-
-        val load = async { transcriptManager.loadGeneratedChapters("episode-id") }
-        runCurrent()
-        generatedChapters.showGeneratedChaptersFlow.value = false
-        service.metaGate?.complete(Unit)
-
-        assertEquals(GeneratedChaptersResult.Unavailable, load.await())
-        verify(chapterManager, never()).updateChapters(any(), any())
-    }
-
-    @Test
-    fun `keep a shared meta request running when one caller is cancelled`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-        service.metaGate = CompletableDeferred()
-
-        val cancelled = async { transcriptManager.loadGeneratedChapters("episode-id") }
-        val kept = async { transcriptManager.loadGeneratedChapters("episode-id") }
-        runCurrent()
-        cancelled.cancel()
-        service.metaGate?.complete(Unit)
-
-        assertEquals(GeneratedChaptersResult.Loaded, kept.await())
-        assertEquals(1, service.metaRequestCount)
-    }
-
-    @Test
-    fun `meta file served from the cache loads`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_WITH_CHAPTERS
-        service.metaFromCache = true
-
-        assertEquals(GeneratedChaptersResult.Loaded, transcriptManager.loadGeneratedChapters("episode-id"))
-    }
-
-    @Test
-    fun `skip chapters with missing title`() = runTest {
-        FeatureFlag.setEnabled(Feature.GENERATED_CHAPTERS, true)
-        localTranscriptsFlow.value = listOf(generatedVttTranscript)
-        service.metaJsonResponse = META_JSON_INVALID_CHAPTERS
-
-        transcriptManager.loadGeneratedChapters("episode-id")
-
-        verify(chapterManager).updateChapters(
-            "episode-id",
-            listOf(
-                DbChapter(index = 0, episodeUuid = "episode-id", startTimeMs = 60000, title = "Valid Chapter", origin = ChapterOrigin.Generated),
-            ),
-        )
     }
 }
 

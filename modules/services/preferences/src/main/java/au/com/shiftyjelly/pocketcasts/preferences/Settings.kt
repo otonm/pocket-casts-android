@@ -140,6 +140,7 @@ interface Settings {
         NOTIFICATION_CHANNEL_ID_BOOKMARK("bookmark"),
         NOTIFICATION_CHANNEL_ID_FIX_DOWNLOADS("fixDownloads"),
         NOTIFICATION_CHANNEL_ID_FIX_DOWNLOADS_COMPLETE("fixDownloadsComplete"),
+        NOTIFICATION_CHANNEL_ID_TRANSCRIPTION("transcription"),
         NOTIFICATION_CHANNEL_ID_DAILY_REMINDERS("dailyReminders"),
         NOTIFICATION_CHANNEL_ID_NEW_FEATURES_AND_TIPS("newFeaturesAndTips"),
     }
@@ -159,6 +160,7 @@ interface Settings {
         ONBOARDING_STAFF_PICKS(21483658),
         RE_ENGAGEMENT(21483660),
         FEATURES_AND_TIPS(21483662),
+        TRANSCRIPTION(21483663),
     }
 
     enum class UpNextAction(
@@ -385,7 +387,6 @@ interface Settings {
     val streamingMode: UserSetting<Boolean>
     val keepScreenAwake: UserSetting<Boolean>
     val openPlayerAutomatically: UserSetting<Boolean>
-    val showGeneratedChapters: UserSetting<Boolean>
     val showWhatsNewDot: UserSetting<Boolean>
 
     val autoDownloadUnmeteredOnly: UserSetting<Boolean>
@@ -393,6 +394,7 @@ interface Settings {
     val autoDownloadOnlyWhenEnoughStorage: UserSetting<Boolean>
     val autoDownloadUpNext: ReadWriteSetting<Boolean>
     val autoDownloadOnFollowPodcast: UserSetting<Boolean>
+    val autoTranscribeDownloads: UserSetting<Boolean>
     val autoDownloadNewEpisodes: ReadWriteSetting<Int>
 
     val artworkConfiguration: UserSetting<ArtworkConfiguration>

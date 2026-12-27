@@ -22,8 +22,8 @@ import au.com.shiftyjelly.pocketcasts.models.type.DownloadStatusUpdate
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.task.UpdateShowNotesTask
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintMappingCache
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintReferenceRetriever
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscribeEpisodeWorker
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
 import au.com.shiftyjelly.pocketcasts.utils.FileUtil
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.Power
@@ -63,6 +63,7 @@ class DownloadManager @Inject constructor(
     settings: Settings,
     clock: Clock,
     progressCache: DownloadProgressCache,
+    private val transcriptStore: TranscriptStore,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope,
 ) : DownloadQueue,
@@ -85,6 +86,7 @@ class DownloadManager @Inject constructor(
     private val queueController = DownloadQueueController(
         downloadDao = downloadDao,
         transcriptDao = appDatabase.transcriptDao(),
+        transcriptStore = transcriptStore,
         progressCache = progressCache,
         settings = settings,
         analytics = analytics,
@@ -145,6 +147,7 @@ class DownloadManager @Inject constructor(
 private class DownloadQueueController(
     private val downloadDao: EpisodeDownloadDao,
     private val transcriptDao: TranscriptDao,
+    private val transcriptStore: TranscriptStore,
     private val progressCache: DownloadProgressCache,
     private val settings: Settings,
     private val analytics: DownloadAnalytics,
@@ -188,7 +191,7 @@ private class DownloadQueueController(
             val operation = command.enqueue(workManager)
             val operationState = operation.state.asFlow().firstOrNull()
             if (operationState != null && operationState !is Operation.State.FAILURE) {
-                enqueueShowNotesUpdate(command.episode, command.constraints)
+                enqueuePostDownloadTasks(command.episode, command.constraints)
             }
         }
     }
@@ -248,15 +251,11 @@ private class DownloadQueueController(
         coroutineScope.launch {
             progressCache.clearProgress(episodes.keys)
             transcriptDao.deleteForEpisodes(episodes.keys)
+            episodes.keys.forEach { transcriptStore.deleteLocalFiles(it) }
             val deletedEpisodes = episodes.mapNotNull { (_, episode) ->
                 val deletedEpisode = runCatching {
                     val isFileDeleted = episode.downloadedFilePath?.let { filePath ->
-                        val deleted = File(filePath).delete()
-                        if (deleted) {
-                            File(FingerprintMappingCache.mappingPath(filePath)).delete()
-                            File(FingerprintReferenceRetriever.referencePath(filePath)).delete()
-                        }
-                        deleted
+                        File(filePath).delete()
                     } == true
                     if (isFileDeleted) episode else null
                 }
@@ -377,9 +376,15 @@ private class DownloadQueueController(
         sourceView = sourceView,
     )
 
-    private fun enqueueShowNotesUpdate(episode: BaseEpisode, constraints: Constraints) {
+    private fun enqueuePostDownloadTasks(episode: BaseEpisode, constraints: Constraints) {
         when (episode) {
-            is PodcastEpisode -> UpdateShowNotesTask.enqueue(episode, constraints, context)
+            is PodcastEpisode -> {
+                UpdateShowNotesTask.enqueue(episode, constraints, context)
+                if (settings.autoTranscribeDownloads.value) {
+                    TranscribeEpisodeWorker.enqueue(context, episode.uuid, constraints)
+                }
+            }
+
             is UserEpisode -> Unit
         }
     }

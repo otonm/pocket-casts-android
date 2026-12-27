@@ -5,7 +5,6 @@ enum class ChapterOrigin(val id: Int) {
     PodcastIndex(1),
     ShowNotes(2),
     NativeMedia(3),
-    Generated(4),
     ;
 
     companion object {

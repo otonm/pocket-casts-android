@@ -1,0 +1,60 @@
+package com.pocketcasts.whisper
+
+/**
+ * JNI bindings for the bundled whisper.cpp library.
+ *
+ * The native binaries are built out-of-tree by `build-native.sh` (see README.md
+ * for the pinned whisper.cpp version and toolchain). Only arm64-v8a and x86_64
+ * are packaged, so the library is loaded lazily on first use: devices without a
+ * packaged ABI never fail at startup, they fail (cleanly) when transcription is
+ * actually attempted.
+ *
+ * Not thread-safe: all calls must happen on a single thread (the transcription
+ * worker).
+ */
+object WhisperNative {
+    @Volatile
+    private var libraryLoaded = false
+
+    /** Loads the native library. Throws [UnsupportedOperationException] on ABIs without a packaged binary. */
+    fun load() {
+        if (libraryLoaded) {
+            return
+        }
+        synchronized(this) {
+            if (!libraryLoaded) {
+                try {
+                    System.loadLibrary("whisper_jni")
+                } catch (error: UnsatisfiedLinkError) {
+                    throw UnsupportedOperationException("Whisper native library is not available on this device", error)
+                }
+                libraryLoaded = true
+            }
+        }
+    }
+
+    /**
+     * Loads a ggml model from [modelPath].
+     *
+     * @return an opaque context handle, or 0 if the model failed to load.
+     */
+    external fun nativeLoadModel(modelPath: String): Long
+
+    /**
+     * Transcribes a 16 kHz mono PCM s16le WAV file with the model behind [handle].
+     *
+     * @param language whisper language code such as "en" or "fr", or null to auto-detect.
+     * @return newline-delimited TSV rows of `startMs<TAB>endMs<TAB>text`, or an empty
+     * string if transcription failed.
+     */
+    external fun nativeTranscribe(handle: Long, wavPath: String, language: String?): String
+
+    /**
+     * The language code detected during the most recent [nativeTranscribe] call,
+     * or an empty string when nothing was detected or the handle is invalid.
+     */
+    external fun nativeGetDetectedLanguage(handle: Long): String
+
+    /** Frees the context behind [handle]. Safe to call with 0. */
+    external fun nativeReleaseModel(handle: Long)
+}

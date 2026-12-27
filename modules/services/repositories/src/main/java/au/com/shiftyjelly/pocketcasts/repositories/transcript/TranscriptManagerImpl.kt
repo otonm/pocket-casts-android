@@ -1,45 +1,29 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcript
 
 import androidx.collection.LruCache
-import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.db.dao.TranscriptDao
-import au.com.shiftyjelly.pocketcasts.models.to.ChapterOrigin
-import au.com.shiftyjelly.pocketcasts.models.to.DbChapter
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
-import au.com.shiftyjelly.pocketcasts.repositories.BuildConfig
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.ChapterManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.GeneratedChaptersAvailability
-import au.com.shiftyjelly.pocketcasts.repositories.shownotes.generatedTranscriptUrl
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
 import au.com.shiftyjelly.pocketcasts.servers.podcast.TranscriptService
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
-import com.squareup.moshi.Moshi
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.CacheControl
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import retrofit2.HttpException
+import okio.BufferedSource
 import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.models.entity.Transcript as DbTranscript
 
@@ -48,17 +32,12 @@ class TranscriptManagerImpl @Inject constructor(
     private val transcriptDao: TranscriptDao,
     private val transcriptService: TranscriptService,
     private val episodeManager: EpisodeManager,
-    private val chapterManager: ChapterManager,
-    @ApplicationScope private val applicationScope: CoroutineScope,
-    private val generatedChaptersAvailability: GeneratedChaptersAvailability,
-    private val moshi: Moshi,
+    private val transcriptStore: TranscriptStore,
     private val parsers: Map<TranscriptType, @JvmSuppressWildcards TranscriptParser>,
 ) : TranscriptManager {
     private val transcriptUrlBlacklist = ConcurrentHashMap<String, String>()
     private val lruCache = LruCache<String, Transcript>(maxSize = 20)
     private val generatedLruCache = LruCache<String, Transcript.Text>(maxSize = 5)
-    private val metaAdapter = moshi.adapter(EpisodeMetaResponse::class.java)
-    private val generatedChaptersLoads = ConcurrentHashMap<String, Deferred<GeneratedChaptersResult>>()
 
     override fun observeIsTranscriptAvailable(episodeUuid: String): Flow<Boolean> {
         return transcriptDao.observeTranscripts(episodeUuid).map { it.isNotEmpty() }
@@ -132,11 +111,10 @@ class TranscriptManagerImpl @Inject constructor(
         val (parser, transcript) = parserWithTranscript
         val podcastUuid = episodeManager.findByUuid(transcript.episodeUuid)?.podcastUuid
 
-        return runCatching { transcriptService.getTranscriptOrThrow(transcript.url) }
-            .recoverCatching { transcriptService.getTranscriptOrThrow(transcript.url, CacheControl.FORCE_CACHE) }
-            .mapCatching { body ->
+        return runCatching { openTranscriptSource(transcript) }
+            .mapCatching { source ->
                 val transcriptEntries = withContext(Dispatchers.Default) {
-                    val entries = body.use { parser.parse(it.source()) }.getOrThrow()
+                    val entries = source.use { parser.parse(it) }.getOrThrow()
                     entries.sanitize()
                 }
                 Transcript.Text(
@@ -171,89 +149,13 @@ class TranscriptManagerImpl @Inject constructor(
             .getOrNull()
     }
 
-    override suspend fun loadGeneratedChapters(episodeUuid: String): GeneratedChaptersResult {
-        if (!generatedChaptersAvailability.isAllowed()) return GeneratedChaptersResult.Unavailable
-
-        val load = generatedChaptersLoads.computeIfAbsent(episodeUuid) {
-            applicationScope.async(start = CoroutineStart.LAZY) {
-                fetchGeneratedChapters(episodeUuid).also { result -> forgetGeneratedChaptersLoad(episodeUuid, result) }
-            }
+    private suspend fun openTranscriptSource(transcript: DbTranscript): BufferedSource {
+        if (TranscriptStore.isFileUrl(transcript.url)) {
+            return transcriptStore.openLocalTranscript(transcript.url)
         }
-        load.start()
-        return load.await()
-    }
-
-    private fun forgetGeneratedChaptersLoad(episodeUuid: String, result: GeneratedChaptersResult) {
-        if (result == GeneratedChaptersResult.Failed) {
-            applicationScope.launch {
-                delay(FAILED_GENERATED_CHAPTERS_REUSE)
-                generatedChaptersLoads.remove(episodeUuid)
-            }
-        } else {
-            generatedChaptersLoads.remove(episodeUuid)
-        }
-    }
-
-    private suspend fun fetchGeneratedChapters(episodeUuid: String): GeneratedChaptersResult {
-        return try {
-            if (chapterManager.hasChapters(episodeUuid)) return GeneratedChaptersResult.Loaded
-
-            val episode = episodeManager.findByUuid(episodeUuid)
-            if (episode == null || !episode.hasGeneratedTranscript) return GeneratedChaptersResult.Unavailable
-
-            val transcriptUrl = generatedTranscriptUrl(BuildConfig.SERVER_SHOW_NOTES_URLS.toHttpUrl(), episode.podcastUuid, episodeUuid)
-            val metaUrl = transcriptUrl.removeSuffix(".vtt") + "-meta.json"
-            val meta = metaAdapter.fromJson(downloadMeta(episodeUuid, metaUrl).decodeToString())
-            if (!generatedChaptersAvailability.isAllowed()) return GeneratedChaptersResult.Unavailable
-            if (saveAiChapters(episodeUuid, meta?.chapters)) {
-                GeneratedChaptersResult.Loaded
-            } else {
-                GeneratedChaptersResult.Unavailable
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: HttpException) {
-            if (e.code() == HTTP_NOT_FOUND) {
-                GeneratedChaptersResult.Unavailable
-            } else {
-                Timber.tag("GeneratedChapters").e(e, "Failed to load generated chapters for episode $episodeUuid")
-                GeneratedChaptersResult.Failed
-            }
-        } catch (e: Exception) {
-            Timber.tag("GeneratedChapters").e(e, "Failed to load generated chapters for episode $episodeUuid")
-            GeneratedChaptersResult.Failed
-        }
-    }
-
-    private suspend fun downloadMeta(episodeUuid: String, metaUrl: String): ByteArray {
-        val response = transcriptService.getTranscriptResponse(metaUrl)
-        val body = response.body()
-        if (!response.isSuccessful || body == null) {
-            throw HttpException(response)
-        }
-        return body.use { it.bytes() }
-    }
-
-    private suspend fun saveAiChapters(episodeUuid: String, chapters: List<EpisodeMetaResponse.MetaChapter>?): Boolean {
-        if (chapters.isNullOrEmpty()) return false
-
-        val dbChapters = chapters
-            .mapNotNull { chapter ->
-                val title = chapter.title?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                val startTime = chapter.startTime?.takeIf { it >= 0 } ?: return@mapNotNull null
-                DbChapter(
-                    index = 0,
-                    episodeUuid = episodeUuid,
-                    startTimeMs = startTime * 1000,
-                    title = title,
-                    origin = ChapterOrigin.Generated,
-                )
-            }
-            .mapIndexed { index, chapter -> chapter.copy(index = index) }
-        if (dbChapters.isEmpty()) return false
-        chapterManager.updateChapters(episodeUuid, dbChapters)
-        Timber.tag("GeneratedChapters").d("Saved ${dbChapters.size} AI chapters for episode $episodeUuid")
-        return true
+        return runCatching { transcriptService.getTranscriptOrThrow(transcript.url).source() }
+            .recoverCatching { transcriptService.getTranscriptOrThrow(transcript.url, CacheControl.FORCE_CACHE).source() }
+            .getOrThrow()
     }
 
     override fun resetInvalidTranscripts(
@@ -262,8 +164,6 @@ class TranscriptManagerImpl @Inject constructor(
         transcriptUrlBlacklist.remove(episodeUuid)
     }
 }
-
-private val FAILED_GENERATED_CHAPTERS_REUSE = 3.seconds
 
 internal val TranscriptsComparator = compareBy<DbTranscript>(
     { it.isGenerated },

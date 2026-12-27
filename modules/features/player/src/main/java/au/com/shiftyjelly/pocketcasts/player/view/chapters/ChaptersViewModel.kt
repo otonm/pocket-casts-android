@@ -7,44 +7,32 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.Chapter
 import au.com.shiftyjelly.pocketcasts.models.to.Chapters
-import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.di.IoDispatcher
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.GeneratedChapterSeeker
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.ChapterManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.GeneratedChaptersAvailability
-import au.com.shiftyjelly.pocketcasts.repositories.transcript.GeneratedChaptersResult
-import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 @HiltViewModel(assistedFactory = ChaptersViewModel.Factory::class)
 class ChaptersViewModel @AssistedInject constructor(
@@ -52,62 +40,11 @@ class ChaptersViewModel @AssistedInject constructor(
     private val chapterManager: ChapterManager,
     private val playbackManager: PlaybackManager,
     private val episodeManager: EpisodeManager,
-    private val settings: Settings,
-    private val generatedChapterSeeker: GeneratedChapterSeeker,
-    private val transcriptManager: TranscriptManager,
-    private val generatedChaptersAvailability: GeneratedChaptersAvailability,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val isTogglingChapters = MutableStateFlow(false)
 
-    private val generatedChaptersLoad = MutableStateFlow<GeneratedChaptersLoad?>(null)
-
-    init {
-        viewModelScope.launch(ioDispatcher) {
-            combine(
-                mode.hasGeneratedTranscriptFlow(),
-                generatedChaptersAvailability.isAllowedFlow,
-            ) { (episodeId, hasGeneratedTranscript), isEnabled ->
-                GeneratedChaptersLoad(episodeId, isEnabled, hasGeneratedTranscript)
-            }.collectLatest(::loadGeneratedChapters)
-        }
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun Mode.hasGeneratedTranscriptFlow() = episodeIdFlow()
-        .filter { it.isNotEmpty() }
-        .flatMapLatest { episodeId ->
-            episodeManager.findEpisodeByUuidFlow(episodeId)
-                .map { episode -> episodeId to ((episode as? PodcastEpisode)?.hasGeneratedTranscript == true) }
-                .distinctUntilChanged()
-        }
-
-    private suspend fun loadGeneratedChapters(load: GeneratedChaptersLoad) {
-        generatedChaptersLoad.value = load
-        if (!load.isEnabled) return
-        var result = transcriptManager.loadGeneratedChapters(load.episodeId)
-        for ((retry, retryDelay) in RETRY_DELAYS.withIndex()) {
-            if (result != GeneratedChaptersResult.Failed) break
-            if (retry == QUIET_RETRIES_START) {
-                generatedChaptersLoad.value = load.copy(isFinished = true)
-            }
-            delay(retryDelay)
-            result = transcriptManager.loadGeneratedChapters(load.episodeId)
-        }
-        if (result != GeneratedChaptersResult.Loaded || !awaitSavedChapters(load.episodeId)) {
-            generatedChaptersLoad.value = load.copy(isFinished = true)
-        }
-    }
-
-    private suspend fun awaitSavedChapters(episodeId: String) = withTimeoutOrNull(SAVED_CHAPTERS_TIMEOUT) {
-        chapterManager.observerChaptersForEpisode(episodeId).first { it.isNotEmpty() }
-    } != null
-
     val uiState = mode.uiStateFlow().stateIn(viewModelScope, SharingStarted.Lazily, UiState())
-
-    val resolvingChapterIndex = generatedChapterSeeker
-        .resolvingChapterIndex(playbackManager.playbackStateFlow.map { it.episodeUuid })
-        .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun Mode.uiStateFlow() = when (this) {
@@ -128,20 +65,9 @@ class ChaptersViewModel @AssistedInject constructor(
         playbackManager.playbackStateFlow,
         episodeManager.findEpisodeByUuidFlow(episodeId),
         chapterManager.observerChaptersForEpisode(episodeId),
-        generatedChaptersStatusFlow(episodeId),
         isTogglingChapters,
-        ::createUiState,
-    )
-
-    private fun generatedChaptersStatusFlow(episodeId: String) = combine(
-        settings.showGeneratedChapters.flow,
-        generatedChaptersLoad,
-    ) { isEnabled, load ->
-        when {
-            !isEnabled -> GeneratedChaptersStatus.NotEnabled
-            load?.episodeId == episodeId && load.isEnabled && load.isFinished -> GeneratedChaptersStatus.Loaded
-            else -> GeneratedChaptersStatus.Loading
-        }
+    ) { playbackState, episode, chapters, isToggling ->
+        createUiState(playbackState, episode, chapters, isToggling)
     }
 
     private var playChapterJob: Job? = null
@@ -182,26 +108,6 @@ class ChaptersViewModel @AssistedInject constructor(
         isTogglingChapters.value = enable
     }
 
-    fun turnOffGeneratedChapters() {
-        setShowGeneratedChapters(false)
-    }
-
-    fun turnOnGeneratedChapters() {
-        setShowGeneratedChapters(true)
-    }
-
-    fun undoTurnOffGeneratedChapters() {
-        setShowGeneratedChapters(true)
-    }
-
-    fun generateChapters() {
-        setShowGeneratedChapters(true)
-    }
-
-    private fun setShowGeneratedChapters(show: Boolean) {
-        settings.showGeneratedChapters.set(show, updateModifiedAt = true)
-    }
-
     fun selectChapter(select: Boolean, chapter: Chapter) {
         viewModelScope.launch(ioDispatcher) {
             val episodeId = when (mode) {
@@ -223,22 +129,14 @@ class ChaptersViewModel @AssistedInject constructor(
         playbackState: PlaybackState,
         episode: BaseEpisode,
         chapters: Chapters,
-        generatedChaptersStatus: GeneratedChaptersStatus,
         isToggling: Boolean,
-    ): UiState {
-        val isGeneratedChaptersEpisode = episode is PodcastEpisode && FeatureFlag.isEnabled(Feature.GENERATED_CHAPTERS)
-        return UiState(
-            episodeUuid = episode.uuid,
-            podcast = playbackState.podcast,
-            allChapters = chapters.toChapterStates(playbackPosition(playbackState, episode)),
-            hasGeneratedChapters = chapters.hasGeneratedChapters,
-            isTogglingChapters = isToggling,
-            showHeader = episode is PodcastEpisode,
-            isGeneratedChaptersOff = chapters.hasHiddenGeneratedChapters,
-            canGenerateChapters = isGeneratedChaptersEpisode,
-            generatedChaptersStatus = generatedChaptersStatus,
-        )
-    }
+    ): UiState = UiState(
+        episodeUuid = episode.uuid,
+        podcast = playbackState.podcast,
+        allChapters = chapters.toChapterStates(playbackPosition(playbackState, episode)),
+        isTogglingChapters = isToggling,
+        showHeader = episode is PodcastEpisode,
+    )
 
     private fun playbackPosition(playbackState: PlaybackState, episode: BaseEpisode) = when (mode) {
         is Mode.Episode -> if (playbackState.episodeUuid == mode.episodeId) {
@@ -264,50 +162,13 @@ class ChaptersViewModel @AssistedInject constructor(
         val episodeUuid: String? = null,
         val podcast: Podcast? = null,
         private val allChapters: List<ChapterState> = emptyList(),
-        val hasGeneratedChapters: Boolean = false,
         val isTogglingChapters: Boolean = false,
         val showHeader: Boolean = false,
-        val isGeneratedChaptersOff: Boolean = false,
-        val canGenerateChapters: Boolean = false,
-        val generatedChaptersStatus: GeneratedChaptersStatus = GeneratedChaptersStatus.NotEnabled,
     ) {
         val chaptersCount = allChapters.size
-        val emptyState get() = when {
-            chaptersCount > 0 -> null
-
-            isGeneratedChaptersOff -> EmptyState.GeneratedChaptersOff
-
-            !canGenerateChapters -> null
-
-            else -> when (generatedChaptersStatus) {
-                GeneratedChaptersStatus.NotEnabled -> EmptyState.NoChaptersYet
-                GeneratedChaptersStatus.Loading -> EmptyState.GeneratingChapters
-                GeneratedChaptersStatus.Loaded -> EmptyState.NoGeneratedChapters
-            }
-        }
-        val showChaptersTab get() = chaptersCount > 0 || emptyState != null
+        val showChaptersTab get() = chaptersCount > 0
         val chapters get() = if (isTogglingChapters) allChapters else allChapters.filter { it.chapter.selected }
     }
-
-    enum class GeneratedChaptersStatus {
-        NotEnabled,
-        Loading,
-        Loaded,
-    }
-
-    enum class EmptyState {
-        GeneratedChaptersOff,
-        NoChaptersYet,
-        GeneratingChapters,
-        NoGeneratedChapters,
-    }
-
-    private data class GeneratedChaptersLoad(
-        val episodeId: String,
-        val isEnabled: Boolean,
-        val hasGeneratedTranscript: Boolean,
-        val isFinished: Boolean = false,
-    )
 
     sealed interface ChapterState {
         val chapter: Chapter
@@ -325,11 +186,5 @@ class ChaptersViewModel @AssistedInject constructor(
     @AssistedFactory
     interface Factory {
         fun create(mode: Mode): ChaptersViewModel
-    }
-
-    private companion object {
-        val SAVED_CHAPTERS_TIMEOUT = 1.seconds
-        val RETRY_DELAYS = listOf(5.seconds, 10.seconds, 15.seconds, 40.seconds, 80.seconds)
-        const val QUIET_RETRIES_START = 3
     }
 }

@@ -24,10 +24,8 @@ import au.com.shiftyjelly.pocketcasts.player.view.chapters.ChaptersViewModel.Mod
 import au.com.shiftyjelly.pocketcasts.player.view.chapters.ChaptersViewModel.Mode.Player
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.extensions.requireParcelable
-import au.com.shiftyjelly.pocketcasts.views.fragments.BaseDialogFragment
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
 import au.com.shiftyjelly.pocketcasts.views.helper.UiUtil
-import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import kotlinx.coroutines.delay
@@ -55,7 +53,6 @@ class ChaptersFragment : BaseFragment() {
         savedInstanceState: Bundle?,
     ) = contentWithoutConsumedInsets {
         val state by viewModel.uiState.collectAsState()
-        val resolvingChapterIndex by viewModel.resolvingChapterIndex.collectAsState()
 
         AppThemeWithBackground(mode.themeType) {
             ChaptersTheme(state.podcast) {
@@ -65,20 +62,13 @@ class ChaptersFragment : BaseFragment() {
                     lazyListState = lazyListState,
                     chapters = state.chapters,
                     showHeader = state.showHeader,
-                    hasGeneratedChapters = state.hasGeneratedChapters,
                     totalChaptersCount = state.chaptersCount,
                     isTogglingChapters = state.isTogglingChapters,
                     showSubscriptionIcon = false,
                     onChapterClick = viewModel::playChapter,
                     onSkipChaptersClick = viewModel::enableToggling,
-                    onTurnOffGeneratedClick = ::turnOffGeneratedChapters,
-                    emptyState = state.emptyState,
-                    episodeUuid = state.episodeUuid,
-                    onTurnOnGeneratedClick = viewModel::turnOnGeneratedChapters,
-                    onGenerateClick = viewModel::generateChapters,
                     onSelectionChange = viewModel::selectChapter,
                     onUrlClick = ::openChapterUrl,
-                    resolvingChapterIndex = resolvingChapterIndex,
                     modifier = Modifier.nestedScroll(rememberNestedScrollInteropConnection()),
                 )
 
@@ -116,18 +106,6 @@ class ChaptersFragment : BaseFragment() {
 
     private fun showPlayer() {
         (parentFragment as? PlayerContainerFragment)?.openPlayer()
-    }
-
-    private fun turnOffGeneratedChapters() {
-        val viewModel = viewModel
-        viewModel.turnOffGeneratedChapters()
-        val snackBarView = when (val parent = parentFragment) {
-            is BaseDialogFragment -> parent.snackBarView()
-            else -> parent?.view
-        } ?: return
-        Snackbar.make(snackBarView, getString(LR.string.chapters_generated_turned_off), Snackbar.LENGTH_LONG)
-            .setAction(LR.string.chapters_generated_undo) { viewModel.undoTurnOffGeneratedChapters() }
-            .show()
     }
 
     private val ChaptersViewModel.Mode.themeType get() = when (this) {
