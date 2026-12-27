@@ -59,6 +59,10 @@ Poll: `sudo docker exec pc-build-main sh -c 'tail -3 /tmp/<name>.log; grep "EXIT
 
 - NEVER run two gradle builds concurrently against `/stagea` (cache corruption).
 - Root-owned build dirs (from container runs) need `sudo rm -rf` on the host.
+- KSP2 incremental snapshots corrupt on this host whenever sources are edited
+  between builds ("Number of loaded files in snapshots differs"), even after a
+  transforms wipe. Iterative gates use `-Pksp.incremental=false` plus deleting the
+  touched modules' `build/` dirs; the final Task 8 gate uses the same flag.
 - The container has the Android SDK at `/opt/android-sdk` (build-tools 36/37,
   platform 37.1) and network access, but **no NDK, cmake, or ninja yet** —
   Task 1 provisions them via sdkmanager.

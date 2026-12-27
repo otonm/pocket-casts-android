@@ -1,0 +1,238 @@
+#include <android/log.h>
+#include <jni.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "whisper.h"
+
+#define LOG_TAG "whisper_jni"
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+namespace {
+
+constexpr int kExpectedSampleRate = 16000;
+constexpr int kExpectedChannels = 1;
+constexpr int kExpectedBits = 16;
+
+// Minimal RIFF/WAVE reader for the 16 kHz mono PCM s16le files the Kotlin
+// AudioPcmExtractor writes. Strict on purpose: the writer is ours, so anything
+// else means a bug upstream rather than a file to be lenient about.
+bool readWavSamples(const char *path, std::vector<float> &out) {
+    std::FILE *file = std::fopen(path, "rb");
+    if (file == nullptr) {
+        LOGE("cannot open wav: %s", path);
+        return false;
+    }
+
+    auto readU32 = [&file](uint32_t &value) {
+        unsigned char bytes[4];
+        if (std::fread(bytes, 1, 4, file) != 4) {
+            return false;
+        }
+        value = static_cast<uint32_t>(bytes[0]) | (static_cast<uint32_t>(bytes[1]) << 8) |
+                (static_cast<uint32_t>(bytes[2]) << 16) | (static_cast<uint32_t>(bytes[3]) << 24);
+        return true;
+    };
+    auto readFourCc = [&file](char out[5]) {
+        if (std::fread(out, 1, 4, file) != 4) {
+            return false;
+        }
+        out[4] = '\0';
+        return true;
+    };
+
+    char riff[5];
+    uint32_t riffSize;
+    char wave[5];
+    if (!readFourCc(riff) || std::strcmp(riff, "RIFF") != 0 || !readU32(riffSize) ||
+        !readFourCc(wave) || std::strcmp(wave, "WAVE") != 0) {
+        std::fclose(file);
+        LOGE("not a RIFF/WAVE file: %s", path);
+        return false;
+    }
+
+    bool haveFormat = false;
+    bool haveData = false;
+    uint16_t audioFormat = 0;
+    uint16_t channels = 0;
+    uint32_t sampleRate = 0;
+    uint16_t bitsPerSample = 0;
+
+    while (!haveData) {
+        char id[5];
+        uint32_t size;
+        if (!readFourCc(id) || !readU32(size)) {
+            break;
+        }
+        if (std::strcmp(id, "fmt ") == 0) {
+            if (size < 16) {
+                std::fclose(file);
+                return false;
+            }
+            uint8_t fmt[16];
+            if (std::fread(fmt, 1, 16, file) != 16) {
+                std::fclose(file);
+                return false;
+            }
+            audioFormat = static_cast<uint16_t>(fmt[0] | (fmt[1] << 8));
+            channels = static_cast<uint16_t>(fmt[2] | (fmt[3] << 8));
+            sampleRate = static_cast<uint32_t>(fmt[4]) | (static_cast<uint32_t>(fmt[5]) << 8) |
+                         (static_cast<uint32_t>(fmt[6]) << 16) | (static_cast<uint32_t>(fmt[7]) << 24);
+            bitsPerSample = static_cast<uint16_t>(fmt[14] | (fmt[15] << 8));
+            haveFormat = true;
+            if (size > 16) {
+                std::fseek(file, static_cast<long>(size - 16), SEEK_CUR);
+            }
+        } else if (std::strcmp(id, "data") == 0) {
+            if (!haveFormat || audioFormat != 1 || channels != kExpectedChannels ||
+                sampleRate != kExpectedSampleRate || bitsPerSample != kExpectedBits) {
+                LOGE("unexpected wav format: fmt=%u channels=%u rate=%u bits=%u (want pcm/1/%d/16)",
+                     static_cast<unsigned>(audioFormat), static_cast<unsigned>(channels), sampleRate,
+                     static_cast<unsigned>(bitsPerSample), kExpectedSampleRate);
+                std::fclose(file);
+                return false;
+            }
+            const size_t sampleCount = size / 2;
+            std::vector<int16_t> pcm(sampleCount);
+            const size_t read = std::fread(pcm.data(), 2, sampleCount, file);
+            out.reserve(read);
+            for (size_t i = 0; i < read; i++) {
+                out.push_back(static_cast<float>(pcm[i]) / 32768.0f);
+            }
+            haveData = true;
+            if (size % 2 != 0) {
+                std::fseek(file, 1, SEEK_CUR);
+            }
+        } else {
+            std::fseek(file, static_cast<long>(size + (size % 2)), SEEK_CUR);
+        }
+    }
+
+    std::fclose(file);
+    return haveData && !out.empty();
+}
+
+// Appends segment text to `out` with all whitespace compacted to single spaces
+// and trimmed, so the TSV output stays one row per segment.
+void appendCompactText(const char *text, std::string &out) {
+    if (text == nullptr) {
+        return;
+    }
+    bool lastWasSpace = true; // starts true so leading whitespace is skipped
+    for (const char *p = text; *p != '\0'; p++) {
+        const char c = *p;
+        const bool isSpace = c == ' ' || c == '\t' || c == '\n' || c == '\r';
+        if (isSpace) {
+            if (!lastWasSpace) {
+                out.push_back(' ');
+                lastWasSpace = true;
+            }
+        } else {
+            out.push_back(c);
+            lastWasSpace = false;
+        }
+    }
+    if (!out.empty() && out.back() == ' ') {
+        out.pop_back();
+    }
+}
+
+int transcribeThreadCount() {
+    const unsigned hardware = std::thread::hardware_concurrency();
+    const int threads = hardware > 0 ? static_cast<int>(hardware) / 2 : 1;
+    return threads < 1 ? 1 : threads;
+}
+
+} // namespace
+
+extern "C" {
+
+JNIEXPORT jlong JNICALL
+Java_com_pocketcasts_whisper_WhisperNative_nativeLoadModel(JNIEnv *env, jclass, jstring modelPath) {
+    const char *path = env->GetStringUTFChars(modelPath, nullptr);
+    whisper_context_params params = whisper_context_default_params();
+    params.use_gpu = false;
+    whisper_context *ctx = whisper_init_from_file_with_params(path, params);
+    if (ctx == nullptr) {
+        LOGE("failed to load whisper model: %s", path);
+    }
+    env->ReleaseStringUTFChars(modelPath, path);
+    return ctx == nullptr ? 0 : static_cast<jlong>(reinterpret_cast<intptr_t>(ctx));
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass, jlong handle, jstring wavPath,
+                                                            jstring language) {
+    auto *ctx = reinterpret_cast<whisper_context *>(static_cast<intptr_t>(handle));
+    if (ctx == nullptr) {
+        return env->NewStringUTF("");
+    }
+
+    const char *wav = env->GetStringUTFChars(wavPath, nullptr);
+    std::vector<float> samples;
+    const bool wavOk = readWavSamples(wav, samples);
+    env->ReleaseStringUTFChars(wavPath, wav);
+    if (!wavOk) {
+        return env->NewStringUTF("");
+    }
+
+    // nullptr language makes whisper.cpp auto-detect.
+    const char *lang = language == nullptr ? nullptr : env->GetStringUTFChars(language, nullptr);
+    whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+    params.n_threads = transcribeThreadCount();
+    params.language = lang;
+    params.print_progress = false;
+    params.print_realtime = false;
+    params.print_timestamps = false;
+    params.translate = false;
+
+    const int result = whisper_full(ctx, params, samples.data(), static_cast<int>(samples.size()));
+    if (lang != nullptr) {
+        env->ReleaseStringUTFChars(language, lang);
+    }
+    if (result != 0) {
+        LOGE("whisper_full failed with result %d", result);
+        return env->NewStringUTF("");
+    }
+
+    std::string tsv;
+    const int segmentCount = whisper_full_n_segments(ctx);
+    tsv.reserve(static_cast<size_t>(segmentCount) * 64);
+    for (int i = 0; i < segmentCount; i++) {
+        const int64_t startMs = whisper_full_get_segment_t0(ctx, i);
+        const int64_t endMs = whisper_full_get_segment_t1(ctx, i);
+        tsv += std::to_string(startMs);
+        tsv += '\t';
+        tsv += std::to_string(endMs);
+        tsv += '\t';
+        appendCompactText(whisper_full_get_segment_text(ctx, i), tsv);
+        tsv += '\n';
+    }
+    // shortcut: NewStringUTF expects modified UTF-8; supplementary-plane characters
+    // (rare emoji) would come back mangled. Upgrade to NewStringUtf if transcripts ever need them.
+    return env->NewStringUTF(tsv.c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_pocketcasts_whisper_WhisperNative_nativeGetDetectedLanguage(JNIEnv *env, jclass, jlong handle) {
+    auto *ctx = reinterpret_cast<whisper_context *>(static_cast<intptr_t>(handle));
+    if (ctx == nullptr) {
+        return env->NewStringUTF("");
+    }
+    return env->NewStringUTF(whisper_lang_str(whisper_full_lang_id(ctx)));
+}
+
+JNIEXPORT void JNICALL
+Java_com_pocketcasts_whisper_WhisperNative_nativeReleaseModel(JNIEnv *, jclass, jlong handle) {
+    auto *ctx = reinterpret_cast<whisper_context *>(static_cast<intptr_t>(handle));
+    if (ctx != nullptr) {
+        whisper_free(ctx);
+    }
+}
+
+} // extern "C"
