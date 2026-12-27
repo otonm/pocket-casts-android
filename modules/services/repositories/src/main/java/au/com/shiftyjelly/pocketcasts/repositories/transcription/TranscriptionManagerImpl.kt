@@ -18,17 +18,18 @@ class TranscriptionManagerImpl @Inject constructor(
         TranscribeEpisodeWorker.enqueue(context, episodeUuid)
     }
 
-    override fun observeStatus(episodeUuid: String): Flow<TranscriptionStatus> =
-        WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWorkFlow(TranscribeEpisodeWorker.episodeTag(episodeUuid))
-            .map(::mapToStatus)
+    override fun observeStatus(episodeUuid: String): Flow<TranscriptionStatus> = WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWorkFlow(TranscribeEpisodeWorker.episodeTag(episodeUuid))
+        .map(::mapToStatus)
 }
 
 private fun mapToStatus(infos: List<WorkInfo>): TranscriptionStatus {
     val info = infos.firstOrNull() ?: return TranscriptionStatus.Idle
     return when (info.state) {
         WorkInfo.State.SUCCEEDED -> TranscriptionStatus.Completed
+
         WorkInfo.State.FAILED -> TranscriptionStatus.Failed(info.outputData.getString(TranscribeEpisodeWorker.KEY_ERROR))
+
         WorkInfo.State.RUNNING -> TranscriptionStatus.InProgress(
             phase = if (info.progress.getInt(TranscribeEpisodeWorker.KEY_PHASE, TranscribeEpisodeWorker.PHASE_TRANSCRIBING) ==
                 TranscribeEpisodeWorker.PHASE_MODEL_DOWNLOAD
@@ -39,6 +40,7 @@ private fun mapToStatus(infos: List<WorkInfo>): TranscriptionStatus {
             },
             progressPercent = info.progress.getInt(TranscribeEpisodeWorker.KEY_PROGRESS, -1),
         )
+
         // QUEUED and BLOCKED (e.g. waiting for Wi-Fi) both mean "nothing happening yet".
         else -> TranscriptionStatus.Idle
     }

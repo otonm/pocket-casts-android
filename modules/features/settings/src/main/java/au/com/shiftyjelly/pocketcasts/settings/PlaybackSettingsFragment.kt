@@ -45,7 +45,6 @@ import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.images.R
 import au.com.shiftyjelly.pocketcasts.models.to.PodcastGrouping
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.repositories.podcast.GeneratedChaptersAvailability
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.settings.notification.MediaActionsFragment
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
@@ -70,8 +69,6 @@ class PlaybackSettingsFragment : BaseFragment() {
     @Inject lateinit var settings: Settings
 
     @Inject lateinit var podcastManager: PodcastManager
-
-    @Inject lateinit var generatedChaptersAvailability: GeneratedChaptersAvailability
 
     @Inject @ApplicationScope
     lateinit var applicationScope: CoroutineScope
@@ -234,19 +231,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                             )
                         }
 
-                        SettingsItems.SETTINGS_GENERATED_CHAPTERS -> {
-                            val isGeneratedChaptersAvailable by generatedChaptersAvailability.isAvailableFlow
-                                .collectAsStateWithLifecycle(initialValue = generatedChaptersAvailability.isAvailable())
-                            if (isGeneratedChaptersAvailable) {
-                                GeneratedChapters(
-                                    saved = settings.showGeneratedChapters.flow.collectAsState().value,
-                                    onSave = { isGeneratedChaptersEnabled ->
-                                        settings.showGeneratedChapters.set(isGeneratedChaptersEnabled, updateModifiedAt = true)
-                                    },
-                                )
-                            }
-                        }
-
                         SettingsItems.SETTINGS_INTELLIGENT_PLAYBACK -> {
                             IntelligentPlaybackResumption(
                                 saved = settings.intelligentPlaybackResumption.flow.collectAsState().value,
@@ -290,20 +274,6 @@ class PlaybackSettingsFragment : BaseFragment() {
                                     settings.audioOnly.set(isAudioOnlyEnabled, updateModifiedAt = true)
                                 },
                             )
-                        }
-
-                        SettingsItems.SETTINGS_HEADER_CHAPTERS -> {
-                            val isGeneratedChaptersAvailable by generatedChaptersAvailability.isAvailableFlow
-                                .collectAsStateWithLifecycle(initialValue = generatedChaptersAvailability.isAvailable())
-                            if (isGeneratedChaptersAvailable) {
-                                Column {
-                                    Spacer(modifier = Modifier.height(SettingsSection.verticalPadding))
-                                    SettingSectionHeader(
-                                        text = stringResource(LR.string.chapters),
-                                        indent = false,
-                                    )
-                                }
-                            }
                         }
 
                         SettingsItems.SETTINGS_HEADER_SLEEP_TIMER -> {
@@ -526,15 +496,6 @@ class PlaybackSettingsFragment : BaseFragment() {
     )
 
     @Composable
-    private fun GeneratedChapters(saved: Boolean, onSave: (Boolean) -> Unit) = SettingRow(
-        primaryText = stringResource(LR.string.settings_generated_chapters),
-        secondaryText = stringResource(LR.string.settings_generated_chapters_summary),
-        toggle = SettingRowToggle.Switch(checked = saved),
-        modifier = Modifier.toggleable(value = saved, role = Role.Switch) { onSave(!saved) },
-        indent = false,
-    )
-
-    @Composable
     private fun WhatsNewUnreadDot(saved: Boolean, onSave: (Boolean) -> Unit) = SettingRow(
         primaryText = stringResource(LR.string.settings_general_whats_new_unread_dot),
         secondaryText = stringResource(LR.string.settings_general_whats_new_unread_dot_summary),
@@ -656,8 +617,6 @@ private enum class SettingsItems {
     SETTINGS_ADJUST_REMAINING_TIME,
     SETTINGS_GENERAL_AUTOPLAY,
     SETTINGS_AUDIO_ONLY,
-    SETTINGS_HEADER_CHAPTERS,
-    SETTINGS_GENERATED_CHAPTERS,
     SETTINGS_HEADER_SLEEP_TIMER,
     SETTINGS_SLEEP_TIMER_RESTART,
     SETTINGS_SLEEP_TIMER_SHAKE,

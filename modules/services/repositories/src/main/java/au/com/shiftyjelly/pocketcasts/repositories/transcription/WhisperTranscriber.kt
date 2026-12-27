@@ -74,19 +74,18 @@ class WhisperTranscriber @Inject constructor(
     }
 
     companion object {
-        internal fun parseSegments(result: String): List<TranscriptSegment> =
-            result.lineSequence()
-                .filter { it.isNotBlank() }
-                .map { line ->
-                    val parts = line.split('\t')
-                    require(parts.size == 3) { "Malformed Whisper segment row" }
-                    TranscriptSegment(
-                        startMs = parts[0].toLong(),
-                        endMs = parts[1].toLong(),
-                        text = parts[2],
-                    )
-                }
-                .toList()
+        internal fun parseSegments(result: String): List<TranscriptSegment> = result.lineSequence()
+            .filter { it.isNotBlank() }
+            .map { line ->
+                val parts = line.split('\t')
+                require(parts.size == 3) { "Malformed Whisper segment row" }
+                TranscriptSegment(
+                    startMs = parts[0].toLong(),
+                    endMs = parts[1].toLong(),
+                    text = parts[2],
+                )
+            }
+            .toList()
     }
 }
 

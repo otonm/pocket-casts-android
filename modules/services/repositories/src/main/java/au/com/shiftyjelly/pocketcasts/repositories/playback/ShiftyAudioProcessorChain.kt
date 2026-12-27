@@ -14,7 +14,6 @@ import timber.log.Timber
 @OptIn(UnstableApi::class)
 class ShiftyAudioProcessorChain(
     private val customAudio: ShiftyCustomAudio,
-    fingerprintTapProcessor: AudioProcessor? = null,
     audioLevelMeter: AudioProcessor? = null,
 ) : AudioProcessorChain {
     private val lowProcessor = ShiftyTrimSilenceProcessor(
@@ -39,9 +38,7 @@ class ShiftyAudioProcessorChain(
     private val sonicAudioProcessor = SonicAudioProcessor()
 
     private val trimProcessors = arrayOf(lowProcessor, mediumProcessor, highProcessor)
-    private val audioProcessors = listOfNotNull<AudioProcessor>(fingerprintTapProcessor).toTypedArray() +
-        trimProcessors +
-        listOfNotNull(sonicAudioProcessor, audioLevelMeter).toTypedArray()
+    private val audioProcessors = (listOf<AudioProcessor>(*trimProcessors) + listOfNotNull(sonicAudioProcessor, audioLevelMeter)).toTypedArray()
     private var trimMode = TrimMode.OFF
     override fun getAudioProcessors(): Array<AudioProcessor> {
         return audioProcessors

@@ -32,8 +32,7 @@ internal class LinearResampler(private val sourceSampleRate: Int) {
         carryPos = pos - count
     }
 
-    private fun toS16(value: Float): Short =
-        (value.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+    private fun toS16(value: Float): Short = (value.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
 
     companion object {
         const val TARGET_SAMPLE_RATE = 16000

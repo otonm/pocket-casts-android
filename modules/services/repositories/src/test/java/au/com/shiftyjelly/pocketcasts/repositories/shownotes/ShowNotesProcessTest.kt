@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.shownotes
 
 import au.com.shiftyjelly.pocketcasts.models.db.dao.TranscriptDao
-import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.ChapterOrigin
 import au.com.shiftyjelly.pocketcasts.models.to.DbChapter
@@ -16,12 +15,11 @@ import au.com.shiftyjelly.pocketcasts.servers.podcast.ShowNotesPodcast
 import au.com.shiftyjelly.pocketcasts.servers.podcast.ShowNotesResponse
 import au.com.shiftyjelly.pocketcasts.servers.podcast.ShowNotesTranscript
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
@@ -45,7 +43,6 @@ class ShowNotesProcessTest {
         chapterManager = chapterManager,
         transcriptDao = transcriptDao,
         service = service,
-        showNotesBaseUrl = "https://test.com".toHttpUrl(),
     )
 
     @Test
@@ -494,13 +491,6 @@ class ShowNotesProcessTest {
                 ),
             ),
         )
-        whenever { episodeManager.findEpisodeByUuid("episode-id") } doReturn PodcastEpisode(
-            uuid = "episode-id",
-            podcastUuid = "podcast-id",
-            hasGeneratedTranscript = true,
-            publishedDate = Date(),
-        )
-
         processor.process(
             podcastUuid = "podcast-id",
             episodeUuid = "episode-id",
@@ -522,14 +512,8 @@ class ShowNotesProcessTest {
                 language = "Language 2",
                 isGenerated = false,
             ),
-            Transcript(
-                episodeUuid = "episode-id",
-                url = "https://test.com/generated_transcripts/podcast-id/episode-id.vtt",
-                type = "text/vtt",
-                isGenerated = true,
-            ),
         )
-        verify(transcriptDao).replaceAll(expected1)
+        verify(transcriptDao).replacePublisherTranscripts(expected1)
     }
 
     @Test
@@ -560,7 +544,7 @@ class ShowNotesProcessTest {
         )
 
         val expected2 = emptyList<Transcript>()
-        verify(transcriptDao).replaceAll(expected2)
+        verify(transcriptDao).replacePublisherTranscripts(expected2)
     }
 
     @Test
@@ -583,8 +567,7 @@ class ShowNotesProcessTest {
             showNotes = showNotes,
         )
 
-        val expected2 = emptyList<Transcript>()
-        verify(transcriptDao).replaceAll(expected2)
+        verifyNoInteractions(transcriptDao)
     }
 
     @Test

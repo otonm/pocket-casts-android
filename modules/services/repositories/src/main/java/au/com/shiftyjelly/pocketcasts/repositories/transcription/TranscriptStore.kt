@@ -86,8 +86,7 @@ class TranscriptStoreImpl @Inject constructor(
         localFile(episodeUuid).delete()
     }
 
-    private fun localFile(episodeUuid: String): File =
-        File(context.filesDir, "transcripts/$episodeUuid${TranscriptStore.FILE_SUFFIX}")
+    private fun localFile(episodeUuid: String): File = File(context.filesDir, "transcripts/$episodeUuid${TranscriptStore.FILE_SUFFIX}")
 
     private fun localFileForUrl(url: String): File {
         val episodeUuid = url

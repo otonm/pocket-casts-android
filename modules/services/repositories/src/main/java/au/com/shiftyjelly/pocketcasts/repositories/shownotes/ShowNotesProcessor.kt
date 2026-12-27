@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.shownotes
 
 import au.com.shiftyjelly.pocketcasts.models.db.dao.TranscriptDao
-import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.ChapterOrigin
 import au.com.shiftyjelly.pocketcasts.models.to.DbChapter
@@ -17,7 +16,6 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.coroutineScope
-import okhttp3.HttpUrl
 import timber.log.Timber
 
 class ShowNotesProcessor @AssistedInject constructor(
@@ -25,11 +23,10 @@ class ShowNotesProcessor @AssistedInject constructor(
     private val chapterManager: ChapterManager,
     private val transcriptDao: TranscriptDao,
     private val service: PodcastCacheService,
-    @Assisted private val showNotesBaseUrl: HttpUrl,
 ) {
     @AssistedFactory
     interface Factory {
-        fun create(showNotesBaseUrl: HttpUrl): ShowNotesProcessor
+        fun create(): ShowNotesProcessor
     }
 
     suspend fun process(
@@ -102,15 +99,14 @@ class ShowNotesProcessor @AssistedInject constructor(
         episodeUuid: String,
         showNotes: ShowNotesResponse,
     ) {
-        val episode = episodeManager.findEpisodeByUuid(episodeUuid) as? PodcastEpisode
         val transcripts = showNotes.findTranscripts(
             podcastUuid = podcastUuid,
             episodeUuid = episodeUuid,
-            hasGeneratedTranscript = episode?.hasGeneratedTranscript == true,
-            showNotesBaseUrl = showNotesBaseUrl,
         )
         if (transcripts != null) {
-            transcriptDao.replaceAll(transcripts)
+            // Publisher transcripts replace publisher rows; locally transcribed (Whisper)
+            // rows with local:// URLs survive so re-processing show notes never wipes them.
+            transcriptDao.replacePublisherTranscripts(transcripts)
         }
     }
 
@@ -133,45 +129,19 @@ class ShowNotesProcessor @AssistedInject constructor(
 internal fun ShowNotesResponse.findTranscripts(
     podcastUuid: String,
     episodeUuid: String,
-    hasGeneratedTranscript: Boolean,
-    showNotesBaseUrl: HttpUrl,
 ): List<Transcript>? {
     val episode = podcast?.episodes?.firstOrNull { it.uuid == episodeUuid } ?: return null
-    return buildList {
-        addAll(episode.transcripts?.mapNotNull { it.toTranscript(episodeUuid, isGenerated = false) }.orEmpty())
-        if (hasGeneratedTranscript) {
-            add(
-                Transcript(
-                    episodeUuid = episodeUuid,
-                    url = generatedTranscriptUrl(showNotesBaseUrl, podcastUuid, episodeUuid),
-                    type = "text/vtt",
-                    isGenerated = true,
-                ),
-            )
-        }
-    }
+    return episode.transcripts?.mapNotNull { it.toTranscript(episodeUuid) }
 }
-
-internal fun generatedTranscriptUrl(
-    showNotesBaseUrl: HttpUrl,
-    podcastUuid: String,
-    episodeUuid: String,
-) = showNotesBaseUrl.newBuilder()
-    .addPathSegment("generated_transcripts")
-    .addPathSegment(podcastUuid)
-    .addPathSegment("$episodeUuid.vtt")
-    .build()
-    .toString()
 
 private fun ShowNotesTranscript.toTranscript(
     episodeUuid: String,
-    isGenerated: Boolean,
 ) = if (url != null && type != null) {
     Transcript(
         episodeUuid = episodeUuid,
         url = requireNotNull(url),
         type = requireNotNull(type),
-        isGenerated = isGenerated,
+        isGenerated = false,
         language = language,
     )
 } else {

@@ -115,13 +115,12 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         }
     }
 
-    private fun buildNotification(text: String): Notification =
-        notificationHelper.transcriptionChannelBuilder()
-            .setSmallIcon(IR.drawable.notification)
-            .setContentTitle(context.getString(LR.string.notification_transcription_title))
-            .setContentText(text)
-            .setOngoing(true)
-            .build()
+    private fun buildNotification(text: String): Notification = notificationHelper.transcriptionChannelBuilder()
+        .setSmallIcon(IR.drawable.notification)
+        .setContentTitle(context.getString(LR.string.notification_transcription_title))
+        .setContentText(text)
+        .setOngoing(true)
+        .build()
 
     companion object {
         internal const val WORKER_TAG = "TranscribeEpisodeTask"

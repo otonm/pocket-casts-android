@@ -16,10 +16,6 @@ interface TranscriptManager {
         episodeUuid: String,
     ): Transcript.Text?
 
-    suspend fun loadGeneratedChapters(
-        episodeUuid: String,
-    ): GeneratedChaptersResult
-
     fun resetInvalidTranscripts(
         episodeUuid: String,
     )

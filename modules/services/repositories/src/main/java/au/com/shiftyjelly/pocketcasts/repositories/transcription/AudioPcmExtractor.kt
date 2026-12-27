@@ -114,6 +114,7 @@ class AudioPcmExtractor @Inject constructor() {
                         isFloatOutput = encoding == AudioFormat.ENCODING_PCM_FLOAT
                         resampler = LinearResampler(sampleRate)
                     }
+
                     outputIndex >= 0 -> {
                         val outputBuffer = codec.getOutputBuffer(outputIndex)!!
                         val isCodecConfig = bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
@@ -144,6 +145,7 @@ class AudioPcmExtractor @Inject constructor() {
                         }
                         tryAgainCount = 0
                     }
+
                     else -> {
                         // INFO_TRY_AGAIN_LATER
                         if (eosQueued && ++tryAgainCount >= MAX_TRY_AGAIN_AFTER_EOS) {
@@ -171,8 +173,7 @@ class AudioPcmExtractor @Inject constructor() {
         }
     }
 
-    private fun MediaFormat.getIntOr(key: String, default: Int): Int =
-        if (containsKey(key)) getInteger(key) else default
+    private fun MediaFormat.getIntOr(key: String, default: Int): Int = if (containsKey(key)) getInteger(key) else default
 
     private fun patchWavHeader(output: RandomAccessFile, pcmBytes: Long) {
         val riffSize = (36 + pcmBytes).toInt()

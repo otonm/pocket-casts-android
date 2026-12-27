@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.player.view.chapters
 
 import android.os.Build
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,83 +24,13 @@ fun ChaptersPage(
     lazyListState: LazyListState,
     chapters: List<ChaptersViewModel.ChapterState>,
     showHeader: Boolean,
-    hasGeneratedChapters: Boolean,
     totalChaptersCount: Int,
     onSelectionChange: (Boolean, Chapter) -> Unit,
     onChapterClick: (Chapter) -> Unit,
     onUrlClick: (Chapter) -> Unit,
     onSkipChaptersClick: (Boolean) -> Unit,
-    onTurnOffGeneratedClick: () -> Unit,
-    emptyState: ChaptersViewModel.EmptyState?,
-    episodeUuid: String?,
-    onTurnOnGeneratedClick: () -> Unit,
-    onGenerateClick: () -> Unit,
     isTogglingChapters: Boolean,
     showSubscriptionIcon: Boolean,
-    modifier: Modifier = Modifier,
-    resolvingChapterIndex: Int? = null,
-) {
-    Crossfade(
-        targetState = emptyState,
-        label = "chaptersContent",
-    ) { state ->
-        when (state) {
-            ChaptersViewModel.EmptyState.GeneratedChaptersOff -> ChaptersOffState(
-                onTurnOnClick = onTurnOnGeneratedClick,
-                modifier = modifier,
-            )
-
-            ChaptersViewModel.EmptyState.NoChaptersYet -> ChaptersNoChaptersYet(
-                onGenerateClick = onGenerateClick,
-                modifier = modifier,
-            )
-
-            ChaptersViewModel.EmptyState.GeneratingChapters -> ChaptersGenerating(
-                episodeUuid = episodeUuid,
-                onTurnOffGeneratedClick = onTurnOffGeneratedClick,
-                modifier = modifier,
-            )
-
-            ChaptersViewModel.EmptyState.NoGeneratedChapters -> ChaptersNoGeneratedChapters(
-                modifier = modifier,
-            )
-
-            null -> ChaptersList(
-                lazyListState = lazyListState,
-                chapters = chapters,
-                showHeader = showHeader,
-                hasGeneratedChapters = hasGeneratedChapters,
-                totalChaptersCount = totalChaptersCount,
-                onSelectionChange = onSelectionChange,
-                onChapterClick = onChapterClick,
-                onUrlClick = onUrlClick,
-                onSkipChaptersClick = onSkipChaptersClick,
-                onTurnOffGeneratedClick = onTurnOffGeneratedClick,
-                isTogglingChapters = isTogglingChapters,
-                showSubscriptionIcon = showSubscriptionIcon,
-                resolvingChapterIndex = resolvingChapterIndex,
-                modifier = modifier,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ChaptersList(
-    lazyListState: LazyListState,
-    chapters: List<ChaptersViewModel.ChapterState>,
-    showHeader: Boolean,
-    hasGeneratedChapters: Boolean,
-    totalChaptersCount: Int,
-    onSelectionChange: (Boolean, Chapter) -> Unit,
-    onChapterClick: (Chapter) -> Unit,
-    onUrlClick: (Chapter) -> Unit,
-    onSkipChaptersClick: (Boolean) -> Unit,
-    onTurnOffGeneratedClick: () -> Unit,
-    isTogglingChapters: Boolean,
-    showSubscriptionIcon: Boolean,
-    resolvingChapterIndex: Int?,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -125,8 +54,6 @@ private fun ChaptersList(
                     onSkipChaptersClick = onSkipChaptersClick,
                     isTogglingChapters = isTogglingChapters,
                     showSubscriptionIcon = showSubscriptionIcon,
-                    isGenerated = hasGeneratedChapters,
-                    onTurnOffGeneratedClick = onTurnOffGeneratedClick,
                 )
             }
         }
@@ -138,7 +65,6 @@ private fun ChaptersList(
                 onSelectionChange = onSelectionChange,
                 onClick = { onChapterClick(state.chapter) },
                 onUrlClick = { onUrlClick(state.chapter) },
-                isResolving = state.chapter.index == resolvingChapterIndex,
                 modifier = Modifier.animateItem(),
             )
             if (index < chapters.lastIndex) {

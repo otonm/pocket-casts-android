@@ -23,8 +23,6 @@ import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.task.UpdateShowNotesTask
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscribeEpisodeWorker
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintMappingCache
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintReferenceRetriever
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
 import au.com.shiftyjelly.pocketcasts.utils.FileUtil
 import au.com.shiftyjelly.pocketcasts.utils.Network
@@ -257,12 +255,7 @@ private class DownloadQueueController(
             val deletedEpisodes = episodes.mapNotNull { (_, episode) ->
                 val deletedEpisode = runCatching {
                     val isFileDeleted = episode.downloadedFilePath?.let { filePath ->
-                        val deleted = File(filePath).delete()
-                        if (deleted) {
-                            File(FingerprintMappingCache.mappingPath(filePath)).delete()
-                            File(FingerprintReferenceRetriever.referencePath(filePath)).delete()
-                        }
-                        deleted
+                        File(filePath).delete()
                     } == true
                     if (isFileDeleted) episode else null
                 }
@@ -391,6 +384,7 @@ private class DownloadQueueController(
                     TranscribeEpisodeWorker.enqueue(context, episode.uuid, constraints)
                 }
             }
+
             is UserEpisode -> Unit
         }
     }

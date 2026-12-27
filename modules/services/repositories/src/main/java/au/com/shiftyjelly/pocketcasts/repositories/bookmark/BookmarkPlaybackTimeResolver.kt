@@ -1,28 +1,17 @@
 package au.com.shiftyjelly.pocketcasts.repositories.bookmark
 
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
-import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.seconds
 
-class BookmarkPlaybackTimeResolver @Inject constructor(
-    private val fingerprintTimingManager: FingerprintTimingManager,
-) {
+/**
+ * Maps a bookmark's reference time onto a playback time. Generated (Whisper)
+ * transcript timestamps are playback positions, so the mapping is the identity;
+ * bookmarks without a reference time fall back to their stored playback time.
+ */
+class BookmarkPlaybackTimeResolver @Inject constructor() {
     suspend fun playbackTimeMs(
         episode: BaseEpisode,
         referenceTimeSecs: Int?,
         fallbackTimeSecs: Int,
-    ): Int {
-        val fallbackMs = fallbackTimeSecs * 1000
-        if (referenceTimeSecs == null || !FeatureFlag.isEnabled(Feature.SYNCED_TRANSCRIPTS)) {
-            return fallbackMs
-        }
-        return when (val result = fingerprintTimingManager.resolvePlaybackTime(episode, referenceTimeSecs.seconds)) {
-            is ChapterSeekResult.Resolved -> result.playbackTime.inWholeMilliseconds.toInt()
-            is ChapterSeekResult.Unresolved -> fallbackMs
-        }
-    }
+    ): Int = referenceTimeSecs?.times(1000) ?: fallbackTimeSecs * 1000
 }

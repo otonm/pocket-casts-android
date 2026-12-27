@@ -1,7 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.transcripts
 
-import app.cash.turbine.test
 import android.content.Context
+import app.cash.turbine.test
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
@@ -11,7 +11,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
-import au.com.shiftyjelly.pocketcasts.repositories.transcript.GeneratedChaptersResult
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
@@ -568,8 +567,6 @@ private class TestTranscriptManager : TranscriptManager {
     override fun resetInvalidTranscripts(episodeUuid: String) {
         shouldLoadTranscripts = true
     }
-
-    override suspend fun loadGeneratedChapters(episodeUuid: String) = GeneratedChaptersResult.Unavailable
 }
 
 private class TestTranscriptionManager : TranscriptionManager {
