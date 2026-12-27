@@ -13,17 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -34,8 +31,8 @@ import au.com.shiftyjelly.pocketcasts.compose.loading.LoadingView
 import au.com.shiftyjelly.pocketcasts.deeplink.ChangeBookmarkTitleDeepLink
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
 import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptMessage
 import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptState
 import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptViewModel
@@ -45,7 +42,6 @@ import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,7 +62,6 @@ fun TranscriptPage(
     onHideSearchBar: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TranscriptViewModel? = null,
-    fingerprintTimingManager: FingerprintTimingManager? = null,
     playbackManager: PlaybackManager? = null,
     toolbarPadding: PaddingValues = PaddingValues(0.dp),
     transcriptPadding: PaddingValues = PaddingValues(0.dp),
@@ -75,18 +70,6 @@ fun TranscriptPage(
 ) {
     val theme = rememberTranscriptTheme()
     val listState = rememberLazyListState()
-
-    val syncableEpisodeUuid = uiState.transcriptEpisodeUuid.takeIf { uiState.isTextTranscriptLoaded }
-    DisposableEffect(fingerprintTimingManager, syncableEpisodeUuid) {
-        if (syncableEpisodeUuid != null) {
-            fingerprintTimingManager?.onTranscriptShown(syncableEpisodeUuid)
-        }
-        onDispose {
-            if (syncableEpisodeUuid != null) {
-                fingerprintTimingManager?.onTranscriptDismissed(syncableEpisodeUuid)
-            }
-        }
-    }
 
     var highlightState by remember { mutableStateOf(HighlightState()) }
     var hasInitiallyScrolled by remember { mutableStateOf(false) }
@@ -123,43 +106,16 @@ fun TranscriptPage(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                val tapScope = rememberCoroutineScope()
                 val tapToSeekHandler: ((TranscriptEntry, Int) -> Unit)? =
-                    if (FeatureFlag.isEnabled(Feature.SYNCED_TRANSCRIPTS) && uiState.isTapToSeekAvailable && viewModel != null) {
+                    if (uiState.isTapToSeekAvailable && viewModel != null) {
                         { entry, index ->
-                            val applySeek = { seekTarget: Int ->
-                                // Hold the tapped row lit until fingerprinting catches up to the seek.
-                                highlightState = HighlightState(entryIndex = index)
-                                pendingSeek = PendingTapSeek(positionMs = seekTarget, entryIndex = index)
-                                if (!isPlaying) {
-                                    forceScrollIndex = index
-                                }
-                            }
                             when (val result = viewModel.seekToTranscriptEntry(entry)) {
-                                is TranscriptViewModel.TapSeekResult.Seeked -> applySeek(result.positionMs)
-
-                                TranscriptViewModel.TapSeekResult.Resolving -> {
-                                    // Light the row as immediate feedback while the bounded resolve runs.
-                                    // The null-target hold keeps the frame loop from overwriting it.
-                                    val previousHighlight = highlightState
+                                is TranscriptViewModel.TapSeekResult.Seeked -> {
+                                    // Hold the tapped row lit until the seek settles.
                                     highlightState = HighlightState(entryIndex = index)
-                                    pendingSeek = PendingTapSeek(positionMs = null, entryIndex = index)
-                                    tapScope.launch {
-                                        var seekTarget: Int? = null
-                                        try {
-                                            seekTarget = viewModel.resolveAndSeekToEntry(entry)
-                                        } finally {
-                                            // Also restores the highlight when a user seek cancels the resolve.
-                                            val target = seekTarget
-                                            if (target != null) {
-                                                applySeek(target)
-                                            } else {
-                                                pendingSeek = pendingSeek?.takeUnless { it.positionMs == null && it.entryIndex == index }
-                                                if (highlightState.entryIndex == index) {
-                                                    highlightState = previousHighlight
-                                                }
-                                            }
-                                        }
+                                    pendingSeek = PendingTapSeek(positionMs = result.positionMs, entryIndex = index)
+                                    if (!isPlaying) {
+                                        forceScrollIndex = index
                                     }
                                 }
 
@@ -182,6 +138,7 @@ fun TranscriptPage(
                     listState = listState,
                     theme = theme,
                     onClickReload = onClickReload,
+                    onGenerateTranscript = viewModel?.let { { it.generateTranscript() } },
                     highlightState = highlightState,
                     onEntryClick = tapToSeekHandler,
                     onBookmarkText = onBookmarkText,
@@ -190,22 +147,6 @@ fun TranscriptPage(
                         .padding(transcriptPadding),
                 )
             }
-        }
-
-        if (
-            FeatureFlag.isEnabled(Feature.SYNCED_TRANSCRIPTS) &&
-            FeatureFlag.isEnabled(Feature.SYNCED_TRANSCRIPT_DEBUG) &&
-            fingerprintTimingManager != null &&
-            playbackManager != null
-        ) {
-            val debugBottomPadding = transcriptPadding.calculateBottomPadding() + 16.dp
-            SyncDebugTimeline(
-                fingerprintTimingManager = fingerprintTimingManager,
-                playbackManager = playbackManager,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = debugBottomPadding),
-            )
         }
     }
 
@@ -220,7 +161,6 @@ fun TranscriptPage(
 
     HighlightEffect(
         uiState = uiState,
-        fingerprintTimingManager = fingerprintTimingManager,
         playbackManager = playbackManager,
         pendingSeek = pendingSeek,
         onConsumePendingSeek = { pendingSeek = null },
@@ -245,7 +185,7 @@ fun TranscriptPage(
         onResumeScroll = { isAutoScrollSuppressed = false },
     )
 
-    KeepScreenOnEffect(keepOn = uiState.isSyncedActive)
+    KeepScreenOnEffect(keepOn = uiState.isTimingActive)
 
     TranscriptMessageEffect(viewModel = viewModel)
 }
@@ -254,15 +194,10 @@ fun TranscriptPage(
 private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
     if (viewModel == null) return
     val context = LocalContext.current
-    val tapToSeekUnavailableMessage = stringResource(LR.string.transcript_tap_to_seek_streaming_unavailable)
     val bookmarkFailedMessage = stringResource(LR.string.bookmark_create_failed)
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             when (message) {
-                TranscriptMessage.TapToSeekStreamingUnavailable -> {
-                    Toast.makeText(context, tapToSeekUnavailableMessage, Toast.LENGTH_SHORT).show()
-                }
-
                 TranscriptMessage.BookmarkFailed -> {
                     Toast.makeText(context, bookmarkFailedMessage, Toast.LENGTH_SHORT).show()
                 }
@@ -288,6 +223,7 @@ private fun TranscriptContent(
     listState: LazyListState,
     theme: TranscriptTheme,
     onClickReload: () -> Unit,
+    onGenerateTranscript: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     highlightState: HighlightState = HighlightState(),
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
@@ -335,9 +271,32 @@ private fun TranscriptContent(
         }
 
         is TranscriptState.NoContent -> {
+            val status = uiState.transcriptionStatus
+            val isGenerating = status is TranscriptionStatus.InProgress
+            val description = when (status) {
+                is TranscriptionStatus.InProgress ->
+                    if (status.phase == TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD) {
+                        stringResource(LR.string.transcript_generating_model, status.progressPercent)
+                    } else {
+                        stringResource(LR.string.transcript_generating)
+                    }
+
+                is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
+
+                else -> if (uiState.isEpisodeDownloaded) {
+                    stringResource(LR.string.transcript_empty)
+                } else {
+                    stringResource(LR.string.transcript_generate_requires_download)
+                }
+            }
+            val showGenerateButton = onGenerateTranscript != null &&
+                !isGenerating &&
+                uiState.isEpisodeDownloaded
             TranscriptFailureContent(
-                description = stringResource(LR.string.transcript_empty),
+                description = description,
                 colors = theme.failureColors,
+                buttonLabel = if (showGenerateButton) stringResource(LR.string.transcript_generate) else null,
+                onClickButton = if (showGenerateButton) onGenerateTranscript else null,
                 modifier = modifier.fillMaxSize(),
             )
         }
@@ -360,16 +319,15 @@ private fun ScrollToItemEffect(
 @Composable
 private fun HighlightEffect(
     uiState: UiState,
-    fingerprintTimingManager: FingerprintTimingManager?,
     playbackManager: PlaybackManager?,
     pendingSeek: PendingTapSeek?,
     onConsumePendingSeek: () -> Unit,
     onHighlightChange: (HighlightState) -> Unit,
 ) {
-    if (fingerprintTimingManager == null || playbackManager == null) return
+    if (playbackManager == null) return
 
     val transcript = (uiState.transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text ?: return
-    val isSyncedActive = uiState.isSyncedActive
+    val isTimingActive = uiState.isTimingActive
     val latestOnHighlightChanged by rememberUpdatedState(onHighlightChange)
     val latestPendingSeek by rememberUpdatedState(pendingSeek)
     val latestOnConsumePendingSeek by rememberUpdatedState(onConsumePendingSeek)
@@ -386,7 +344,7 @@ private fun HighlightEffect(
         latestOnConsumePendingSeek()
     }
 
-    if (isPlaying && isSyncedActive) {
+    if (isPlaying && isTimingActive) {
         LaunchedEffect(transcript.entries) {
             cueIndexHolder[0] = 0
             var wasHighlighting = false
@@ -402,7 +360,7 @@ private fun HighlightEffect(
                 } else {
                     playbackState?.positionMs ?: continue
                 }
-                val outcome = resolveHighlight(transcript.entries, posMs, fingerprintTimingManager, cueIndexHolder[0])
+                val outcome = resolveHighlight(transcript.entries, posMs, cueIndexHolder[0])
 
                 val pending = latestPendingSeek
                 if (pending != null) {
@@ -443,7 +401,7 @@ private fun HighlightEffect(
                 }
             }
         }
-    } else if (isSyncedActive) {
+    } else if (isTimingActive) {
         // Paused but synced: no frame loop, so recompute once per position change. A held tap
         // stays lit while the position sits at its target; seeking elsewhere releases it.
         LaunchedEffect(transcript.entries, playbackState?.positionMs) {
@@ -455,7 +413,7 @@ private fun HighlightEffect(
                 }
                 latestOnConsumePendingSeek()
             }
-            when (val outcome = resolveHighlight(transcript.entries, posMs, fingerprintTimingManager, cueIndexHolder[0])) {
+            when (val outcome = resolveHighlight(transcript.entries, posMs, cueIndexHolder[0])) {
                 is HighlightOutcome.Show -> {
                     cueIndexHolder[0] = outcome.entryIndex
                     latestOnHighlightChanged(HighlightState(entryIndex = outcome.entryIndex, wordIndex = outcome.wordIndex))
@@ -472,22 +430,15 @@ private fun HighlightEffect(
 }
 
 /**
- * Maps the current playback position to a highlight outcome. Returns [HighlightOutcome.Clear]
- * when playback is off matched content (ads / unmatched / outside the mapped range), otherwise
- * delegates the cue decision to [TranscriptCueHelper.resolveHighlight].
+ * Maps the current playback position to a highlight outcome. Whisper timestamps
+ * are playback positions, so the position maps straight through to
+ * [TranscriptCueHelper.resolveHighlight].
  */
 private fun resolveHighlight(
     entries: List<TranscriptEntry>,
     posMs: Int,
-    fingerprintTimingManager: FingerprintTimingManager,
     cachedIndex: Int,
-): HighlightOutcome {
-    val refTime = fingerprintTimingManager.matchedReferenceTime(forPlaybackTimeMs = posMs)
-        ?: return HighlightOutcome.Clear
-    // Round, not truncate: truncating lands before a cue boundary and resolves to the prior cue.
-    val refTimeMs = (refTime * 1000).roundToLong()
-    return TranscriptCueHelper.resolveHighlight(entries, refTimeMs, cachedIndex)
-}
+): HighlightOutcome = TranscriptCueHelper.resolveHighlight(entries, posMs.toLong(), cachedIndex)
 
 @Composable
 private fun AutoScrollEffect(

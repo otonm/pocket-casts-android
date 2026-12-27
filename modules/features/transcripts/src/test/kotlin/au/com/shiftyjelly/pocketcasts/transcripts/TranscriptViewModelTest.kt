@@ -1,45 +1,35 @@
 package au.com.shiftyjelly.pocketcasts.transcripts
 
-import android.content.Context
 import app.cash.turbine.test
+import android.content.Context
 import au.com.shiftyjelly.pocketcasts.models.entity.Bookmark
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
-import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
-import au.com.shiftyjelly.pocketcasts.models.type.SignInState
-import au.com.shiftyjelly.pocketcasts.models.type.Subscription
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
-import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.GeneratedChaptersResult
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
-import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.sharing.SharingRequest
 import au.com.shiftyjelly.pocketcasts.sharing.SharingResponse
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
 import java.util.Date
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.rx2.asFlowable
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -47,7 +37,6 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -60,21 +49,11 @@ class TranscriptViewModelTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
 
-    @get:Rule
-    val featureFlagRule = InMemoryFeatureFlagRule()
-
     private val transcriptManager = TestTranscriptManager()
-    private val signInStateFlow = MutableStateFlow<SignInState>(SignInState.SignedOut)
+    private val transcriptionManager = TestTranscriptionManager()
     private val playbackStateFlow = MutableStateFlow(PlaybackState(episodeUuid = ""))
-    private val syncedStateFlow = MutableStateFlow<FingerprintTimingManager.State>(FingerprintTimingManager.State.Idle)
-    private val fingerprintTimingManager = mock<FingerprintTimingManager> {
-        on { state } doReturn FingerprintTimingManager.State.Idle
-        on { stateFlow } doReturn syncedStateFlow
-    }
-    private val userSeeksFlow = MutableSharedFlow<Unit>()
     private val playbackManager = mock<PlaybackManager> {
         on { playbackStateFlow } doReturn playbackStateFlow
-        on { userSeeks } doReturn userSeeksFlow
     }
     private val episodeManager = mock<EpisodeManager>()
     private val bookmarkManager = mock<BookmarkManager>()
@@ -95,9 +74,7 @@ class TranscriptViewModelTest {
         context = context,
         transcriptManager = transcriptManager,
         episodeManager = episodeManager,
-        userManager = mock {
-            on { getSignInState() } doReturn signInStateFlow.asFlowable()
-        },
+        transcriptionManager = transcriptionManager,
         source = source,
         sharingClient = object : TranscriptSharingClient {
             override suspend fun shareTranscript(request: SharingRequest): SharingResponse {
@@ -106,7 +83,6 @@ class TranscriptViewModelTest {
             }
         },
         bookmarkManager = bookmarkManager,
-        fingerprintTimingManager = fingerprintTimingManager,
         playbackManager = playbackManager,
     )
 
@@ -123,7 +99,6 @@ class TranscriptViewModelTest {
         )
         whenever(episodeManager.findByUuid("episode-id"))
             .thenReturn(PodcastEpisode(uuid = "episode-id", podcastUuid = "podcast-id", publishedDate = Date()))
-        whenever(fingerprintTimingManager.playbackTimeMs(any())).thenReturn(12_000)
         whenever(
             bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
         ).thenReturn(Bookmark(uuid = "bookmark-id"))
@@ -136,10 +111,10 @@ class TranscriptViewModelTest {
             assertEquals(TranscriptMessage.OpenBookmarkEditor("bookmark-id", isNewBookmark = true, fromEpisode = false), awaitItem())
         }
 
-        // Generated transcript: reference time (10s) is mapped to the 12s playback time and kept.
+        // Generated (Whisper) timestamps are playback positions: 10s in, 10s bookmarked.
         verify(bookmarkManager).add(
             episode = any(),
-            timeSecs = eq(12),
+            timeSecs = eq(10),
             title = any(),
             addedAt = any(),
             passage = eq(selected),
@@ -161,8 +136,7 @@ class TranscriptViewModelTest {
         )
         whenever(episodeManager.findByUuid("episode-id"))
             .thenReturn(PodcastEpisode(uuid = "episode-id", podcastUuid = "podcast-id", publishedDate = Date()))
-        whenever(fingerprintTimingManager.playbackTimeMs(any())).thenReturn(12_000)
-        whenever(bookmarkManager.findByEpisodeTime(any(), eq(12))).thenReturn(Bookmark(uuid = "bookmark-id"))
+        whenever(bookmarkManager.findByEpisodeTime(any(), eq(10))).thenReturn(Bookmark(uuid = "bookmark-id"))
         whenever(
             bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
         ).thenReturn(Bookmark(uuid = "bookmark-id"))
@@ -190,7 +164,6 @@ class TranscriptViewModelTest {
         )
         whenever(episodeManager.findByUuid("episode-id"))
             .thenReturn(PodcastEpisode(uuid = "episode-id", podcastUuid = "podcast-id", publishedDate = Date()))
-        whenever(fingerprintTimingManager.playbackTimeMs(any())).thenReturn(12_000)
         whenever(
             bookmarkManager.add(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()),
         ).thenReturn(Bookmark(uuid = "bookmark-id"))
@@ -228,32 +201,29 @@ class TranscriptViewModelTest {
 
     @Test
     fun `bookmark from selection is unavailable for an author transcript`() = runTest {
-        setUpTapToSeek()
         transcriptManager.avaiableTranscript = Transcript.TextPreview
-        syncedStateFlow.value = FingerprintTimingManager.State.Active(coverage = 1)
+        playbackStateFlow.value = PlaybackState(episodeUuid = "episode-uuid", positionMs = 10_000)
 
         viewModel.uiState.test {
             viewModel.loadTranscript("episode-uuid")
             var state = awaitItem()
-            while (!state.isSyncedActive) {
+            while (!state.isTimingActive) {
                 state = awaitItem()
             }
             assertFalse(state.isBookmarkFromSelectionAvailable)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
     fun `bookmark from selection becomes available when playback starts after the transcript is loaded`() = runTest {
         transcriptManager.avaiableTranscript = Transcript.TextPreview.copy(isGenerated = true)
-        signInStateFlow.value = SignInState.SignedIn("email", Subscription.PlusPreview)
 
         viewModel.uiState.test {
             viewModel.loadTranscript("episode-uuid")
             runCurrent()
 
-            whenever(playbackManager.getCurrentEpisode()).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date()))
             playbackStateFlow.value = PlaybackState(episodeUuid = "episode-uuid", positionMs = 10_000)
-            syncedStateFlow.value = FingerprintTimingManager.State.Active(coverage = 1)
 
             var state = awaitItem()
             while (!state.isBookmarkFromSelectionAvailable) {
@@ -268,25 +238,6 @@ class TranscriptViewModelTest {
         viewModel.uiState.test {
             val state = awaitItem()
             assertEquals(UiState.Empty, state)
-        }
-    }
-
-    @Test
-    fun `update plus user status`() = runTest {
-        viewModel.uiState.test {
-            skipItems(1)
-
-            signInStateFlow.emit(SignInState.SignedIn("email", Subscription.PlusPreview))
-            assertTrue(awaitItem().isPlusUser)
-
-            signInStateFlow.emit(SignInState.SignedIn("email", subscription = null))
-            assertFalse(awaitItem().isPlusUser)
-
-            signInStateFlow.emit(SignInState.SignedIn("email", Subscription.PatronPreview))
-            assertTrue(awaitItem().isPlusUser)
-
-            signInStateFlow.emit(SignInState.SignedOut)
-            assertFalse(awaitItem().isPlusUser)
         }
     }
 
@@ -484,131 +435,24 @@ class TranscriptViewModelTest {
     }
 
     @Test
-    fun `resolve failure while preparing notifies tap to seek unavailable`() = runTest {
-        setUpTapToSeek()
-        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
-            .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_MATCH))
-        syncedStateFlow.value = FingerprintTimingManager.State.Preparing
+    fun `tap to seek seeks directly to the entry time`() = runTest {
+        transcriptManager.avaiableTranscript = Transcript.TextPreview.copy(isGenerated = true)
+        playbackStateFlow.value = PlaybackState(episodeUuid = "episode-uuid", positionMs = 10_000)
 
-        awaitTapToSeekAvailable()
+        awaitUiState { it.isTapToSeekAvailable }
 
-        viewModel.messages.test {
-            val entry = TranscriptEntry.Text("Line", startTimeMs = 30_000)
-            assertEquals(TranscriptViewModel.TapSeekResult.Resolving, viewModel.seekToTranscriptEntry(entry))
-            assertNull(viewModel.resolveAndSeekToEntry(entry))
-            assertEquals(TranscriptMessage.TapToSeekStreamingUnavailable, awaitItem())
-            verify(playbackManager, never()).seekToTimeMs(any(), anyOrNull())
-        }
-    }
+        val result = viewModel.seekToTranscriptEntry(TranscriptEntry.Text("Line", startTimeMs = 30_000))
 
-    @Test
-    fun `resolve and seek follows a bounded resolve outside the dense mapping`() = runTest {
-        setUpTapToSeek()
-        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
-            .thenReturn(ChapterSeekResult.Resolved(playbackTime = 45.seconds, usedPrior = false))
-        syncedStateFlow.value = FingerprintTimingManager.State.Preparing
-
-        awaitTapToSeekAvailable()
-
-        val entry = TranscriptEntry.Text("Line", startTimeMs = 30_000)
-        assertEquals(TranscriptViewModel.TapSeekResult.Resolving, viewModel.seekToTranscriptEntry(entry))
-        assertEquals(45_000, viewModel.resolveAndSeekToEntry(entry))
-
-        verify(playbackManager).seekToTimeMs(eq(45_000), anyOrNull())
-    }
-
-    @Test
-    fun `user seek cancels an active tap resolve`() = runTest {
-        setUpTapToSeek()
-        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any())).doSuspendableAnswer { awaitCancellation() }
-        syncedStateFlow.value = FingerprintTimingManager.State.Preparing
-
-        awaitTapToSeekAvailable()
-
-        val entry = TranscriptEntry.Text("Line", startTimeMs = 30_000)
-        val resolveJob = launch { viewModel.resolveAndSeekToEntry(entry) }
-        runCurrent()
-
-        userSeeksFlow.emit(Unit)
-        resolveJob.join()
-
-        assertTrue(resolveJob.isCancelled)
-        verify(playbackManager, never()).seekToTimeMs(any(), anyOrNull())
-    }
-
-    @Test
-    fun `resolve failure when sync failed notifies tap to seek unavailable`() = runTest {
-        setUpTapToSeek()
-        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
-            .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_MATCH))
-        syncedStateFlow.value = FingerprintTimingManager.State.Failed(
-            RuntimeException("no match"),
-            episodeUuid = "episode-uuid",
-        )
-
-        awaitTapToSeekAvailable()
-
-        viewModel.messages.test {
-            val entry = TranscriptEntry.Text("Line", startTimeMs = 30_000)
-            assertEquals(TranscriptViewModel.TapSeekResult.Resolving, viewModel.seekToTranscriptEntry(entry))
-            assertNull(viewModel.resolveAndSeekToEntry(entry))
-            assertEquals(TranscriptMessage.TapToSeekStreamingUnavailable, awaitItem())
-        }
-    }
-
-    @Test
-    fun `resolve failure when sync unavailable emits no message`() = runTest {
-        setUpTapToSeek()
-        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date(), podcastUuid = "podcast-uuid"))
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
-            .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_REFERENCE))
-        syncedStateFlow.value = FingerprintTimingManager.State.Unavailable(episodeUuid = "episode-uuid")
-
-        awaitTapToSeekAvailable()
-
-        viewModel.messages.test {
-            val entry = TranscriptEntry.Text("Line", startTimeMs = 30_000)
-            assertEquals(TranscriptViewModel.TapSeekResult.Resolving, viewModel.seekToTranscriptEntry(entry))
-            assertNull(viewModel.resolveAndSeekToEntry(entry))
-            expectNoEvents()
-        }
-    }
-
-    @Test
-    fun `resolve failure on downloaded episode emits no message`() = runTest {
-        setUpTapToSeek()
-        val episode = PodcastEpisode(
-            uuid = "episode-uuid",
-            publishedDate = Date(),
-            podcastUuid = "podcast-uuid",
-            downloadStatus = EpisodeDownloadStatus.Downloaded,
-        )
-        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(episode)
-        whenever(fingerprintTimingManager.resolvePlaybackTime(any(), any()))
-            .thenReturn(ChapterSeekResult.Unresolved(ChapterSeekResult.REASON_NO_MATCH))
-        syncedStateFlow.value = FingerprintTimingManager.State.Preparing
-
-        awaitTapToSeekAvailable()
-
-        viewModel.messages.test {
-            val entry = TranscriptEntry.Text("Line", startTimeMs = 30_000)
-            assertEquals(TranscriptViewModel.TapSeekResult.Resolving, viewModel.seekToTranscriptEntry(entry))
-            assertNull(viewModel.resolveAndSeekToEntry(entry))
-            expectNoEvents()
-        }
+        assertEquals(TranscriptViewModel.TapSeekResult.Seeked(30_000), result)
+        verify(playbackManager).seekToTimeMs(eq(30_000), anyOrNull())
     }
 
     @Test
     fun `seek is unavailable for non generated transcript`() = runTest {
-        setUpTapToSeek()
         transcriptManager.avaiableTranscript = Transcript.TextPreview
-        syncedStateFlow.value = FingerprintTimingManager.State.Active(coverage = 1)
+        playbackStateFlow.value = PlaybackState(episodeUuid = "episode-uuid", positionMs = 10_000)
 
-        awaitSyncedActive()
+        awaitUiState { it.isTimingActive }
 
         val seekTarget = viewModel.seekToTranscriptEntry(TranscriptEntry.Text("Line", startTimeMs = 30_000))
 
@@ -618,9 +462,8 @@ class TranscriptViewModelTest {
 
     @Test
     fun `seek is unavailable when transcript episode is not playing`() = runTest {
-        setUpTapToSeek()
+        transcriptManager.avaiableTranscript = Transcript.TextPreview.copy(isGenerated = true)
         playbackStateFlow.value = PlaybackState(episodeUuid = "other-uuid", positionMs = 10_000)
-        syncedStateFlow.value = FingerprintTimingManager.State.Active(coverage = 1)
 
         awaitUiState { it.transcriptState is TranscriptState.Loaded && it.playingEpisodeUuid == "other-uuid" }
 
@@ -631,25 +474,66 @@ class TranscriptViewModelTest {
 
     @Test
     fun `seek is unavailable for untimed entries`() = runTest {
-        setUpTapToSeek()
-        syncedStateFlow.value = FingerprintTimingManager.State.Preparing
+        transcriptManager.avaiableTranscript = Transcript.TextPreview.copy(isGenerated = true)
+        playbackStateFlow.value = PlaybackState(episodeUuid = "episode-uuid", positionMs = 10_000)
 
-        awaitTapToSeekAvailable()
+        awaitUiState { it.isTapToSeekAvailable }
 
         assertEquals(TranscriptViewModel.TapSeekResult.Unavailable, viewModel.seekToTranscriptEntry(TranscriptEntry.Speaker("Speaker")))
         assertEquals(TranscriptViewModel.TapSeekResult.Unavailable, viewModel.seekToTranscriptEntry(TranscriptEntry.Text("Line", startTimeMs = -1)))
     }
 
-    private fun setUpTapToSeek() {
-        transcriptManager.avaiableTranscript = Transcript.TextPreview.copy(isGenerated = true)
-        signInStateFlow.value = SignInState.SignedIn("email", Subscription.PlusPreview)
-        playbackStateFlow.value = PlaybackState(episodeUuid = "episode-uuid", positionMs = 10_000)
-        whenever(playbackManager.getCurrentEpisode()).thenReturn(PodcastEpisode(uuid = "episode-uuid", publishedDate = Date()))
+    @Test
+    fun `generate transcript enqueues transcription for the open episode`() = runTest {
+        viewModel.loadTranscript("episode-uuid")
+        runCurrent()
+
+        viewModel.generateTranscript()
+
+        assertEquals(listOf("episode-uuid"), transcriptionManager.enqueued)
     }
 
-    private suspend fun awaitSyncedActive() = awaitUiState { it.isSyncedActive }
+    @Test
+    fun `transcription status is reflected in ui state`() = runTest {
+        viewModel.uiState.test {
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
 
-    private suspend fun awaitTapToSeekAvailable() = awaitUiState { it.isTapToSeekAvailable && it.syncedState == syncedStateFlow.value }
+            transcriptionManager.statusFlow.value = TranscriptionStatus.InProgress(
+                phase = TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD,
+                progressPercent = 42,
+            )
+
+            var state = awaitItem()
+            while ((state.transcriptionStatus as? TranscriptionStatus.InProgress)?.progressPercent != 42) {
+                state = awaitItem()
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `completed transcription reloads a failed transcript`() = runTest {
+        transcriptManager.shouldLoadTranscripts = false
+
+        viewModel.uiState.test {
+            viewModel.loadTranscript("episode-uuid")
+            var state = awaitItem()
+            while (state.transcriptState !is TranscriptState.Failure) {
+                state = awaitItem()
+            }
+
+            transcriptManager.shouldLoadTranscripts = true
+            transcriptionManager.statusFlow.value = TranscriptionStatus.Completed
+
+            var loaded = false
+            while (!loaded) {
+                state = awaitItem()
+                loaded = state.transcriptState is TranscriptState.Loaded
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     private suspend fun awaitUiState(predicate: (UiState) -> Boolean) {
         viewModel.uiState.test {
@@ -686,4 +570,15 @@ private class TestTranscriptManager : TranscriptManager {
     }
 
     override suspend fun loadGeneratedChapters(episodeUuid: String) = GeneratedChaptersResult.Unavailable
+}
+
+private class TestTranscriptionManager : TranscriptionManager {
+    val statusFlow = MutableStateFlow<TranscriptionStatus>(TranscriptionStatus.Idle)
+    val enqueued = mutableListOf<String>()
+
+    override fun enqueueTranscription(episodeUuid: String) {
+        enqueued.add(episodeUuid)
+    }
+
+    override fun observeStatus(episodeUuid: String) = statusFlow
 }
