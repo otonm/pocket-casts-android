@@ -12,6 +12,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.ChapterManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.GeneratedChaptersAvailability
 import au.com.shiftyjelly.pocketcasts.repositories.shownotes.generatedTranscriptUrl
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
 import au.com.shiftyjelly.pocketcasts.servers.podcast.TranscriptService
 import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
 import com.squareup.moshi.Moshi
@@ -39,6 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.CacheControl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okio.BufferedSource
 import retrofit2.HttpException
 import timber.log.Timber
 import au.com.shiftyjelly.pocketcasts.models.entity.Transcript as DbTranscript
@@ -49,6 +51,7 @@ class TranscriptManagerImpl @Inject constructor(
     private val transcriptService: TranscriptService,
     private val episodeManager: EpisodeManager,
     private val chapterManager: ChapterManager,
+    private val transcriptStore: TranscriptStore,
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val generatedChaptersAvailability: GeneratedChaptersAvailability,
     private val moshi: Moshi,
@@ -132,11 +135,10 @@ class TranscriptManagerImpl @Inject constructor(
         val (parser, transcript) = parserWithTranscript
         val podcastUuid = episodeManager.findByUuid(transcript.episodeUuid)?.podcastUuid
 
-        return runCatching { transcriptService.getTranscriptOrThrow(transcript.url) }
-            .recoverCatching { transcriptService.getTranscriptOrThrow(transcript.url, CacheControl.FORCE_CACHE) }
-            .mapCatching { body ->
+        return runCatching { openTranscriptSource(transcript) }
+            .mapCatching { source ->
                 val transcriptEntries = withContext(Dispatchers.Default) {
-                    val entries = body.use { parser.parse(it.source()) }.getOrThrow()
+                    val entries = source.use { parser.parse(it) }.getOrThrow()
                     entries.sanitize()
                 }
                 Transcript.Text(
@@ -169,6 +171,15 @@ class TranscriptManagerImpl @Inject constructor(
                 }
             }
             .getOrNull()
+    }
+
+    private suspend fun openTranscriptSource(transcript: DbTranscript): BufferedSource {
+        if (TranscriptStore.isFileUrl(transcript.url)) {
+            return transcriptStore.openLocalTranscript(transcript.url)
+        }
+        return runCatching { transcriptService.getTranscriptOrThrow(transcript.url).source() }
+            .recoverCatching { transcriptService.getTranscriptOrThrow(transcript.url, CacheControl.FORCE_CACHE).source() }
+            .getOrThrow()
     }
 
     override suspend fun loadGeneratedChapters(episodeUuid: String): GeneratedChaptersResult {

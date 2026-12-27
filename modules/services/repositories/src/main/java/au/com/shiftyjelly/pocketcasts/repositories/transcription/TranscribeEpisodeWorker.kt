@@ -1,0 +1,156 @@
+package au.com.shiftyjelly.pocketcasts.repositories.transcription
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.content.getSystemService
+import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import au.com.shiftyjelly.pocketcasts.repositories.file.FileStorage
+import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
+import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
+import au.com.shiftyjelly.pocketcasts.utils.log.LogBuffer
+import com.pocketcasts.whisper.WhisperNative
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import au.com.shiftyjelly.pocketcasts.images.R as IR
+import au.com.shiftyjelly.pocketcasts.localization.R as LR
+
+/**
+ * Transcribes a downloaded episode on-device: local audio → 16 kHz WAV →
+ * whisper.cpp → local VTT file + `episode_transcript` row.
+ *
+ * Enqueued automatically after a download completes (when the
+ * `autoTranscribeDownloads` setting is on) and on demand from the transcript
+ * UI via [TranscriptionManager].
+ *
+ * Failures split in two: "episode not downloaded" and "no native library for
+ * this ABI" are permanent (no retry), anything else retries with exponential
+ * backoff up to [MAX_ATTEMPTS].
+ */
+@HiltWorker
+class TranscribeEpisodeWorker @AssistedInject constructor(
+    @Assisted private val context: Context,
+    @Assisted params: WorkerParameters,
+    private val episodeManager: EpisodeManager,
+    private val fileStorage: FileStorage,
+    private val modelManager: WhisperModelManager,
+    private val transcriber: WhisperTranscriber,
+    private val transcriptStore: TranscriptStore,
+    private val notificationHelper: NotificationHelper,
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val episodeUuid = inputData.getString(INPUT_EPISODE_UUID) ?: return Result.failure()
+        setForeground(buildForegroundInfo(LR.string.notification_transcription_preparing))
+
+        // Devices without a packaged native ABI can't transcribe; fail permanently.
+        try {
+            WhisperNative.load()
+        } catch (error: UnsupportedOperationException) {
+            LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, error, "Whisper unavailable, skipping transcription of $episodeUuid")
+            return Result.failure()
+        }
+
+        val episode = episodeManager.findByUuid(episodeUuid) ?: return Result.failure()
+        val audioFile = fileStorage.getOrCreatePodcastEpisodeFile(episode)?.takeIf { it.isFile }
+            ?: return Result.failure(workDataOf(KEY_ERROR to "Episode is not downloaded"))
+
+        return try {
+            updateProgress(phase = PHASE_MODEL_DOWNLOAD, progressPercent = 0)
+            modelManager.ensureModel { percent ->
+                updateProgress(phase = PHASE_MODEL_DOWNLOAD, progressPercent = percent)
+            }
+            currentCoroutineContext().ensureActive()
+            updateProgress(phase = PHASE_TRANSCRIBING, progressPercent = -1)
+            val result = transcriber.transcribe(audioFile)
+            transcriptStore.saveTranscript(episode, result.segments, result.language)
+            LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Transcribed episode $episodeUuid (${result.segments.size} segments)")
+            Result.success()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, error, "Failed to transcribe episode $episodeUuid")
+            val isTransient = error is IOException && runAttemptCount < MAX_ATTEMPTS
+            if (isTransient) {
+                Result.retry()
+            } else {
+                Result.failure(workDataOf(KEY_ERROR to (error.message ?: "Transcription failed")))
+            }
+        }
+    }
+
+    private suspend fun updateProgress(phase: Int, progressPercent: Int) {
+        setProgress(workDataOf(KEY_PHASE to phase, KEY_PROGRESS to progressPercent))
+        val text = when (phase) {
+            PHASE_MODEL_DOWNLOAD -> context.getString(LR.string.notification_transcription_model_downloading, progressPercent.coerceAtLeast(0))
+            else -> context.getString(LR.string.notification_transcription_in_progress)
+        }
+        val manager = context.getSystemService<NotificationManager>() ?: return
+        manager.notify(NOTIFICATION_ID, buildNotification(text))
+    }
+
+    private fun buildForegroundInfo(messageRes: Int): ForegroundInfo {
+        val notification = buildNotification(context.getString(messageRes))
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildNotification(text: String): Notification =
+        notificationHelper.transcriptionChannelBuilder()
+            .setSmallIcon(IR.drawable.notification)
+            .setContentTitle(context.getString(LR.string.notification_transcription_title))
+            .setContentText(text)
+            .setOngoing(true)
+            .build()
+
+    companion object {
+        internal const val WORKER_TAG = "TranscribeEpisodeTask"
+        private const val EPISODE_TAG_PREFIX = "$WORKER_TAG:Episode:"
+        const val INPUT_EPISODE_UUID = "episode_uuid"
+        internal const val KEY_PHASE = "phase"
+        internal const val KEY_PROGRESS = "progress"
+        internal const val KEY_ERROR = "error"
+        internal const val PHASE_MODEL_DOWNLOAD = 0
+        internal const val PHASE_TRANSCRIBING = 1
+        private val NOTIFICATION_ID = au.com.shiftyjelly.pocketcasts.preferences.Settings.NotificationId.TRANSCRIPTION.value
+        private const val MAX_ATTEMPTS = 3
+
+        fun episodeTag(episodeUuid: String) = "$EPISODE_TAG_PREFIX$episodeUuid"
+
+        fun enqueue(context: Context, episodeUuid: String, constraints: Constraints = Constraints.NONE) {
+            val data = Data.Builder()
+                .putString(INPUT_EPISODE_UUID, episodeUuid)
+                .build()
+            val request = OneTimeWorkRequestBuilder<TranscribeEpisodeWorker>()
+                .setInputData(data)
+                .addTag(episodeUuid)
+                .addTag(WORKER_TAG)
+                .addTag(episodeTag(episodeUuid))
+                .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+                .build()
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(episodeTag(episodeUuid), ExistingWorkPolicy.KEEP, request)
+        }
+    }
+}

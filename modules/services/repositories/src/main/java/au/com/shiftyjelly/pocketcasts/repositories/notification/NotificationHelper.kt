@@ -18,6 +18,7 @@ interface NotificationHelper {
     fun bookmarkChannelBuilder(): NotificationCompat.Builder
     fun downloadsFixChannelBuilder(): NotificationCompat.Builder
     fun downloadsFixCompleteChannelBuilder(): NotificationCompat.Builder
+    fun transcriptionChannelBuilder(): NotificationCompat.Builder
     fun openEpisodeNotificationSettings(activity: Activity?)
     fun openDailyReminderNotificationSettings(activity: Activity?)
     fun openNewFeaturesAndTipsNotificationSettings(activity: Activity?)

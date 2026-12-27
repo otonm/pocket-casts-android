@@ -12,12 +12,14 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.ChapterManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.GeneratedChaptersFixture
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.testSubscription
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.HtmlParser.ScriptDetectedException
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
 import au.com.shiftyjelly.pocketcasts.servers.podcast.TranscriptService
 import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import com.squareup.moshi.Moshi
+import java.io.IOException
 import java.util.Date
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -38,6 +40,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import okio.BufferedSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,6 +52,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -72,6 +76,7 @@ class TranscriptManagerTest {
     }.also { runBlocking { whenever(it.hasChapters(any())).thenReturn(false) } }
     private val generatedChapters = GeneratedChaptersFixture()
     private val applicationScope = CoroutineScope(coroutineRule.testDispatcher)
+    private val transcriptStore: TranscriptStore = mock()
 
     private val vttDbTranscript = createDbTranscript("text/vtt")
     private val srtDbTranscript = createDbTranscript("application/srt")
@@ -97,6 +102,7 @@ class TranscriptManagerTest {
         },
         chapterManager = chapterManager,
         applicationScope = applicationScope,
+        transcriptStore = transcriptStore,
         generatedChaptersAvailability = generatedChapters.availability,
         moshi = Moshi.Builder().build(),
         parsers = parsers,
@@ -278,6 +284,28 @@ class TranscriptManagerTest {
         advanceTimeBy(1.minutes)
 
         assertNull(transcript.await())
+    }
+
+    @Test
+    fun `load local whisper transcript from the store`() = runTest {
+        val localUrl = TranscriptStore.localTranscriptUrl("episode-id")
+        localTranscriptsFlow.value = listOf(createDbTranscript(type = "text/vtt", url = localUrl, isGenerated = true))
+        whenever(transcriptStore.openLocalTranscript(localUrl)) doReturn Buffer().writeUtf8("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n")
+
+        val transcript = transcriptManager.loadTranscript("episode-id")
+
+        assertNotNull(transcript)
+        assertEquals(localUrl, transcript?.url)
+        verify(transcriptStore).openLocalTranscript(localUrl)
+    }
+
+    @Test
+    fun `local transcript with missing file loads as null`() = runTest {
+        val localUrl = TranscriptStore.localTranscriptUrl("episode-id")
+        localTranscriptsFlow.value = listOf(createDbTranscript(type = "text/vtt", url = localUrl, isGenerated = true))
+        whenever(transcriptStore.openLocalTranscript(localUrl)) doThrow IOException("missing")
+
+        assertNull(transcriptManager.loadTranscript("episode-id"))
     }
 
     @Test
@@ -464,6 +492,7 @@ class TranscriptManagerTest {
             },
             chapterManager = chapterManagerWithExisting,
             applicationScope = applicationScope,
+            transcriptStore = transcriptStore,
             generatedChaptersAvailability = generatedChapters.availability,
             moshi = Moshi.Builder().build(),
             parsers = parsers,

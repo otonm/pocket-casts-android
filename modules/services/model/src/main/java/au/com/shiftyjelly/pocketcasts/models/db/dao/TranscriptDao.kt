@@ -17,6 +17,9 @@ abstract class TranscriptDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     protected abstract suspend fun insertAll(transcripts: List<Transcript>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun upsert(transcript: Transcript)
+
     @Transaction
     open suspend fun replaceAll(transcripts: List<Transcript>) {
         deleteForEpisodes(transcripts.map { it.episodeUuid })

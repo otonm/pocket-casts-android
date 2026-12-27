@@ -669,6 +669,12 @@ class SettingsImpl @Inject constructor(
         sharedPrefs = sharedPreferences,
     )
 
+    override val autoTranscribeDownloads = UserSetting.BoolPref(
+        sharedPrefKey = "autoTranscribeDownloads",
+        defaultValue = true,
+        sharedPrefs = sharedPreferences,
+    )
+
     override val autoDownloadNewEpisodes = UserSetting.IntPref(
         sharedPrefKey = "globalAutoDownloadNewEpisodes",
         defaultValue = GLOBAL_AUTO_DOWNLOAD_NONE,
