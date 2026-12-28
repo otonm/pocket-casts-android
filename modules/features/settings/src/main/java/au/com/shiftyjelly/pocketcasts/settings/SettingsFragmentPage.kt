@@ -91,6 +91,9 @@ fun SettingsFragmentPage(
                 AutoDownloadRow(onClick = { openFragment(AutoDownloadSettingsFragment()) })
             }
             item {
+                TranscriptionRow(onClick = { openFragment(TranscriptionSettingsFragment()) })
+            }
+            item {
                 AutoAddToUpNextRow(onClick = { openFragment(AutoAddSettingsFragment()) })
             }
             item {
@@ -204,6 +207,15 @@ private fun AutoDownloadRow(onClick: () -> Unit) {
     SettingRow(
         primaryText = stringResource(LR.string.settings_title_auto_download),
         icon = painterResource(SR.drawable.settings_auto_download),
+        modifier = Modifier.rowModifier(onClick),
+    )
+}
+
+@Composable
+private fun TranscriptionRow(onClick: () -> Unit) {
+    SettingRow(
+        primaryText = stringResource(LR.string.settings_title_transcription),
+        icon = painterResource(IR.drawable.ic_transcript_24),
         modifier = Modifier.rowModifier(onClick),
     )
 }
