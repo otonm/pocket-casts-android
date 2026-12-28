@@ -10,7 +10,9 @@ package com.pocketcasts.whisper
  * actually attempted.
  *
  * Not thread-safe: all calls must happen on a single thread (the transcription
- * worker).
+ * worker), except [nativeGetTranscribeProgress] and [nativeRequestCancelTranscribe],
+ * which are safe to call from any thread (mutex + atomics in the native layer)
+ * so progress can be polled and cancel requested while [nativeTranscribe] blocks.
  */
 object WhisperNative {
     @Volatile
@@ -48,6 +50,20 @@ object WhisperNative {
      * string if transcription failed.
      */
     external fun nativeTranscribe(handle: Long, wavPath: String, language: String?): String
+
+    /**
+     * Progress (0-100) of the in-flight [nativeTranscribe] call behind [handle],
+     * or -1 when no transcription is in flight or no progress has been reported
+     * yet. Thread-safe: poll it from another thread while [nativeTranscribe] blocks.
+     */
+    external fun nativeGetTranscribeProgress(handle: Long): Int
+
+    /**
+     * Requests cancellation of the in-flight [nativeTranscribe] call behind
+     * [handle]. whisper.cpp aborts the computation at the next encoder step and
+     * the call returns an empty string. Thread-safe.
+     */
+    external fun nativeRequestCancelTranscribe(handle: Long)
 
     /**
      * The language code detected during the most recent [nativeTranscribe] call,

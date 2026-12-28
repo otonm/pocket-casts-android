@@ -1,11 +1,15 @@
 #include <android/log.h>
 #include <jni.h>
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #include "whisper.h"
@@ -148,6 +152,50 @@ int transcribeThreadCount() {
     return threads < 1 ? 1 : threads;
 }
 
+// Per-handle transcription state: progress reporting + cooperative cancel.
+// Handles are whisper_context pointers and multiple episodes can transcribe
+// concurrently, so state is keyed by handle. progress == -1 means "started,
+// no callback yet" (indeterminate).
+struct TranscribeState {
+    std::atomic<int> progress{-1};
+    std::atomic<bool> cancelRequested{false};
+};
+
+std::mutex g_stateMutex;
+std::unordered_map<int64_t, std::shared_ptr<TranscribeState>> g_states;
+
+// Installs a fresh state for `handle`, clearing progress/cancel from any
+// previous run that reused the handle.
+void resetTranscribeState(int64_t handle) {
+    std::lock_guard<std::mutex> lock(g_stateMutex);
+    g_states[handle] = std::make_shared<TranscribeState>();
+}
+
+void removeTranscribeState(int64_t handle) {
+    std::lock_guard<std::mutex> lock(g_stateMutex);
+    g_states.erase(handle);
+}
+
+// whisper.cpp callbacks; the handle travels as user_data. Both run on the
+// whisper decoding thread and only touch the registry under the mutex.
+void progressCallback(whisper_context *, whisper_state *, int progress, void *user_data) {
+    const auto handle = static_cast<int64_t>(reinterpret_cast<intptr_t>(user_data));
+    std::lock_guard<std::mutex> lock(g_stateMutex);
+    auto it = g_states.find(handle);
+    if (it != g_states.end()) {
+        it->second->progress.store(progress);
+    }
+}
+
+// Returning false aborts whisper_full's computation (whisper.h: "If it returns
+// false, the computation is aborted"), which is how cancel takes effect.
+bool encoderBeginCallback(whisper_context *, whisper_state *, void *user_data) {
+    const auto handle = static_cast<int64_t>(reinterpret_cast<intptr_t>(user_data));
+    std::lock_guard<std::mutex> lock(g_stateMutex);
+    auto it = g_states.find(handle);
+    return it == g_states.end() || !it->second->cancelRequested.load();
+}
+
 } // namespace
 
 extern "C" {
@@ -191,7 +239,15 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass,
     params.print_timestamps = false;
     params.translate = false;
 
+    const int64_t handleKey = static_cast<int64_t>(handle);
+    resetTranscribeState(handleKey);
+    params.progress_callback = progressCallback;
+    params.progress_callback_user_data = reinterpret_cast<void *>(static_cast<intptr_t>(handle));
+    params.encoder_begin_callback = encoderBeginCallback;
+    params.encoder_begin_callback_user_data = reinterpret_cast<void *>(static_cast<intptr_t>(handle));
+
     const int result = whisper_full(ctx, params, samples.data(), static_cast<int>(samples.size()));
+    removeTranscribeState(handleKey);
     if (lang != nullptr) {
         env->ReleaseStringUTFChars(language, lang);
     }
@@ -227,8 +283,27 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeGetDetectedLanguage(JNIEnv *env
     return env->NewStringUTF(whisper_lang_str(whisper_full_lang_id(ctx)));
 }
 
+JNIEXPORT jint JNICALL
+Java_com_pocketcasts_whisper_WhisperNative_nativeGetTranscribeProgress(JNIEnv *, jclass, jlong handle) {
+    const auto handleKey = static_cast<int64_t>(handle);
+    std::lock_guard<std::mutex> lock(g_stateMutex);
+    auto it = g_states.find(handleKey);
+    return it == g_states.end() ? -1 : it->second->progress.load();
+}
+
+JNIEXPORT void JNICALL
+Java_com_pocketcasts_whisper_WhisperNative_nativeRequestCancelTranscribe(JNIEnv *, jclass, jlong handle) {
+    const auto handleKey = static_cast<int64_t>(handle);
+    std::lock_guard<std::mutex> lock(g_stateMutex);
+    auto it = g_states.find(handleKey);
+    if (it != g_states.end()) {
+        it->second->cancelRequested.store(true);
+    }
+}
+
 JNIEXPORT void JNICALL
 Java_com_pocketcasts_whisper_WhisperNative_nativeReleaseModel(JNIEnv *, jclass, jlong handle) {
+    removeTranscribeState(static_cast<int64_t>(handle));
     auto *ctx = reinterpret_cast<whisper_context *>(static_cast<intptr_t>(handle));
     if (ctx != nullptr) {
         whisper_free(ctx);
