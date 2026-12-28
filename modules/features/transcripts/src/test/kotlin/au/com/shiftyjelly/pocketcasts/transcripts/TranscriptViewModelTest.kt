@@ -12,6 +12,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJob
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
@@ -21,6 +22,7 @@ import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -572,10 +574,17 @@ private class TestTranscriptManager : TranscriptManager {
 private class TestTranscriptionManager : TranscriptionManager {
     val statusFlow = MutableStateFlow<TranscriptionStatus>(TranscriptionStatus.Idle)
     val enqueued = mutableListOf<String>()
+    val cancelled = mutableListOf<String>()
 
     override fun enqueueTranscription(episodeUuid: String) {
         enqueued.add(episodeUuid)
     }
 
     override fun observeStatus(episodeUuid: String) = statusFlow
+
+    override fun cancelTranscription(episodeUuid: String) {
+        cancelled.add(episodeUuid)
+    }
+
+    override fun observeJobs(): Flow<List<TranscriptionJob>> = emptyFlow()
 }

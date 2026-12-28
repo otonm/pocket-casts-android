@@ -134,7 +134,7 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
 
     companion object {
         internal const val WORKER_TAG = "TranscribeEpisodeTask"
-        private const val EPISODE_TAG_PREFIX = "$WORKER_TAG:Episode:"
+        internal const val EPISODE_TAG_PREFIX = "$WORKER_TAG:Episode:"
         const val INPUT_EPISODE_UUID = "episode_uuid"
         internal const val KEY_PHASE = "phase"
         internal const val KEY_PROGRESS = "progress"

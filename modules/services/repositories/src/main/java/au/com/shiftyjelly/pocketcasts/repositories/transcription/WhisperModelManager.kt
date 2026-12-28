@@ -11,9 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.invokeOnCancellation
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -79,11 +77,10 @@ class WhisperModelManager @Inject constructor(
 
     private suspend fun downloadModel(target: File, onProgress: suspend (Int) -> Unit) {
         val request = Request.Builder().url(modelUrl).build()
-        val call = okHttpClient.newCall(request)
-        // Stop is prompt: cancelling the job cancels the HTTP call instead of
-        // letting the download run to completion in the background.
-        coroutineContext[Job]?.invokeOnCancellation { call.cancel() }
-        call.execute().use { response ->
+        // Cancellation is handled by the ensureActive() check in the read loop
+        // below: a cancelled job throws there and the `use` blocks close the
+        // response, aborting the connection.
+        okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 throw IOException("Whisper model download failed with HTTP ${response.code}")
             }

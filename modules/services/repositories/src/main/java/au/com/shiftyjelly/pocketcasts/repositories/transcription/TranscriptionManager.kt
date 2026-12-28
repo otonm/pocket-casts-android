@@ -14,6 +14,31 @@ interface TranscriptionManager {
 
     /** Emits the current transcription state for [episodeUuid]. */
     fun observeStatus(episodeUuid: String): Flow<TranscriptionStatus>
+
+    /** Cancels any queued, blocked, or running transcription for [episodeUuid]. */
+    fun cancelTranscription(episodeUuid: String)
+
+    /** Emits every transcription job WorkManager knows about, including recent terminal ones. */
+    fun observeJobs(): Flow<List<TranscriptionJob>>
+}
+
+/** A single transcription job as tracked by WorkManager. */
+data class TranscriptionJob(
+    val episodeUuid: String,
+    val state: TranscriptionJobState,
+    val progressPercent: Int,
+    val remainingMs: Long?,
+    val errorMessage: String?,
+)
+
+enum class TranscriptionJobState {
+    QUEUED,
+    WAITING_FOR_CONSTRAINTS,
+    DOWNLOADING_MODEL,
+    TRANSCRIBING,
+    FAILED,
+    SUCCEEDED,
+    CANCELLED,
 }
 
 sealed interface TranscriptionStatus {
