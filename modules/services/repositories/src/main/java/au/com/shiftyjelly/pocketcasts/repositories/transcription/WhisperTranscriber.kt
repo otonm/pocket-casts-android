@@ -5,10 +5,14 @@ import com.pocketcasts.whisper.WhisperNative
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CompletableFuture
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.concurrent.thread
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -30,12 +34,15 @@ class WhisperTranscriber @Inject constructor(
 
     /**
      * @param language whisper language code such as "en", or null to auto-detect.
+     * @param onProgress receives the native transcription percentage (0-100), or
+     * -1 before the first progress callback; polled while the native call runs.
      * @throws IOException when the model fails to load, decoding fails, or
      * whisper.cpp returns no segments.
      */
     suspend fun transcribe(
         episodeAudio: File,
         language: String? = null,
+        onProgress: suspend (Int) -> Unit = {},
     ): TranscriptionResult = withContext(Dispatchers.IO) {
         WhisperNative.load()
         val modelFile = modelManager.ensureModel()
@@ -45,7 +52,7 @@ class WhisperTranscriber @Inject constructor(
             val handle = ensureModelLoaded(modelFile)
             audioPcmExtractor.extractToWav(episodeAudio, wavFile)
             coroutineContext.ensureActive()
-            val result = WhisperNative.nativeTranscribe(handle, wavFile.absolutePath, language)
+            val result = runNativeTranscribe(handle, wavFile.absolutePath, language, onProgress)
             if (result.isEmpty()) {
                 throw IOException("Whisper transcription failed for ${episodeAudio.name}")
             }
@@ -53,6 +60,35 @@ class WhisperTranscriber @Inject constructor(
             TranscriptionResult(segments = parseSegments(result), language = detectedLanguage)
         } finally {
             wavFile.delete()
+        }
+    }
+
+    // Runs the blocking native call on a daemon thread and polls its progress
+    // from the coroutine, so cancellation can request the native abort
+    // (encoder_begin_callback returns false) instead of waiting out whisper_full.
+    private suspend fun runNativeTranscribe(
+        handle: Long,
+        wavPath: String,
+        language: String?,
+        onProgress: suspend (Int) -> Unit,
+    ): String {
+        val future = CompletableFuture<String>()
+        thread(isDaemon = true) {
+            try {
+                future.complete(WhisperNative.nativeTranscribe(handle, wavPath, language))
+            } catch (error: Throwable) {
+                future.completeExceptionally(error)
+            }
+        }
+        try {
+            while (!future.isDone) {
+                onProgress(WhisperNative.nativeGetTranscribeProgress(handle))
+                delay(PROGRESS_POLL_INTERVAL_MS)
+            }
+            return future.get()
+        } catch (error: CancellationException) {
+            WhisperNative.nativeRequestCancelTranscribe(handle)
+            throw error
         }
     }
 
@@ -74,6 +110,8 @@ class WhisperTranscriber @Inject constructor(
     }
 
     companion object {
+        private const val PROGRESS_POLL_INTERVAL_MS = 500L
+
         internal fun parseSegments(result: String): List<TranscriptSegment> = result.lineSequence()
             .filter { it.isNotBlank() }
             .map { line ->

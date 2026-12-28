@@ -79,13 +79,23 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             }
             currentCoroutineContext().ensureActive()
             updateProgress(phase = PHASE_TRANSCRIBING, progressPercent = -1)
-            val result = transcriber.transcribe(audioFile)
+            val transcribeStartedAt = System.currentTimeMillis()
+            val result = transcriber.transcribe(audioFile) { percent ->
+                updateProgress(
+                    phase = PHASE_TRANSCRIBING,
+                    progressPercent = percent,
+                    remainingMs = estimateRemainingMs(System.currentTimeMillis() - transcribeStartedAt, percent),
+                )
+            }
             transcriptStore.saveTranscript(episode, result.segments, result.language)
             LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Transcribed episode $episodeUuid (${result.segments.size} segments)")
             Result.success()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            // A cancelled job surfaces here as an IOException (e.g. from
+            // call.cancel() during the model download); never retry a cancellation.
+            currentCoroutineContext().ensureActive()
             LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, error, "Failed to transcribe episode $episodeUuid")
             val isTransient = error is IOException && runAttemptCount < MAX_ATTEMPTS
             if (isTransient) {
@@ -96,8 +106,8 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun updateProgress(phase: Int, progressPercent: Int) {
-        setProgress(workDataOf(KEY_PHASE to phase, KEY_PROGRESS to progressPercent))
+    private suspend fun updateProgress(phase: Int, progressPercent: Int, remainingMs: Long? = null) {
+        setProgress(workDataOf(KEY_PHASE to phase, KEY_PROGRESS to progressPercent, KEY_REMAINING_MS to (remainingMs ?: -1L)))
         val text = when (phase) {
             PHASE_MODEL_DOWNLOAD -> context.getString(LR.string.notification_transcription_model_downloading, progressPercent.coerceAtLeast(0))
             else -> context.getString(LR.string.notification_transcription_in_progress)
@@ -128,6 +138,7 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         const val INPUT_EPISODE_UUID = "episode_uuid"
         internal const val KEY_PHASE = "phase"
         internal const val KEY_PROGRESS = "progress"
+        internal const val KEY_REMAINING_MS = "remaining_ms"
         internal const val KEY_ERROR = "error"
         internal const val PHASE_MODEL_DOWNLOAD = 0
         internal const val PHASE_TRANSCRIBING = 1
@@ -135,6 +146,17 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         private const val MAX_ATTEMPTS = 3
 
         fun episodeTag(episodeUuid: String) = "$EPISODE_TAG_PREFIX$episodeUuid"
+
+        /**
+         * Linear ETA from elapsed time and completed percentage; null when the
+         * percentage is unknown (<= 0) or the work is done (>= 100).
+         */
+        internal fun estimateRemainingMs(elapsedMs: Long, progressPercent: Int): Long? {
+            if (progressPercent <= 0 || progressPercent >= 100) {
+                return null
+            }
+            return elapsedMs * (100 - progressPercent) / progressPercent
+        }
 
         fun enqueue(context: Context, episodeUuid: String, constraints: Constraints = Constraints.NONE) {
             val data = Data.Builder()

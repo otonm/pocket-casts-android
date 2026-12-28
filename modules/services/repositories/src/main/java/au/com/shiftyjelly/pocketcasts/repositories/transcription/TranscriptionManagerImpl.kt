@@ -39,6 +39,7 @@ private fun mapToStatus(infos: List<WorkInfo>): TranscriptionStatus {
                 TranscriptionStatus.InProgress.Phase.TRANSCRIBING
             },
             progressPercent = info.progress.getInt(TranscribeEpisodeWorker.KEY_PROGRESS, -1),
+            remainingMs = info.progress.getLong(TranscribeEpisodeWorker.KEY_REMAINING_MS, -1L).takeIf { it >= 0 },
         )
 
         // QUEUED and BLOCKED (e.g. waiting for Wi-Fi) both mean "nothing happening yet".

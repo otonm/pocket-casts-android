@@ -23,6 +23,7 @@ sealed interface TranscriptionStatus {
     data class InProgress(
         val phase: Phase,
         val progressPercent: Int,
+        val remainingMs: Long? = null,
     ) : TranscriptionStatus {
         enum class Phase {
             MODEL_DOWNLOAD,
