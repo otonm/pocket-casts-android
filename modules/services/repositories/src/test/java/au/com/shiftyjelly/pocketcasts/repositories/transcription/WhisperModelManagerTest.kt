@@ -49,7 +49,7 @@ class WhisperModelManagerTest {
 
             assertTrue(result.isFailure)
             assertEquals("Whisper model checksum mismatch", result.exceptionOrNull()?.message)
-            assertFalse(manager.isModelAvailable())
+            assertEquals(ModelModelState.NOT_DOWNLOADED, manager.modelState())
             assertEquals(0, File(tempFolder.root, "whisper-models").list()?.size ?: 0)
         }
     }
@@ -70,17 +70,44 @@ class WhisperModelManagerTest {
     }
 
     @Test
-    fun `isModelAvailable is false when the model is missing`() = runTest {
-        assertFalse(manager.isModelAvailable())
+    fun `modelState is NOT_DOWNLOADED when the model is missing`() = runTest {
+        assertEquals(ModelModelState.NOT_DOWNLOADED, manager.modelState())
     }
 
     @Test
-    fun `isModelAvailable is true for a complete file`() = runTest {
+    fun `modelState is READY for a complete file`() = runTest {
         val modelsDir = File(tempFolder.root, "whisper-models")
         modelsDir.mkdirs()
         val modelFile = File(modelsDir, WhisperModelManager.MODEL_FILE_NAME)
         RandomAccessFile(modelFile, "rw").use { it.setLength(WhisperModelManager.MODEL_SIZE_BYTES) }
 
-        assertTrue(manager.isModelAvailable())
+        assertEquals(ModelModelState.READY, manager.modelState())
+    }
+
+    @Test
+    fun `modelState is INVALID for a wrong-size file`() = runTest {
+        val modelsDir = File(tempFolder.root, "whisper-models")
+        modelsDir.mkdirs()
+        val modelFile = File(modelsDir, WhisperModelManager.MODEL_FILE_NAME)
+        RandomAccessFile(modelFile, "rw").use { it.setLength(100) }
+
+        assertEquals(ModelModelState.INVALID, manager.modelState())
+    }
+
+    @Test
+    fun `verifyModel is false when the model is missing`() = runTest {
+        assertFalse(manager.verifyModel())
+    }
+
+    @Test
+    fun `deleteModel removes the model and any partial download`() = runTest {
+        val modelsDir = File(tempFolder.root, "whisper-models")
+        modelsDir.mkdirs()
+        File(modelsDir, WhisperModelManager.MODEL_FILE_NAME).writeText("model")
+        File(modelsDir, "${WhisperModelManager.MODEL_FILE_NAME}.tmp").writeText("partial")
+
+        manager.deleteModel()
+
+        assertEquals(0, modelsDir.list()?.size ?: 0)
     }
 }
