@@ -1,10 +1,11 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcription
 
-import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
@@ -17,6 +18,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import au.com.shiftyjelly.pocketcasts.deeplink.ShowEpisodeDeepLink
+import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.repositories.file.FileStorage
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
@@ -58,19 +62,27 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val episodeUuid = inputData.getString(INPUT_EPISODE_UUID) ?: return Result.failure()
+        // Drop the result notification of a previous failed attempt so it doesn't linger.
+        context.getSystemService<NotificationManager>()?.cancel(episodeUuid, NOTIFICATION_ID)
         setForeground(buildForegroundInfo(LR.string.notification_transcription_preparing))
+
+        val episode = episodeManager.findByUuid(episodeUuid) ?: return Result.failure()
 
         // Devices without a packaged native ABI can't transcribe; fail permanently.
         try {
             WhisperNative.load()
         } catch (error: UnsupportedOperationException) {
             LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, error, "Whisper unavailable, skipping transcription of $episodeUuid")
-            return Result.failure()
+            val message = "Transcription is not supported on this device"
+            notifyResult(episode, context.getString(LR.string.transcript_generate_failed), "${episode.title}: $message")
+            return Result.failure(workDataOf(KEY_ERROR to message))
         }
 
-        val episode = episodeManager.findByUuid(episodeUuid) ?: return Result.failure()
         val audioFile = fileStorage.getOrCreatePodcastEpisodeFile(episode)?.takeIf { it.isFile }
-            ?: return Result.failure(workDataOf(KEY_ERROR to "Episode is not downloaded"))
+        if (audioFile == null) {
+            notifyResult(episode, context.getString(LR.string.transcript_generate_failed), "${episode.title}: Episode is not downloaded")
+            return Result.failure(workDataOf(KEY_ERROR to "Episode is not downloaded"))
+        }
 
         return try {
             updateProgress(phase = PHASE_MODEL_DOWNLOAD, progressPercent = 0)
@@ -96,6 +108,7 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             }
             transcriptStore.saveTranscript(episode, result.segments, result.language)
             LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Transcribed episode $episodeUuid (${result.segments.size} segments)")
+            notifyResult(episode, context.getString(LR.string.notification_transcription_complete), episode.title)
             Result.success()
         } catch (error: CancellationException) {
             throw error
@@ -108,23 +121,50 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             if (isTransient) {
                 Result.retry()
             } else {
-                Result.failure(workDataOf(KEY_ERROR to (error.message ?: "Transcription failed")))
+                val message = error.message ?: "Transcription failed"
+                notifyResult(episode, context.getString(LR.string.transcript_generate_failed), "${episode.title}: $message")
+                Result.failure(workDataOf(KEY_ERROR to message))
             }
         }
     }
 
     private suspend fun updateProgress(phase: Int, progressPercent: Int, remainingMs: Long? = null) {
         setProgress(workDataOf(KEY_PHASE to phase, KEY_PROGRESS to progressPercent, KEY_REMAINING_MS to (remainingMs ?: -1L)))
-        val text = when (phase) {
-            PHASE_MODEL_DOWNLOAD -> context.getString(LR.string.notification_transcription_model_downloading, progressPercent.coerceAtLeast(0))
-            else -> context.getString(LR.string.notification_transcription_in_progress)
+        val builder = progressChannelBuilder()
+        when (phase) {
+            PHASE_MODEL_DOWNLOAD -> {
+                val percent = progressPercent.coerceAtLeast(0)
+                builder
+                    .setContentText(context.getString(LR.string.notification_transcription_model_downloading, percent))
+                    .setProgress(100, percent, false)
+            }
+
+            else -> {
+                if (progressPercent >= 0) {
+                    val minutes = remainingMs?.let { it / 60_000 } ?: 0
+                    val text = buildString {
+                        append(context.getString(LR.string.transcription_job_transcribing_percent, progressPercent))
+                        if (minutes >= 1) {
+                            append(" · ")
+                            append(context.getString(LR.string.transcription_time_left, minutes))
+                        }
+                    }
+                    builder.setContentText(text).setProgress(100, progressPercent, false)
+                } else {
+                    builder
+                        .setContentText(context.getString(LR.string.notification_transcription_in_progress))
+                        .setProgress(0, 0, true)
+                }
+            }
         }
         val manager = context.getSystemService<NotificationManager>() ?: return
-        manager.notify(NOTIFICATION_ID, buildNotification(text))
+        manager.notify(NOTIFICATION_ID, builder.build())
     }
 
     private fun buildForegroundInfo(messageRes: Int): ForegroundInfo {
-        val notification = buildNotification(context.getString(messageRes))
+        val notification = progressChannelBuilder()
+            .setContentText(context.getString(messageRes))
+            .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -132,12 +172,39 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         }
     }
 
-    private fun buildNotification(text: String): Notification = notificationHelper.transcriptionChannelBuilder()
+    private fun progressChannelBuilder(): NotificationCompat.Builder = notificationHelper.transcriptionChannelBuilder()
         .setSmallIcon(IR.drawable.notification)
         .setContentTitle(context.getString(LR.string.notification_transcription_title))
-        .setContentText(text)
         .setOngoing(true)
-        .build()
+        // This notification is re-posted about twice a second; on a DEFAULT channel it would alert on every re-post.
+        .setSilent(true)
+        .setOnlyAlertOnce(true)
+
+    private fun notifyResult(episode: PodcastEpisode, title: String, text: String) {
+        val manager = context.getSystemService<NotificationManager>() ?: return
+        val intent = ShowEpisodeDeepLink(
+            episodeUuid = episode.uuid,
+            podcastUuid = episode.podcastUuid,
+            sourceView = EpisodeViewSource.NOTIFICATION.key,
+            autoPlay = false,
+        ).toIntent(context)
+        // The episode uuid as request code keeps each episode's PendingIntent unique.
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            episode.uuid.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = notificationHelper.transcriptionChannelBuilder()
+            .setSmallIcon(IR.drawable.notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+        // Tagged by episode so result notifications don't replace each other or die with the untagged foreground notification.
+        manager.notify(episode.uuid, NOTIFICATION_ID, notification)
+    }
 
     companion object {
         internal const val WORKER_TAG = "TranscribeEpisodeTask"

@@ -120,7 +120,7 @@ class NotificationHelperImpl @Inject constructor(@ApplicationContext private val
         }
         channelList.add(fixDownloadsCompleteChannel)
 
-        val transcriptionChannel = NotificationChannel(Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_TRANSCRIPTION.id, "Transcription", NotificationManager.IMPORTANCE_LOW).apply {
+        val transcriptionChannel = NotificationChannel(Settings.NotificationChannel.NOTIFICATION_CHANNEL_ID_TRANSCRIPTION.id, "Transcription", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = context.getString(LR.string.notification_channel_description_transcription)
             setShowBadge(false)
             enableVibration(false)

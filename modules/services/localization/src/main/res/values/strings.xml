@@ -2556,6 +2556,7 @@
     <string name="notification_transcription_preparing">Preparing transcription</string>
     <string name="notification_transcription_model_downloading">Downloading transcription model… %1$d%%</string>
     <string name="notification_transcription_in_progress">Transcribing audio</string>
+    <string name="notification_transcription_complete">Transcription complete</string>
     <string name="notification_channel_description_daily_reminders">Shows helpful suggestions to support your listening routine.</string>
     <string name="notification_channel_description_trending_and_recommendations">Shows trending podcasts and curated recommendations to help you discover new favorites</string>
     <string name="notification_channel_description_new_features_and_tips">Shows notifications about new features, updates, and handy tips to help you optimize your Pocket Casts experience</string>
