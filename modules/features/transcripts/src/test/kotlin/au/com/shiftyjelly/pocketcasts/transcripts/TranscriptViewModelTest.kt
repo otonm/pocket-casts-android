@@ -21,6 +21,7 @@ import au.com.shiftyjelly.pocketcasts.sharing.SharingResponse
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
 import java.util.Date
+import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -514,6 +515,22 @@ class TranscriptViewModelTest {
     }
 
     @Test
+    fun `queued transcription status is reflected in ui state`() = runTest {
+        viewModel.uiState.test {
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+
+            transcriptionManager.statusFlow.value = TranscriptionStatus.Queued
+
+            var state = awaitItem()
+            while (state.transcriptionStatus != TranscriptionStatus.Queued) {
+                state = awaitItem()
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `completed transcription reloads a failed transcript`() = runTest {
         transcriptManager.shouldLoadTranscripts = false
 
@@ -587,4 +604,6 @@ private class TestTranscriptionManager : TranscriptionManager {
     }
 
     override fun observeJobs(): Flow<List<TranscriptionJob>> = emptyFlow()
+
+    override fun dismissJob(jobId: UUID) = Unit
 }

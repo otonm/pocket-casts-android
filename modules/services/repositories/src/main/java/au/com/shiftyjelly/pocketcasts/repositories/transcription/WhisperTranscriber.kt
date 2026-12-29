@@ -6,14 +6,18 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.concurrent.thread
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -21,8 +25,9 @@ import kotlinx.coroutines.withContext
  * timestamped [TranscriptSegment]s.
  *
  * The model context is kept alive across episodes (loading costs seconds and
- * RAM); the transcription worker is the only caller and runs on a single
- * thread, so no locking is needed.
+ * RAM). WorkManager may run several transcription workers in parallel, and
+ * whisper_full is not safe to run twice at once on one context, so a mutex
+ * serializes every use of the native model handle.
  */
 @Singleton
 class WhisperTranscriber @Inject constructor(
@@ -30,6 +35,7 @@ class WhisperTranscriber @Inject constructor(
     private val audioPcmExtractor: AudioPcmExtractor,
     @ApplicationContext private val context: Context,
 ) {
+    private val mutex = Mutex()
     private var modelHandle = 0L
 
     /**
@@ -43,23 +49,25 @@ class WhisperTranscriber @Inject constructor(
         episodeAudio: File,
         language: String? = null,
         onProgress: suspend (Int) -> Unit = {},
-    ): TranscriptionResult = withContext(Dispatchers.IO) {
-        WhisperNative.load()
-        val modelFile = modelManager.ensureModel()
-        val tempDir = File(context.cacheDir, "whisper-transcription").apply { mkdirs() }
-        val wavFile = File.createTempFile("episode-", ".wav", tempDir)
-        try {
-            val handle = ensureModelLoaded(modelFile)
-            audioPcmExtractor.extractToWav(episodeAudio, wavFile)
-            coroutineContext.ensureActive()
-            val result = runNativeTranscribe(handle, wavFile.absolutePath, language, onProgress)
-            if (result.isEmpty()) {
-                throw IOException("Whisper transcription failed for ${episodeAudio.name}")
+    ): TranscriptionResult = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            WhisperNative.load()
+            val modelFile = modelManager.ensureModel()
+            val tempDir = File(context.cacheDir, "whisper-transcription").apply { mkdirs() }
+            val wavFile = File.createTempFile("episode-", ".wav", tempDir)
+            try {
+                val handle = ensureModelLoaded(modelFile)
+                audioPcmExtractor.extractToWav(episodeAudio, wavFile)
+                coroutineContext.ensureActive()
+                val result = runNativeTranscribe(handle, wavFile.absolutePath, language, onProgress)
+                if (result.isEmpty()) {
+                    throw IOException("Whisper transcription failed for ${episodeAudio.name}")
+                }
+                val detectedLanguage = WhisperNative.nativeGetDetectedLanguage(handle).takeIf { it.isNotEmpty() }
+                TranscriptionResult(segments = parseSegments(result), language = detectedLanguage)
+            } finally {
+                wavFile.delete()
             }
-            val detectedLanguage = WhisperNative.nativeGetDetectedLanguage(handle).takeIf { it.isNotEmpty() }
-            TranscriptionResult(segments = parseSegments(result), language = detectedLanguage)
-        } finally {
-            wavFile.delete()
         }
     }
 
@@ -86,16 +94,20 @@ class WhisperTranscriber @Inject constructor(
                 delay(PROGRESS_POLL_INTERVAL_MS)
             }
             return future.get()
+        } catch (error: ExecutionException) {
+            // Unwrap so IOException-based retry logic in the worker sees the real failure.
+            throw error.cause ?: error
         } catch (error: CancellationException) {
-            WhisperNative.nativeRequestCancelTranscribe(handle)
+            withContext(NonCancellable) {
+                // The native code clears its cancel flag when a whisper run starts, so a
+                // single early request can be lost; keep asking until the native call
+                // has really stopped, or the next job would enter the same context.
+                while (!future.isDone) {
+                    WhisperNative.nativeRequestCancelTranscribe(handle)
+                    delay(PROGRESS_POLL_INTERVAL_MS)
+                }
+            }
             throw error
-        }
-    }
-
-    fun releaseModel() {
-        if (modelHandle != 0L) {
-            WhisperNative.nativeReleaseModel(modelHandle)
-            modelHandle = 0L
         }
     }
 

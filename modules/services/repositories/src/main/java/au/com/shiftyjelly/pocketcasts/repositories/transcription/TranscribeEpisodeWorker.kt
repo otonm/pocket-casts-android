@@ -79,12 +79,19 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             }
             currentCoroutineContext().ensureActive()
             updateProgress(phase = PHASE_TRANSCRIBING, progressPercent = -1)
-            val transcribeStartedAt = System.currentTimeMillis()
+            // Start the ETA clock at the first progress callback: transcribe() may block
+            // waiting for another job's native context or extracting audio, which must not
+            // count toward the estimate.
+            var transcribeStartedAt = 0L
             val result = transcriber.transcribe(audioFile) { percent ->
+                val now = System.currentTimeMillis()
+                if (transcribeStartedAt == 0L) {
+                    transcribeStartedAt = now
+                }
                 updateProgress(
                     phase = PHASE_TRANSCRIBING,
                     progressPercent = percent,
-                    remainingMs = estimateRemainingMs(System.currentTimeMillis() - transcribeStartedAt, percent),
+                    remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent),
                 )
             }
             transcriptStore.saveTranscript(episode, result.segments, result.language)

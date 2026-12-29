@@ -272,7 +272,7 @@ private fun TranscriptContent(
 
         is TranscriptState.NoContent -> {
             val status = uiState.transcriptionStatus
-            val isGenerating = status is TranscriptionStatus.InProgress
+            val isGenerating = status is TranscriptionStatus.InProgress || status is TranscriptionStatus.Queued
             val description = when (status) {
                 is TranscriptionStatus.InProgress ->
                     if (status.phase == TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD) {
@@ -280,6 +280,8 @@ private fun TranscriptContent(
                     } else {
                         stringResource(LR.string.transcript_generating)
                     }
+
+                TranscriptionStatus.Queued -> stringResource(LR.string.transcription_job_queued)
 
                 is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
 

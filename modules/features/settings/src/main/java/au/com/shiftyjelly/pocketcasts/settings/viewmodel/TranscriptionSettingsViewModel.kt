@@ -81,10 +81,12 @@ class TranscriptionSettingsViewModel @Inject constructor(
     fun downloadModel() {
         viewModelScope.launch {
             _uiState.update { it.copy(modelDownloadProgress = 0) }
-            runCatching {
+            try {
                 modelManager.ensureModel { percent ->
                     _uiState.update { it.copy(modelDownloadProgress = percent) }
                 }
+            } catch (error: Exception) {
+                // Ignored on purpose; refreshModelState() below surfaces the failed model state.
             }
             _uiState.update { it.copy(modelDownloadProgress = null) }
             refreshModelState()

@@ -141,8 +141,11 @@ private fun modelStateText(uiState: UiState): String {
     }
     return when (uiState.modelState) {
         null -> stringResource(LR.string.transcription_model_checking)
+
         ModelModelState.NOT_DOWNLOADED -> stringResource(LR.string.transcription_model_not_downloaded)
+
         ModelModelState.INVALID -> stringResource(LR.string.transcription_model_invalid)
+
         ModelModelState.READY ->
             if (uiState.isVerifyingModel) {
                 stringResource(LR.string.transcription_model_checking)
@@ -178,18 +181,23 @@ private fun JobRow(job: JobUi, onCancelJob: (String) -> Unit) {
 private fun jobStateText(job: JobUi): String {
     val base = when (job.state) {
         TranscriptionJobState.QUEUED -> stringResource(LR.string.transcription_job_queued)
+
         TranscriptionJobState.WAITING_FOR_CONSTRAINTS -> stringResource(LR.string.transcription_job_waiting)
+
         TranscriptionJobState.DOWNLOADING_MODEL ->
             stringResource(LR.string.transcript_generating_model, job.progressPercent.coerceAtLeast(0))
+
         TranscriptionJobState.TRANSCRIBING ->
             if (job.progressPercent >= 0) {
                 stringResource(LR.string.transcription_job_transcribing_percent, job.progressPercent)
             } else {
                 stringResource(LR.string.transcript_generating)
             }
+
         TranscriptionJobState.FAILED ->
             job.errorMessage?.let { "${stringResource(LR.string.transcript_generate_failed)}: $it" }
                 ?: stringResource(LR.string.transcript_generate_failed)
+
         TranscriptionJobState.SUCCEEDED,
         TranscriptionJobState.CANCELLED,
         -> ""
