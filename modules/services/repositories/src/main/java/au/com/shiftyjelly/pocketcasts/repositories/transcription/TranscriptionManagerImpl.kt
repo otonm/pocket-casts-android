@@ -19,7 +19,8 @@ class TranscriptionManagerImpl @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : TranscriptionManager {
 
-    // shortcut: in-memory only, a dismissed failure can reappear after a restart until WorkManager prunes it; persist if that annoys.
+    // shortcut: in-memory only, a dismissed failure can reappear after a restart until WorkManager
+    // prunes it; persist if that annoys.
     private val dismissedJobIds = MutableStateFlow<Set<UUID>>(emptySet())
 
     override fun enqueueTranscription(episodeUuid: String) {

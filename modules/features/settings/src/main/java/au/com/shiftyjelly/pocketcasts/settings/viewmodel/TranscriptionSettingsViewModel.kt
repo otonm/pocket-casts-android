@@ -4,15 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelModelState
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJob
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJobState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.WhisperModelManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @HiltViewModel
 class TranscriptionSettingsViewModel @Inject constructor(
@@ -35,7 +39,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
     private fun refreshModelState() {
         viewModelScope.launch {
             val state = modelManager.modelState()
-            _uiState.update { it.copy(modelState = state, isDeleteEnabled = computeDeleteEnabled(state, it.jobs)) }
+            _uiState.update { it.copy(modelState = state) }
             if (state == ModelModelState.READY) {
                 _uiState.update { it.copy(isVerifyingModel = true) }
                 val isValid = modelManager.verifyModel()
@@ -44,7 +48,6 @@ class TranscriptionSettingsViewModel @Inject constructor(
                     it.copy(
                         isVerifyingModel = false,
                         modelState = verifiedState,
-                        isDeleteEnabled = computeDeleteEnabled(verifiedState, it.jobs),
                     )
                 }
             }
@@ -52,12 +55,16 @@ class TranscriptionSettingsViewModel @Inject constructor(
     }
 
     private fun observeJobs() {
+        var previousJobs: List<TranscriptionJob> = emptyList()
         viewModelScope.launch {
             transcriptionManager.observeJobs().collect { jobs ->
+                val hadDownloadingModel = previousJobs.any { it.state == TranscriptionJobState.DOWNLOADING_MODEL }
+                previousJobs = jobs
                 val jobUis = jobs
                     .filter { it.state in VISIBLE_STATES }
                     .map { job ->
                         JobUi(
+                            id = job.id,
                             episodeUuid = job.episodeUuid,
                             title = titleFor(job.episodeUuid),
                             state = job.state,
@@ -66,27 +73,37 @@ class TranscriptionSettingsViewModel @Inject constructor(
                             errorMessage = job.errorMessage,
                         )
                     }
-                _uiState.update { it.copy(jobs = jobUis, isDeleteEnabled = computeDeleteEnabled(it.modelState, jobUis)) }
+                _uiState.update { it.copy(jobs = jobUis) }
+                // A background job may have downloaded the model while this screen was open.
+                if (hadDownloadingModel && jobs.none { it.state == TranscriptionJobState.DOWNLOADING_MODEL }) {
+                    refreshModelState()
+                }
             }
         }
     }
 
     private suspend fun titleFor(episodeUuid: String): String {
         titleCache[episodeUuid]?.let { return it }
-        val title = episodeManager.findEpisodeByUuid(episodeUuid)?.title ?: episodeUuid
+        val title = episodeManager.findEpisodeByUuid(episodeUuid)?.title ?: return episodeUuid
         titleCache[episodeUuid] = title
         return title
     }
 
     fun downloadModel() {
+        if (_uiState.value.modelDownloadProgress != null) {
+            return
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(modelDownloadProgress = 0) }
+            _uiState.update { it.copy(modelDownloadProgress = 0, isModelDownloadFailed = false) }
             try {
                 modelManager.ensureModel { percent ->
                     _uiState.update { it.copy(modelDownloadProgress = percent) }
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                // Ignored on purpose; refreshModelState() below surfaces the failed model state.
+                Timber.e(error, "Failed to download the transcription model")
+                _uiState.update { it.copy(isModelDownloadFailed = true) }
             }
             _uiState.update { it.copy(modelDownloadProgress = null) }
             refreshModelState()
@@ -104,21 +121,33 @@ class TranscriptionSettingsViewModel @Inject constructor(
         transcriptionManager.cancelTranscription(episodeUuid)
     }
 
-    private fun computeDeleteEnabled(modelState: ModelModelState?, jobs: List<JobUi>): Boolean {
-        val modelPresent = modelState == ModelModelState.READY || modelState == ModelModelState.INVALID
-        return modelPresent && jobs.none { it.state in ACTIVE_STATES }
+    fun dismissJob(jobId: UUID) {
+        transcriptionManager.dismissJob(jobId)
     }
 
     data class UiState(
         val modelState: ModelModelState? = null,
         val isVerifyingModel: Boolean = false,
         val modelDownloadProgress: Int? = null,
+        val isModelDownloadFailed: Boolean = false,
         val modelSizeBytes: Long = 0L,
         val jobs: List<JobUi> = emptyList(),
-        val isDeleteEnabled: Boolean = false,
-    )
+    ) {
+        val isDeleteEnabled: Boolean
+            get() {
+                val modelPresent = modelState == ModelModelState.READY || modelState == ModelModelState.INVALID
+                return modelPresent &&
+                    !isVerifyingModel &&
+                    modelDownloadProgress == null &&
+                    jobs.none { it.state in ACTIVE_STATES }
+            }
+
+        val isDownloadEnabled: Boolean
+            get() = modelDownloadProgress == null && jobs.none { it.state == TranscriptionJobState.DOWNLOADING_MODEL }
+    }
 
     data class JobUi(
+        val id: UUID,
         val episodeUuid: String,
         val title: String,
         val state: TranscriptionJobState,

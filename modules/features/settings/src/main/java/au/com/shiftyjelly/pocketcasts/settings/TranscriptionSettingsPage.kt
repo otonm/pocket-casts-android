@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.Button
@@ -18,18 +16,25 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import au.com.shiftyjelly.pocketcasts.compose.bars.NavigationButton
+import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.bars.ThemedTopAppBar
 import au.com.shiftyjelly.pocketcasts.compose.components.SettingRow
+import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelModelState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJobState
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.TranscriptionSettingsViewModel.JobUi
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.TranscriptionSettingsViewModel.UiState
-import java.util.Locale
+import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
+import au.com.shiftyjelly.pocketcasts.utils.Util
+import java.util.UUID
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -39,7 +44,9 @@ internal fun TranscriptionSettingsPage(
     onDownloadModel: () -> Unit,
     onDeleteModel: () -> Unit,
     onCancelJob: (String) -> Unit,
+    onDismissJob: (UUID) -> Unit,
     onBackPress: () -> Unit,
+    bottomInset: Dp,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -47,13 +54,11 @@ internal fun TranscriptionSettingsPage(
     ) {
         ThemedTopAppBar(
             title = stringResource(LR.string.settings_title_transcription),
-            navigationButton = NavigationButton.Back,
+            bottomShadow = true,
             onNavigationClick = onBackPress,
-            style = ThemedTopAppBar.Style.Solid,
-            windowInsets = WindowInsets.statusBars,
         )
         LazyColumn(
-            contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset + 8.dp),
             modifier = Modifier
                 .weight(1f)
                 .background(MaterialTheme.theme.colors.primaryUi02),
@@ -85,9 +90,13 @@ internal fun TranscriptionSettingsPage(
             } else {
                 items(
                     items = uiState.jobs,
-                    key = { it.episodeUuid },
+                    key = { it.id.toString() },
                 ) { job ->
-                    JobRow(job = job, onCancelJob = onCancelJob)
+                    JobRow(
+                        job = job,
+                        onCancelJob = onCancelJob,
+                        onDismissJob = onDismissJob,
+                    )
                 }
             }
         }
@@ -115,7 +124,7 @@ private fun ModelRow(
                     if (showDownload) {
                         Button(
                             onClick = onDownloadModel,
-                            enabled = uiState.modelDownloadProgress == null,
+                            enabled = uiState.isDownloadEnabled,
                         ) {
                             Text(text = stringResource(LR.string.transcription_download_model))
                         }
@@ -139,6 +148,9 @@ private fun modelStateText(uiState: UiState): String {
     uiState.modelDownloadProgress?.let { percent ->
         return stringResource(LR.string.transcript_generating_model, percent)
     }
+    if (uiState.isModelDownloadFailed && uiState.modelState != ModelModelState.READY) {
+        return stringResource(LR.string.transcription_model_download_failed)
+    }
     return when (uiState.modelState) {
         null -> stringResource(LR.string.transcription_model_checking)
 
@@ -150,13 +162,20 @@ private fun modelStateText(uiState: UiState): String {
             if (uiState.isVerifyingModel) {
                 stringResource(LR.string.transcription_model_checking)
             } else {
-                stringResource(LR.string.transcription_model_ready, formatSize(uiState.modelSizeBytes))
+                stringResource(
+                    LR.string.transcription_model_ready,
+                    Util.formattedBytes(uiState.modelSizeBytes, LocalContext.current),
+                )
             }
     }
 }
 
 @Composable
-private fun JobRow(job: JobUi, onCancelJob: (String) -> Unit) {
+private fun JobRow(
+    job: JobUi,
+    onCancelJob: (String) -> Unit,
+    onDismissJob: (UUID) -> Unit,
+) {
     SettingRow(
         primaryText = job.title,
         secondaryText = jobStateText(job),
@@ -164,7 +183,7 @@ private fun JobRow(job: JobUi, onCancelJob: (String) -> Unit) {
         additionalContent = {
             Row(modifier = Modifier.padding(top = 8.dp)) {
                 if (job.state == TranscriptionJobState.FAILED) {
-                    TextButton(onClick = { onCancelJob(job.episodeUuid) }) {
+                    TextButton(onClick = { onDismissJob(job.id) }) {
                         Text(text = stringResource(LR.string.transcription_dismiss))
                     }
                 } else {
@@ -209,4 +228,43 @@ private fun jobStateText(job: JobUi): String {
     return if (eta != null) "$base · $eta" else base
 }
 
-private fun formatSize(bytes: Long): String = String.format(Locale.getDefault(), "%.1f MB", bytes / 1_000_000.0)
+@Preview
+@Composable
+private fun TranscriptionSettingsPagePreview(
+    @PreviewParameter(ThemePreviewParameterProvider::class) themeType: Theme.ThemeType,
+) {
+    AppThemeWithBackground(themeType) {
+        TranscriptionSettingsPage(
+            uiState = UiState(
+                modelState = ModelModelState.READY,
+                modelSizeBytes = 147_951_465L,
+                jobs = listOf(
+                    JobUi(
+                        id = UUID.randomUUID(),
+                        episodeUuid = "ep-1",
+                        title = "Episode One",
+                        state = TranscriptionJobState.TRANSCRIBING,
+                        progressPercent = 42,
+                        remainingMs = 120_000,
+                        errorMessage = null,
+                    ),
+                    JobUi(
+                        id = UUID.randomUUID(),
+                        episodeUuid = "ep-2",
+                        title = "Episode Two",
+                        state = TranscriptionJobState.FAILED,
+                        progressPercent = -1,
+                        remainingMs = null,
+                        errorMessage = "Transcription worker stopped unexpectedly",
+                    ),
+                ),
+            ),
+            onDownloadModel = {},
+            onDeleteModel = {},
+            onCancelJob = {},
+            onDismissJob = {},
+            onBackPress = {},
+            bottomInset = 0.dp,
+        )
+    }
+}

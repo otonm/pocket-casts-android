@@ -3143,6 +3143,7 @@
     <string name="transcription_model_ready">Ready · %1$s</string>
     <string name="transcription_model_invalid">Invalid — re-download required</string>
     <string name="transcription_model_checking">Checking…</string>
+    <string name="transcription_model_download_failed">Download failed. Check your connection and try again.</string>
     <string name="transcription_download_model">Download</string>
     <string name="transcription_delete_model">Delete</string>
     <string name="transcription_jobs_title">Transcriptions</string>
