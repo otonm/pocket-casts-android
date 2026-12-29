@@ -387,8 +387,10 @@ private class DownloadQueueController(
                 if (settings.autoTranscribeDownloads.value) {
                     // Automatic transcription may download a large model, so it always
                     // waits for Wi-Fi, even when the download itself ran on mobile data.
-                    val transcriptionConstraints = Constraints.Builder(constraints)
+                    val transcriptionConstraints = Constraints.Builder()
+                        .setRequiresCharging(constraints.requiresCharging())
                         .setRequiredNetworkType(NetworkType.UNMETERED)
+                        .setRequiresStorageNotLow(constraints.requiresStorageNotLow())
                         .build()
                     TranscribeEpisodeWorker.enqueue(context, episode.uuid, transcriptionConstraints)
                 }
