@@ -90,7 +90,8 @@ class AudioPcmExtractor @Inject constructor() {
             while (true) {
                 coroutineContext.ensureActive()
                 val inputIndex = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
-                if (inputIndex >= 0) {
+                // MediaCodec forbids queueing input after END_OF_STREAM was queued.
+                if (inputIndex >= 0 && !eosQueued) {
                     val inputBuffer = codec.getInputBuffer(inputIndex)!!
                     inputBuffer.clear()
                     val sampleSize = extractor.readSampleData(inputBuffer, 0)
@@ -125,11 +126,14 @@ class AudioPcmExtractor @Inject constructor() {
                                 interleaved = FloatArray(frames * channelCount)
                                 mono = FloatArray(frames)
                             }
+                            if (frames > mono.size) {
+                                mono = FloatArray(frames)
+                            }
                             outputBuffer.order(ByteOrder.LITTLE_ENDIAN)
                             outputBuffer.position(bufferInfo.offset)
                             readInterleaved(outputBuffer, interleaved, frames * channelCount, isFloatOutput)
-                            val monoFrames = mixToMono(interleaved, channelCount, mono)
-                            resampler.process(mono, monoFrames) { sample ->
+                            mixToMono(interleaved, frames, channelCount, mono)
+                            resampler.process(mono, frames) { sample ->
                                 writeScratch[writePos++] = (sample.toInt() and 0xFF).toByte()
                                 writeScratch[writePos++] = ((sample.toInt() shr 8) and 0xFF).toByte()
                                 pcmBytes += 2

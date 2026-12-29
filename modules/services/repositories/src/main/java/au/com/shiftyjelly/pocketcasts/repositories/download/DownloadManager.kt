@@ -6,6 +6,7 @@ import androidx.lifecycle.asFlow
 import androidx.room.withTransaction
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.Operation
 import androidx.work.WorkManager
@@ -243,6 +244,9 @@ private class DownloadQueueController(
         episodeUuids.forEach { episodeUuid ->
             workManager.cancelAllWorkByTag(DownloadEpisodeWorker.episodeTag(episodeUuid))
             workManager.cancelAllWorkByTag(UpdateShowNotesTask.episodeTag(episodeUuid))
+            // The audio file is deleted below; a queued transcription would otherwise
+            // run against the missing file and fail with an error notification.
+            workManager.cancelAllWorkByTag(TranscribeEpisodeWorker.episodeTag(episodeUuid))
         }
         return resetEpisodes.values
     }
@@ -381,7 +385,12 @@ private class DownloadQueueController(
             is PodcastEpisode -> {
                 UpdateShowNotesTask.enqueue(episode, constraints, context)
                 if (settings.autoTranscribeDownloads.value) {
-                    TranscribeEpisodeWorker.enqueue(context, episode.uuid, constraints)
+                    // Automatic transcription may download a large model, so it always
+                    // waits for Wi-Fi, even when the download itself ran on mobile data.
+                    val transcriptionConstraints = Constraints.Builder(constraints)
+                        .setRequiredNetworkType(NetworkType.UNMETERED)
+                        .build()
+                    TranscribeEpisodeWorker.enqueue(context, episode.uuid, transcriptionConstraints)
                 }
             }
 
