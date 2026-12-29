@@ -46,7 +46,7 @@ class MultiSelectToolbarItemsTest {
         assertEquals(listOf(R.id.menu_download, R.id.menu_archive, R.id.menu_mark_played, R.id.menu_playnext), items.icons.map { it.actionId })
         assertEquals(
             MultiSelectToolbarOverflow.BottomSheet(
-                actionIds = listOf(UR.id.menu_add_to_playlist, R.id.menu_playlast, R.id.menu_star, R.id.menu_share),
+                actionIds = listOf(UR.id.menu_add_to_playlist, R.id.menu_playlast, R.id.menu_star, R.id.menu_share, UR.id.menu_transcribe),
                 showRemoveListeningHistory = false,
             ),
             items.overflow,
@@ -172,6 +172,7 @@ class MultiSelectToolbarItemsTest {
         applicationScope = mock<CoroutineScope>(),
         shareDialogFactory = mock(),
         addToPlaylistFragmentFactory = mock(),
+        transcriptionManager = mock(),
     )
 
     private fun bookmarksHelper(source: SourceView = SourceView.PLAYER) = MultiSelectBookmarksHelper(

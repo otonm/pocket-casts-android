@@ -10,7 +10,7 @@ class MultiSelectEpisodeActionTest {
 
     @Test
     fun testListFromIds() {
-        val ids = listOf("star", "play_last", "play_next", "download", "archive", "share", "mark_as_played", "add_to_playlist", "remove_listening_history")
+        val ids = listOf("star", "play_last", "play_next", "download", "archive", "share", "mark_as_played", "add_to_playlist", "remove_listening_history", "transcribe")
         val result = MultiSelectEpisodeAction.listFromIds(ids)
         val expectedActions = listOf(
             MultiSelectEpisodeAction.Star,
@@ -22,6 +22,7 @@ class MultiSelectEpisodeActionTest {
             MultiSelectEpisodeAction.MarkAsPlayed,
             MultiSelectEpisodeAction.AddToPlaylist,
             MultiSelectEpisodeAction.RemoveListeningHistory,
+            MultiSelectEpisodeAction.Transcribe,
         )
         assertEquals(expectedActions, result)
     }

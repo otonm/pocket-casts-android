@@ -120,6 +120,7 @@ class MultiSelectTopBarTest {
             applicationScope = mock<CoroutineScope>(),
             shareDialogFactory = mock(),
             addToPlaylistFragmentFactory = mock(),
+            transcriptionManager = mock(),
         ).apply { source = SourceView.FILTERS }
         composeTestRule.runOnUiThread {
             helper.isMultiSelecting = true

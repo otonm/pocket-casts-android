@@ -6,6 +6,9 @@ import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadProgressCach
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
+import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import java.util.Date
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +43,12 @@ class EpisodeFragmentViewModelTest {
         on { playbackStateLive } doReturn MutableLiveData<PlaybackState>()
     }
 
+    private val transcriptionStatus = MutableStateFlow<TranscriptionStatus>(TranscriptionStatus.Idle)
+    private val transcriptionManager = mock<TranscriptionManager> {
+        on { observeStatus(episode.uuid) } doReturn transcriptionStatus
+    }
+    private val transcriptManager = mock<TranscriptManager>()
+
     private lateinit var viewModel: EpisodeFragmentViewModel
 
     @Before
@@ -56,7 +65,8 @@ class EpisodeFragmentViewModelTest {
             downloadQueue = mock(),
             downloadProgressCache = downloadProgressCache,
             showNotesManager = mock(),
-            transcriptManager = mock(),
+            transcriptManager = transcriptManager,
+            transcriptionManager = transcriptionManager,
         )
         viewModel.setup(
             episodeUuid = episode.uuid,
@@ -121,6 +131,20 @@ class EpisodeFragmentViewModelTest {
         assertEquals(UpNextStatus.NotInUpNext, state.upNextStatusOf("missing"))
         assertEquals(UpNextStatus.NotInUpNext, state.upNextStatusOf(null))
         assertEquals(UpNextStatus.NotInUpNext, UpNextQueue.State.Empty.upNextStatusOf("episode"))
+    }
+
+    @Test
+    fun `transcription status reaches the page state`() {
+        transcriptionStatus.value = TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.TRANSCRIBING, progressPercent = 42)
+
+        assertEquals(TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.TRANSCRIBING, progressPercent = 42), viewModel.pageState.value.transcriptionStatus)
+    }
+
+    @Test
+    fun `a completed transcription loads the transcript again when none was loaded`() {
+        transcriptionStatus.value = TranscriptionStatus.Completed
+
+        verifyBlocking(transcriptManager, timeout(1_000).times(2)) { loadTranscript(episode.uuid) }
     }
 
     private fun loaded(current: PodcastEpisode, queue: List<PodcastEpisode>): UpNextQueue.State {
