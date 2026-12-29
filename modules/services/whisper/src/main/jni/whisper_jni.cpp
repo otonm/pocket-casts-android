@@ -1,6 +1,7 @@
 #include <android/log.h>
 #include <jni.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -101,12 +102,23 @@ bool readWavSamples(const char *path, std::vector<float> &out) {
                 std::fclose(file);
                 return false;
             }
+            // Convert in chunks so a long file never holds both the full int16
+            // buffer and the full float buffer at once.
             const size_t sampleCount = size / 2;
-            std::vector<int16_t> pcm(sampleCount);
-            const size_t read = std::fread(pcm.data(), 2, sampleCount, file);
-            out.reserve(read);
-            for (size_t i = 0; i < read; i++) {
-                out.push_back(static_cast<float>(pcm[i]) / 32768.0f);
+            out.reserve(sampleCount);
+            constexpr size_t kChunkSamples = 65536;
+            std::vector<int16_t> chunk(kChunkSamples);
+            size_t converted = 0;
+            while (converted < sampleCount) {
+                const size_t wanted = std::min(kChunkSamples, sampleCount - converted);
+                const size_t read = std::fread(chunk.data(), 2, wanted, file);
+                for (size_t i = 0; i < read; i++) {
+                    out.push_back(static_cast<float>(chunk[i]) / 32768.0f);
+                }
+                converted += read;
+                if (read < wanted) {
+                    break; // truncated file: keep whatever could be read
+                }
             }
             haveData = true;
             if (size % 2 != 0) {
@@ -153,9 +165,10 @@ int transcribeThreadCount() {
 }
 
 // Per-handle transcription state: progress reporting + cooperative cancel.
-// Handles are whisper_context pointers and multiple episodes can transcribe
-// concurrently, so state is keyed by handle. progress == -1 means "started,
-// no callback yet" (indeterminate).
+// State is keyed by handle, but only one transcription is ever in flight: a
+// single whisper_context cannot run twice at once, so the Kotlin caller
+// (WhisperTranscriber) serializes episodes with a mutex. progress == -1 means
+// "started, no callback yet" (indeterminate).
 struct TranscribeState {
     std::atomic<int> progress{-1};
     std::atomic<bool> cancelRequested{false};
@@ -163,6 +176,18 @@ struct TranscribeState {
 
 std::mutex g_stateMutex;
 std::unordered_map<int64_t, std::shared_ptr<TranscribeState>> g_states;
+
+// Returns a new byte array holding `data`, or nullptr if the allocation failed
+// (a Java OutOfMemory exception is then already pending).
+jbyteArray newBytes(JNIEnv *env, const std::string &data) {
+    jbyteArray array = env->NewByteArray(static_cast<jsize>(data.size()));
+    if (array == nullptr) {
+        return nullptr;
+    }
+    env->SetByteArrayRegion(array, 0, static_cast<jsize>(data.size()),
+                            reinterpret_cast<const jbyte *>(data.data()));
+    return array;
+}
 
 // Installs a fresh state for `handle`, clearing progress/cancel from any
 // previous run that reused the handle.
@@ -174,6 +199,12 @@ void resetTranscribeState(int64_t handle) {
 void removeTranscribeState(int64_t handle) {
     std::lock_guard<std::mutex> lock(g_stateMutex);
     g_states.erase(handle);
+}
+
+bool cancelWasRequested(int64_t handle) {
+    std::lock_guard<std::mutex> lock(g_stateMutex);
+    auto it = g_states.find(handle);
+    return it != g_states.end() && it->second->cancelRequested.load();
 }
 
 // whisper.cpp callbacks; the handle travels as user_data. Both run on the
@@ -213,12 +244,12 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeLoadModel(JNIEnv *env, jclass, 
     return ctx == nullptr ? 0 : static_cast<jlong>(reinterpret_cast<intptr_t>(ctx));
 }
 
-JNIEXPORT jstring JNICALL
+JNIEXPORT jbyteArray JNICALL
 Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass, jlong handle, jstring wavPath,
                                                             jstring language) {
     auto *ctx = reinterpret_cast<whisper_context *>(static_cast<intptr_t>(handle));
     if (ctx == nullptr) {
-        return env->NewStringUTF("");
+        return newBytes(env, "");
     }
 
     const char *wav = env->GetStringUTFChars(wavPath, nullptr);
@@ -226,7 +257,7 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass,
     const bool wavOk = readWavSamples(wav, samples);
     env->ReleaseStringUTFChars(wavPath, wav);
     if (!wavOk) {
-        return env->NewStringUTF("");
+        return newBytes(env, "");
     }
 
     // nullptr language makes whisper.cpp auto-detect.
@@ -247,21 +278,27 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass,
     params.encoder_begin_callback_user_data = reinterpret_cast<void *>(static_cast<intptr_t>(handle));
 
     const int result = whisper_full(ctx, params, samples.data(), static_cast<int>(samples.size()));
+    // whisper_full returns 0 even when the encoder callback aborts it, so check
+    // the cancel flag before the state is removed, to drop partial transcripts.
+    const bool cancelled = cancelWasRequested(handleKey);
     removeTranscribeState(handleKey);
     if (lang != nullptr) {
         env->ReleaseStringUTFChars(language, lang);
     }
     if (result != 0) {
         LOGE("whisper_full failed with result %d", result);
-        return env->NewStringUTF("");
+    }
+    if (cancelled || result != 0) {
+        return newBytes(env, "");
     }
 
     std::string tsv;
     const int segmentCount = whisper_full_n_segments(ctx);
     tsv.reserve(static_cast<size_t>(segmentCount) * 64);
     for (int i = 0; i < segmentCount; i++) {
-        const int64_t startMs = whisper_full_get_segment_t0(ctx, i);
-        const int64_t endMs = whisper_full_get_segment_t1(ctx, i);
+        // Segment times are in units of 10 ms (whisper.cpp's to_timestamp does msec = t * 10).
+        const int64_t startMs = whisper_full_get_segment_t0(ctx, i) * 10;
+        const int64_t endMs = whisper_full_get_segment_t1(ctx, i) * 10;
         tsv += std::to_string(startMs);
         tsv += '\t';
         tsv += std::to_string(endMs);
@@ -269,9 +306,7 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass,
         appendCompactText(whisper_full_get_segment_text(ctx, i), tsv);
         tsv += '\n';
     }
-    // shortcut: NewStringUTF expects modified UTF-8; supplementary-plane characters
-    // (rare emoji) would come back mangled. Upgrade to NewStringUtf if transcripts ever need them.
-    return env->NewStringUTF(tsv.c_str());
+    return newBytes(env, tsv);
 }
 
 JNIEXPORT jstring JNICALL

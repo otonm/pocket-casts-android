@@ -244,7 +244,7 @@ private class DownloadQueueController(
         episodeUuids.forEach { episodeUuid ->
             workManager.cancelAllWorkByTag(DownloadEpisodeWorker.episodeTag(episodeUuid))
             workManager.cancelAllWorkByTag(UpdateShowNotesTask.episodeTag(episodeUuid))
-            // The audio file is deleted below; a queued transcription would otherwise
+            // The audio file is deleted above in cleanUpDownloads; a queued transcription would otherwise
             // run against the missing file and fail with an error notification.
             workManager.cancelAllWorkByTag(TranscribeEpisodeWorker.episodeTag(episodeUuid))
         }

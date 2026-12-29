@@ -80,7 +80,7 @@ class WhisperTranscriber @Inject constructor(
         language: String?,
         onProgress: suspend (Int) -> Unit,
     ): String {
-        val future = CompletableFuture<String>()
+        val future = CompletableFuture<ByteArray>()
         thread(isDaemon = true) {
             try {
                 future.complete(WhisperNative.nativeTranscribe(handle, wavPath, language))
@@ -93,7 +93,7 @@ class WhisperTranscriber @Inject constructor(
                 onProgress(WhisperNative.nativeGetTranscribeProgress(handle))
                 delay(PROGRESS_POLL_INTERVAL_MS)
             }
-            return future.get()
+            return future.get().toString(Charsets.UTF_8)
         } catch (error: ExecutionException) {
             // Unwrap so IOException-based retry logic in the worker sees the real failure.
             throw error.cause ?: error

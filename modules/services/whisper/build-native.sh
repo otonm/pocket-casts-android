@@ -22,6 +22,7 @@ NINJA="${NINJA:-$SDK_ROOT/cmake/3.22.1/bin/ninja}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JNI_DIR="$SCRIPT_DIR/src/main/jni"
+STRIP="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 ABIS=(arm64-v8a x86_64)
 
 for ABI in "${ABIS[@]}"; do
@@ -36,6 +37,7 @@ for ABI in "${ABIS[@]}"; do
     "$CMAKE" --build "$BUILD_DIR" -j "$(nproc)"
     mkdir -p "$OUT_DIR/$ABI"
     cp "$BUILD_DIR/libwhisper_jni.so" "$OUT_DIR/$ABI/"
+    "$STRIP" --strip-unneeded "$OUT_DIR/$ABI/libwhisper_jni.so"
 done
 
 echo "done: $OUT_DIR"
