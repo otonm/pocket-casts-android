@@ -6,11 +6,16 @@ import au.com.shiftyjelly.pocketcasts.models.entity.ChapterIndices
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodePlayingStatus
 import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
+import au.com.shiftyjelly.pocketcasts.preferences.Settings
+import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
+import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
+import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.sync.SyncManager
 import au.com.shiftyjelly.pocketcasts.servers.sync.ServerFile
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -21,9 +26,11 @@ import org.mockito.Mock
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -138,6 +145,56 @@ class UserEpisodeManagerImplTest {
 
         assertEquals("Server unavailable", failure?.message)
         verify(userEpisodeDao, never()).insertOrReplace(any())
+    }
+
+    @Test
+    fun `deletePlayedEpisodeIfReq deletes a finished local episode when the setting is on`() = runTest {
+        val episode = UserEpisode(uuid = "uuid", publishedDate = Date(), serverStatus = UserEpisodeServerStatus.LOCAL)
+
+        createManager(deleteAfterPlayingEnabled = true).deletePlayedEpisodeIfReq(episode, mock<PlaybackManager>())
+
+        verify(userEpisodeDao).delete(episode)
+        verifyNoInteractions(syncManager)
+    }
+
+    @Test
+    fun `deletePlayedEpisodeIfReq deletes a finished uploaded episode locally when the setting is on`() = runTest {
+        val episode = UserEpisode(uuid = "uuid", publishedDate = Date(), serverStatus = UserEpisodeServerStatus.UPLOADED)
+
+        createManager(deleteAfterPlayingEnabled = true).deletePlayedEpisodeIfReq(episode, mock<PlaybackManager>())
+
+        verify(userEpisodeDao).delete(episode)
+        verifyNoInteractions(syncManager)
+    }
+
+    @Test
+    fun `deletePlayedEpisodeIfReq keeps the episode when the setting is off`() = runTest {
+        val episode = UserEpisode(uuid = "uuid", publishedDate = Date(), serverStatus = UserEpisodeServerStatus.LOCAL)
+
+        createManager(deleteAfterPlayingEnabled = false).deletePlayedEpisodeIfReq(episode, mock<PlaybackManager>())
+
+        verify(userEpisodeDao, never()).delete(any())
+        verifyNoInteractions(syncManager)
+    }
+
+    private fun createManager(deleteAfterPlayingEnabled: Boolean): UserEpisodeManagerImpl {
+        val setting = mock<UserSetting<Boolean>> {
+            on { value } doReturn deleteAfterPlayingEnabled
+        }
+        val settings = mock<Settings> {
+            on { deleteLocalFileAfterPlaying } doReturn setting
+        }
+        val downloadQueue = mock<DownloadQueue> {
+            val cancelledJob = Job().apply { cancel() }
+            on { cancel(any(), any()) } doReturn cancelledJob
+        }
+        return UserEpisodeManagerImpl(
+            appDatabase = appDatabase,
+            settings = settings,
+            syncManager = syncManager,
+            downloadQueue = downloadQueue,
+            context = mock(),
+        )
     }
 
     private fun serverFile(uuid: String, title: String) = ServerFile(

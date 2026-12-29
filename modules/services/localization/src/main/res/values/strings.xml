@@ -3163,4 +3163,5 @@
     <string name="transcription_time_left">~%1$d min left</string>
     <string name="transcription_stop">Stop</string>
     <string name="transcription_dismiss">Dismiss</string>
+    <string name="local_files_empty">No files</string>
 </resources>

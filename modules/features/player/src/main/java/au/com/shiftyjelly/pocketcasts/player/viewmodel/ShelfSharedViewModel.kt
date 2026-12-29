@@ -10,7 +10,6 @@ import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.repositories.di.IoDispatcher
-import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.StreamVideoState
 import au.com.shiftyjelly.pocketcasts.repositories.playback.UpNextQueue
@@ -61,7 +60,6 @@ class ShelfSharedViewModel @Inject constructor(
     private val userEpisodeManager: UserEpisodeManager,
     private val transcriptManager: TranscriptManager,
     private val showNotesManager: ShowNotesManager,
-    private val downloadQueue: DownloadQueue,
     @IoDispatcher ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val shelfUpNextFlow: SharedFlow<UpNextQueue.State> = playbackManager.upNextQueue
@@ -277,7 +275,7 @@ class ShelfSharedViewModel @Inject constructor(
         viewModelScope.launch {
             podcast?.let {
                 _navigationState.emit(NavigationState.ShowPodcast(podcast))
-            }
+            } ?: _navigationState.emit(NavigationState.ShowCloudFiles)
         }
     }
 
@@ -335,9 +333,6 @@ class ShelfSharedViewModel @Inject constructor(
                     launch { episodeManager.disableAutoDownload(episode) }
                     CloudDeleteHelper.deleteEpisode(
                         episode = episode,
-                        deleteState = deleteState,
-                        sourceView = SourceView.PLAYER,
-                        downloadQueue = downloadQueue,
                         playbackManager = playbackManager,
                         userEpisodeManager = userEpisodeManager,
                         applicationScope = applicationScope,
@@ -416,6 +411,7 @@ class ShelfSharedViewModel @Inject constructor(
         data class ShowShareDialog(val podcast: Podcast, val episode: PodcastEpisode) : NavigationState
 
         data class ShowPodcast(val podcast: Podcast) : NavigationState
+        data object ShowCloudFiles : NavigationState
         data class ShowMarkAsPlayedConfirmation(
             val episode: BaseEpisode,
             val onMarkAsPlayedConfirmed: (episode: BaseEpisode) -> Unit,

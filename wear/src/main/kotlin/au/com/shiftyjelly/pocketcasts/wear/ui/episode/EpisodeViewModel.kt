@@ -293,9 +293,7 @@ class EpisodeViewModel @Inject constructor(
                 is UserEpisode -> {
                     CloudDeleteHelper.deleteEpisode(
                         episode = episode,
-                        sourceView = sourceView,
                         playbackManager = playbackManager,
-                        downloadQueue = downloadQueue,
                         userEpisodeManager = userEpisodeManager,
                         applicationScope = applicationScope,
                     )

@@ -496,7 +496,6 @@ class ShelfSharedViewModelTest {
             userEpisodeManager = userEpisodeManager,
             transcriptManager = transcriptManager,
             showNotesManager = showNotesManager,
-            downloadQueue = mock(),
             ioDispatcher = coroutineRule.testDispatcher,
         )
     }

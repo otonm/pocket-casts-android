@@ -143,6 +143,9 @@ class AutomotiveSettingsActivity :
     override fun openNetworkPage(listId: String, title: String?, sourceView: SourceView?) {
     }
 
+    override fun openCloudFiles() {
+    }
+
     override fun snackBarView(): View {
         return findViewById(android.R.id.content)
     }

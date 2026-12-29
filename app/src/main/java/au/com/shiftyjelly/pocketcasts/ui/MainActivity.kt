@@ -69,6 +69,7 @@ import au.com.shiftyjelly.pocketcasts.deeplink.AddBookmarkDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.AppOpenDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.AssistantDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.ChangeBookmarkTitleDeepLink
+import au.com.shiftyjelly.pocketcasts.deeplink.CloudFilesDeepLink
 import au.com.shiftyjelly.pocketcasts.deeplink.DeepLink.Companion.EXTRA_PAGE
 import au.com.shiftyjelly.pocketcasts.deeplink.DeepLinkFactory
 import au.com.shiftyjelly.pocketcasts.deeplink.DeleteBookmarkDeepLink
@@ -135,6 +136,8 @@ import au.com.shiftyjelly.pocketcasts.podcasts.view.share.ShareListIncomingFragm
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.AppReviewReason
 import au.com.shiftyjelly.pocketcasts.profile.ProfileFragment
+import au.com.shiftyjelly.pocketcasts.profile.cloud.CloudFileBottomSheetFragment
+import au.com.shiftyjelly.pocketcasts.profile.cloud.CloudFilesFragment
 import au.com.shiftyjelly.pocketcasts.repositories.appreview.AppReviewManager
 import au.com.shiftyjelly.pocketcasts.repositories.di.NotificationPermissionChecker
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
@@ -1519,6 +1522,10 @@ class MainActivity :
                     addFragment(ShareListIncomingFragment.newInstance(deepLink.path, SourceView.fromString(deepLink.sourceView)))
                 }
 
+                is CloudFilesDeepLink -> {
+                    openCloudFiles()
+                }
+
                 is SmartFoldersDeepLink -> {
                     if (supportFragmentManager.findFragmentByTag("suggested_folders") == null) {
                         closePlayer()
@@ -1615,6 +1622,12 @@ class MainActivity :
         addFragment(PodcastGridFragment.newInstance(listId = listId, title = title, sourceView = sourceView))
     }
 
+    override fun openCloudFiles() {
+        if (supportFragmentManager.fragments.find { it is CloudFilesFragment } == null) {
+            addFragment(CloudFilesFragment())
+        }
+    }
+
     @Suppress("DEPRECATION")
     override fun openEpisodeDialog(
         episodeUuid: String?,
@@ -1638,8 +1651,7 @@ class MainActivity :
         launch(Dispatchers.Main.immediate) {
             val fragment = when (val localEpisode = withContext(Dispatchers.Default) { episodeManager.findEpisodeByUuid(episodeUuid) }) {
                 is UserEpisode -> {
-                    // Cloud files are gone; user episodes have no detail UI in this build.
-                    null
+                    CloudFileBottomSheetFragment.newInstance(localEpisode.uuid, forceDark = true)
                 }
 
                 is PodcastEpisode -> {

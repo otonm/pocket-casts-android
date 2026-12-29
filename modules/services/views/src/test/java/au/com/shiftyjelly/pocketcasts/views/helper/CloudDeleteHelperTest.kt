@@ -7,10 +7,8 @@ import androidx.compose.ui.test.performClick
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.models.type.UserEpisodeServerStatus
-import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
-import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.dialog.HiltShimActivity
 import au.com.shiftyjelly.pocketcasts.views.dialog.HiltShimApplication
 import java.util.Date
@@ -20,12 +18,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
-import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -38,127 +32,62 @@ class CloudDeleteHelperTest {
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
-    private val downloadQueue = mock<DownloadQueue>()
     private val playbackManager = mock<PlaybackManager>()
     private val userEpisodeManager = mock<UserEpisodeManager>()
 
     @Test
-    fun `delete state follows download and upload status`() {
-        assertEquals(DeleteState.Everywhere, CloudDeleteHelper.getDeleteState(isDownloaded = true, isBoth = true))
-        assertEquals(DeleteState.DeviceOnly, CloudDeleteHelper.getDeleteState(isDownloaded = true, isBoth = false))
-        assertEquals(DeleteState.Cloud, CloudDeleteHelper.getDeleteState(isDownloaded = false, isBoth = false))
-        assertEquals(DeleteState.Everywhere, CloudDeleteHelper.getDeleteState(userEpisode(downloaded = true, uploaded = true)))
+    fun `delete state is device only whatever the server status`() {
+        assertEquals(DeleteState.DeviceOnly, CloudDeleteHelper.getDeleteState(userEpisode(downloaded = true, uploaded = true)))
         assertEquals(DeleteState.DeviceOnly, CloudDeleteHelper.getDeleteState(userEpisode(downloaded = true, uploaded = false)))
-        assertEquals(DeleteState.Cloud, CloudDeleteHelper.getDeleteState(userEpisode(downloaded = false, uploaded = true)))
+        assertEquals(DeleteState.DeviceOnly, CloudDeleteHelper.getDeleteState(userEpisode(downloaded = false, uploaded = true)))
     }
 
     @Test
-    fun `device only delete of an uploaded file only cancels the download`() {
-        val episode = userEpisode(downloaded = true, uploaded = true)
-
-        delete(episode, DeleteState.DeviceOnly)
-
-        verify(downloadQueue).cancel(episode.uuid, SourceView.FILES)
-        verifyNoInteractions(userEpisodeManager)
-    }
-
-    @Test
-    fun `device only delete of a local file deletes it`() {
+    fun `deleting a local episode removes the file and its row`() {
         val episode = userEpisode(downloaded = true, uploaded = false)
 
-        delete(episode, DeleteState.DeviceOnly)
+        delete(episode)
 
         verifyBlocking(userEpisodeManager) { delete(episode, playbackManager) }
-        verify(userEpisodeManager, never()).removeFromCloud(any())
-        verifyNoInteractions(downloadQueue)
     }
 
     @Test
-    fun `cloud delete keeps a downloaded copy`() {
+    fun `deleting an uploaded episode still removes the file and its row without the server`() {
         val episode = userEpisode(downloaded = true, uploaded = true)
 
-        delete(episode, DeleteState.Cloud)
+        delete(episode)
 
-        verify(userEpisodeManager).removeFromCloud(episode)
-        verifyBlocking(userEpisodeManager, never()) { delete(any(), any()) }
-        verifyNoInteractions(downloadQueue)
-    }
-
-    @Test
-    fun `cloud delete of a file that is not downloaded removes it entirely`() {
-        val episode = userEpisode(downloaded = false, uploaded = true)
-
-        delete(episode, DeleteState.Cloud)
-
-        verify(userEpisodeManager).removeFromCloud(episode)
         verifyBlocking(userEpisodeManager) { delete(episode, playbackManager) }
-        verifyNoInteractions(downloadQueue)
     }
 
     @Test
-    fun `everywhere delete removes from cloud and device`() {
-        val episode = userEpisode(downloaded = true, uploaded = true)
-
-        delete(episode, DeleteState.Everywhere)
-
-        verify(userEpisodeManager).removeFromCloud(episode)
-        verifyBlocking(userEpisodeManager) { delete(episode, playbackManager) }
-        verifyNoInteractions(downloadQueue)
-    }
-
-    @Test
-    fun `everywhere dialog confirms everywhere and offers device only as secondary`() {
+    fun `delete dialog offers only the device action and never mentions the cloud`() {
         val chosenStates = mutableListOf<DeleteState>()
         val episodes = listOf(userEpisode(downloaded = true, uploaded = true))
         val controller = Robolectric.buildActivity(HiltShimActivity::class.java).setup()
         val fragmentManager = controller.get().supportFragmentManager
-
         val resources = controller.get().resources
 
-        listOf(LR.string.profile_delete_everywhere, LR.string.profile_delete_from_device_only).forEach { buttonText ->
-            val dialog = CloudDeleteHelper.getDeleteDialog(episodes, DeleteState.Everywhere, { _, state -> chosenStates += state }, resources)
-            dialog.show(fragmentManager, "delete_warning")
-            shadowOf(Looper.getMainLooper()).idle()
-            composeRule.onNodeWithText(resources.getString(buttonText)).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-        }
+        val dialog = CloudDeleteHelper.getDeleteDialog(episodes, DeleteState.DeviceOnly, { _, state -> chosenStates += state }, resources)
+        dialog.show(fragmentManager, "delete_warning")
+        shadowOf(Looper.getMainLooper()).idle()
 
-        assertEquals(listOf(DeleteState.Everywhere, DeleteState.DeviceOnly), chosenStates)
+        composeRule.onNodeWithText(resources.getString(LR.string.profile_delete_from_cloud_title)).assertDoesNotExist()
+        composeRule.onNodeWithText(resources.getString(LR.string.profile_delete_from_cloud)).assertDoesNotExist()
+        composeRule.onNodeWithText(resources.getString(LR.string.profile_delete_everywhere)).assertDoesNotExist()
+
+        composeRule.onNodeWithText(resources.getString(LR.string.profile_delete_from_device)).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(DeleteState.DeviceOnly), chosenStates)
     }
 
-    @Test
-    fun `device only and cloud dialogs confirm their own state without a secondary button`() {
-        val episodes = listOf(userEpisode(downloaded = true, uploaded = true))
-        val controller = Robolectric.buildActivity(HiltShimActivity::class.java).setup()
-        val fragmentManager = controller.get().supportFragmentManager
-        val resources = controller.get().resources
-
-        mapOf(
-            DeleteState.DeviceOnly to LR.string.profile_delete_from_device,
-            DeleteState.Cloud to LR.string.profile_delete_from_cloud,
-        ).forEach { (state, buttonText) ->
-            val chosenStates = mutableListOf<DeleteState>()
-            val dialog = CloudDeleteHelper.getDeleteDialog(episodes, state, { _, chosen -> chosenStates += chosen }, resources)
-            dialog.show(fragmentManager, "delete_warning")
-            shadowOf(Looper.getMainLooper()).idle()
-
-            composeRule.onNodeWithText(resources.getString(LR.string.profile_delete_from_device_only)).assertDoesNotExist()
-            composeRule.onNodeWithText(resources.getString(buttonText)).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-
-            assertEquals(listOf(state), chosenStates)
-        }
-    }
-
-    private fun delete(episode: UserEpisode, state: DeleteState) {
+    private fun delete(episode: UserEpisode) {
         CloudDeleteHelper.deleteEpisode(
             episode = episode,
-            sourceView = SourceView.FILES,
-            downloadQueue = downloadQueue,
             playbackManager = playbackManager,
             userEpisodeManager = userEpisodeManager,
             applicationScope = CoroutineScope(Dispatchers.Unconfined),
-            deleteState = state,
         )
     }
 

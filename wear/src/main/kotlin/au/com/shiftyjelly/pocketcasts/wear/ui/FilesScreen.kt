@@ -67,7 +67,7 @@ private fun EmptyState() {
         modifier = Modifier.fillMaxSize(),
     ) {
         Text(
-            text = stringResource(LR.string.profile_cloud_no_files_uploaded),
+            text = stringResource(LR.string.local_files_empty),
             textAlign = TextAlign.Center,
             color = MaterialTheme.colors.onPrimary,
             style = MaterialTheme.typography.title3,

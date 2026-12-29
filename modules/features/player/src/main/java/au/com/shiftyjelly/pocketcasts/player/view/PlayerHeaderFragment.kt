@@ -338,6 +338,11 @@ class PlayerHeaderFragment :
                             (activity as? FragmentHostListener)?.openPodcastPage(navigationState.podcast.uuid, SourceView.PLAYER.key)
                         }
 
+                        is NavigationState.ShowCloudFiles -> {
+                            (activity as FragmentHostListener).closePlayer()
+                            (activity as? FragmentHostListener)?.openCloudFiles()
+                        }
+
                         is NavigationState.ShowMarkAsPlayedConfirmation -> {
                             context?.let {
                                 ConfirmationDialog()

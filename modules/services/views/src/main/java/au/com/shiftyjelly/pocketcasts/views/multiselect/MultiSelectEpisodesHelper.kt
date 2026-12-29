@@ -449,17 +449,11 @@ class MultiSelectEpisodesHelper @Inject constructor(
         val episodes = selectedSet.filterIsInstance<UserEpisode>()
         if (episodes.isEmpty()) return
 
-        val onServer = episodes.count { it.isUploaded }
-        val onDevice = episodes.count { it.isDownloaded }
-
-        val deleteState = CloudDeleteHelper.getDeleteState(isDownloaded = onDevice > 0, isBoth = onServer > 0 && onDevice > 0)
+        val deleteState = CloudDeleteHelper.getDeleteState(episodes.first())
         val deleteFunction: (List<UserEpisode>, DeleteState) -> Unit = { episodesToDelete, state ->
             episodesToDelete.forEach {
                 CloudDeleteHelper.deleteEpisode(
                     episode = it,
-                    deleteState = state,
-                    sourceView = source,
-                    downloadQueue = downloadQueue,
                     playbackManager = playbackManager,
                     userEpisodeManager = userEpisodeManager,
                     applicationScope = applicationScope,
