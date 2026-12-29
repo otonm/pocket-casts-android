@@ -496,6 +496,23 @@ class TranscriptViewModelTest {
     }
 
     @Test
+    fun `cancel transcription cancels transcription for the open episode`() = runTest {
+        viewModel.loadTranscript("episode-uuid")
+        runCurrent()
+
+        viewModel.cancelTranscription()
+
+        assertEquals(listOf("episode-uuid"), transcriptionManager.cancelled)
+    }
+
+    @Test
+    fun `cancel transcription does nothing before an episode is loaded`() = runTest {
+        viewModel.cancelTranscription()
+
+        assertTrue(transcriptionManager.cancelled.isEmpty())
+    }
+
+    @Test
     fun `transcription status is reflected in ui state`() = runTest {
         viewModel.uiState.test {
             viewModel.loadTranscript("episode-uuid")

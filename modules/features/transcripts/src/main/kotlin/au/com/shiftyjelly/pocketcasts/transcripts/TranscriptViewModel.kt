@@ -109,6 +109,12 @@ class TranscriptViewModel @AssistedInject constructor(
         transcriptionManager.enqueueTranscription(uuid)
     }
 
+    /** Cancels any queued or running transcription for the open episode. */
+    fun cancelTranscription() {
+        val uuid = episodeUuid ?: return
+        transcriptionManager.cancelTranscription(uuid)
+    }
+
     private fun observeTranscriptionStatus(episodeUuid: String) {
         transcriptionStatusJob?.cancel()
         transcriptionStatusJob = viewModelScope.launch {
