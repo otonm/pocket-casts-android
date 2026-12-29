@@ -1,35 +1,47 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcription
 
+import kotlin.math.floor
+
 /**
  * Linear-interpolation resampler from an arbitrary sample rate to
  * [TARGET_SAMPLE_RATE], streaming buffer by buffer.
  *
  * Carries the fractional read position across buffers so the output stream is
- * continuous; interpolation only ever reads samples inside the current buffer,
- * so no cross-buffer sample carry is needed.
+ * continuous. At a buffer boundary the interpolation may need the sample just
+ * before the current buffer, so the last sample of the previous buffer is
+ * remembered and used as the left neighbour.
  */
 internal class LinearResampler(private val sourceSampleRate: Int) {
 
     private val step = sourceSampleRate.toDouble() / TARGET_SAMPLE_RATE
     private var carryPos = 0.0
+    private var lastSample = 0f
 
     /** Converts the first [count] samples of [input], invoking [writeS16] per output sample. */
     fun process(input: FloatArray, count: Int, writeS16: (Short) -> Unit) {
+        if (count == 0) {
+            return
+        }
         if (sourceSampleRate == TARGET_SAMPLE_RATE) {
             for (index in 0 until count) {
                 writeS16(toS16(input[index]))
             }
+            lastSample = input[count - 1]
             return
         }
         var pos = carryPos
         while (pos + 1 < count) {
-            val index = pos.toInt()
+            // floor, not toInt(): carryPos lies in [-1, 0) at buffer boundaries,
+            // where the left neighbour is the previous buffer's last sample.
+            val index = floor(pos).toInt()
             val fraction = (pos - index).toFloat()
-            val value = input[index] * (1f - fraction) + input[index + 1] * fraction
+            val left = if (index < 0) lastSample else input[index]
+            val value = left * (1f - fraction) + input[index + 1] * fraction
             writeS16(toS16(value))
             pos += step
         }
         carryPos = pos - count
+        lastSample = input[count - 1]
     }
 
     private fun toS16(value: Float): Short = (value.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
@@ -39,9 +51,8 @@ internal class LinearResampler(private val sourceSampleRate: Int) {
     }
 }
 
-/** Mixes interleaved channels down to mono. Returns the number of mono frames written. */
-internal fun mixToMono(interleaved: FloatArray, channelCount: Int, target: FloatArray): Int {
-    val frames = interleaved.size / channelCount
+/** Mixes [frames] interleaved frames from [interleaved] into [target] as mono samples. */
+internal fun mixToMono(interleaved: FloatArray, frames: Int, channelCount: Int, target: FloatArray) {
     for (frame in 0 until frames) {
         var sum = 0f
         for (channel in 0 until channelCount) {
@@ -49,5 +60,4 @@ internal fun mixToMono(interleaved: FloatArray, channelCount: Int, target: Float
         }
         target[frame] = sum / channelCount
     }
-    return frames
 }

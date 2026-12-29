@@ -48,6 +48,7 @@ class MultiSelectControllerTest {
         applicationScope = mock<CoroutineScope>(),
         shareDialogFactory = mock(),
         addToPlaylistFragmentFactory = mock(),
+        transcriptionManager = mock(),
     )
 
     private val bookmarksHelper = MultiSelectBookmarksHelper(

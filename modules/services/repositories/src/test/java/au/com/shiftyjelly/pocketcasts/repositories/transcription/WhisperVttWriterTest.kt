@@ -1,5 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcription
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -39,6 +40,21 @@ class WhisperVttWriterTest {
         val vtt = WhisperVttWriter.write(segments)
 
         assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nReal content\n\n", vtt)
+    }
+
+    @Test
+    fun `timestamps use ASCII digits regardless of the default locale`() {
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"))
+            val segments = listOf(TranscriptSegment(startMs = 3_661_500, endMs = 3_662_000, text = "Late"))
+
+            val vtt = WhisperVttWriter.write(segments)
+
+            assertEquals("WEBVTT\n\n01:01:01.500 --> 01:01:02.000\nLate\n\n", vtt)
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 
     @Test

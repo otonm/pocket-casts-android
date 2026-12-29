@@ -7,11 +7,13 @@ import androidx.compose.ui.test.performClick
 import au.com.shiftyjelly.pocketcasts.models.entity.BaseEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
+import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadType
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.views.R
 import au.com.shiftyjelly.pocketcasts.views.dialog.ConfirmationDialog
@@ -38,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
+import au.com.shiftyjelly.pocketcasts.ui.R as UR
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltShimApplication::class)
@@ -52,6 +55,7 @@ class MultiSelectEpisodesHelperTest {
     private val episodeManager = mock<EpisodeManager>()
     private val playbackManager = mock<PlaybackManager>()
     private val downloadQueue = mock<DownloadQueue>()
+    private val transcriptionManager = mock<TranscriptionManager>()
     private val settings = mock<Settings> {
         on { multiSelectItemsFlow } doReturn MutableStateFlow(emptyList())
         on { getMaxUpNextEpisodes() } doReturn 2
@@ -67,6 +71,7 @@ class MultiSelectEpisodesHelperTest {
         applicationScope = mock<CoroutineScope>(),
         shareDialogFactory = mock(),
         addToPlaylistFragmentFactory = mock(),
+        transcriptionManager = transcriptionManager,
     ).apply { source = SourceView.PODCAST_SCREEN }
 
     @Test
@@ -185,6 +190,37 @@ class MultiSelectEpisodesHelperTest {
 
         helper.deselect(second)
         assertFalse(helper.isMultiSelecting)
+    }
+
+    @Test
+    fun `transcribing only enqueues the downloaded episodes`() {
+        val downloaded = PodcastEpisode(uuid = "downloaded", publishedDate = Date(), downloadStatus = EpisodeDownloadStatus.Downloaded)
+        val notDownloaded = PodcastEpisode(uuid = "not-downloaded", publishedDate = Date())
+        select(listOf(downloaded, notDownloaded))
+
+        helper.onMenuItemSelected(UR.id.menu_transcribe, resources, activity)
+        awaitMultiSelectClosed()
+
+        verify(transcriptionManager).enqueueTranscription(downloaded.uuid)
+        verify(transcriptionManager, never()).enqueueTranscription(notDownloaded.uuid)
+    }
+
+    @Test
+    fun `transcribing without a downloaded episode enqueues nothing`() {
+        selectPodcastEpisodes(2)
+
+        helper.onMenuItemSelected(UR.id.menu_transcribe, resources, activity)
+        awaitMultiSelectClosed()
+
+        verify(transcriptionManager, never()).enqueueTranscription(any())
+    }
+
+    @Test
+    fun `transcribe is not offered when a user episode is selected`() {
+        val episodes = selectPodcastEpisodes(1) + selectUserEpisodes(1)
+
+        assertNull(MultiSelectEpisodeAction.actionForGroup(MultiSelectEpisodeAction.Transcribe.groupId, episodes))
+        assertNull(MultiSelectEpisodeAction.actionForGroup(MultiSelectEpisodeAction.Transcribe.groupId, emptyList()))
     }
 
     private fun podcastEpisodes(count: Int, prefix: String = "episode") = List(count) { PodcastEpisode(uuid = "$prefix-$it", publishedDate = Date()) }

@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.sync
 
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
-import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.servers.sync.SyncServiceManager
 import java.util.Date
 import kotlinx.coroutines.test.runTest
@@ -14,13 +13,11 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.junit.MockitoJUnitRunner
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 @RunWith(MockitoJUnitRunner::class)
 class SyncManagerImplTest {
-
-    @Mock
-    private lateinit var settings: Settings
 
     @Mock
     private lateinit var syncServiceManager: SyncServiceManager
@@ -32,7 +29,6 @@ class SyncManagerImplTest {
         MockitoAnnotations.openMocks(this)
 
         syncManager = SyncManagerImpl(
-            settings = settings,
             syncServiceManager = syncServiceManager,
         )
     }
@@ -46,6 +42,13 @@ class SyncManagerImplTest {
     @Test
     fun `there is no email to report`() {
         assertNull(syncManager.getEmail())
+    }
+
+    @Test
+    fun `getting a user episode returns null without a server call`() = runTest {
+        assertNull(syncManager.getUserEpisode("episode-uuid"))
+
+        verifyNoInteractions(syncServiceManager)
     }
 
     @Test

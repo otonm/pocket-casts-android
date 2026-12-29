@@ -37,9 +37,32 @@ class WhisperModelManager @Inject constructor(
     val modelFile: File
         get() = File(context.filesDir, "whisper-models/$MODEL_FILE_NAME")
 
-    suspend fun isModelAvailable(): Boolean = withContext(Dispatchers.IO) {
+    /** Expected size of the downloaded model, for display. */
+    val modelSizeBytes: Long
+        get() = MODEL_SIZE_BYTES
+
+    /** Fast state for the settings UI: presence + size only, no checksum. */
+    suspend fun modelState(): ModelModelState = withContext(Dispatchers.IO) {
         val file = modelFile
-        file.exists() && file.length() == MODEL_SIZE_BYTES
+        when {
+            !file.exists() -> ModelModelState.NOT_DOWNLOADED
+            file.length() != MODEL_SIZE_BYTES -> ModelModelState.INVALID
+            else -> ModelModelState.READY
+        }
+    }
+
+    /** Deep validity check (sha256); ~1-2s for the 148 MB model. */
+    suspend fun verifyModel(): Boolean = withContext(Dispatchers.IO) {
+        val file = modelFile
+        file.exists() && file.length() == MODEL_SIZE_BYTES && sha256(file) == MODEL_SHA256
+    }
+
+    /** Deletes the model + any partial download; the next transcription re-downloads it. */
+    suspend fun deleteModel() {
+        withContext(Dispatchers.IO) {
+            modelFile.delete()
+            File(modelFile.parentFile, "$MODEL_FILE_NAME.tmp").delete()
+        }
     }
 
     /**
@@ -77,6 +100,9 @@ class WhisperModelManager @Inject constructor(
 
     private suspend fun downloadModel(target: File, onProgress: suspend (Int) -> Unit) {
         val request = Request.Builder().url(modelUrl).build()
+        // Cancellation is handled by the ensureActive() check in the read loop
+        // below: a cancelled job throws there and the `use` blocks close the
+        // response, aborting the connection.
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 throw IOException("Whisper model download failed with HTTP ${response.code}")
@@ -131,4 +157,10 @@ class WhisperModelManager @Inject constructor(
         internal const val MODEL_SIZE_BYTES = 147_951_465L
         internal const val MODEL_SHA256 = "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
     }
+}
+
+enum class ModelModelState {
+    NOT_DOWNLOADED,
+    READY,
+    INVALID,
 }

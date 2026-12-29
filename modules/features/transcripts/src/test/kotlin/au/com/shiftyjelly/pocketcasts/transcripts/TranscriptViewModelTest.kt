@@ -7,11 +7,13 @@ import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.Transcript
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptEntry
 import au.com.shiftyjelly.pocketcasts.models.to.TranscriptType
+import au.com.shiftyjelly.pocketcasts.models.type.EpisodeDownloadStatus
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJob
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
@@ -20,7 +22,9 @@ import au.com.shiftyjelly.pocketcasts.sharing.SharingResponse
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchCoordinates
 import au.com.shiftyjelly.pocketcasts.utils.search.SearchMatches
 import java.util.Date
+import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -493,6 +497,23 @@ class TranscriptViewModelTest {
     }
 
     @Test
+    fun `cancel transcription cancels transcription for the open episode`() = runTest {
+        viewModel.loadTranscript("episode-uuid")
+        runCurrent()
+
+        viewModel.cancelTranscription()
+
+        assertEquals(listOf("episode-uuid"), transcriptionManager.cancelled)
+    }
+
+    @Test
+    fun `cancel transcription does nothing before an episode is loaded`() = runTest {
+        viewModel.cancelTranscription()
+
+        assertTrue(transcriptionManager.cancelled.isEmpty())
+    }
+
+    @Test
     fun `transcription status is reflected in ui state`() = runTest {
         viewModel.uiState.test {
             viewModel.loadTranscript("episode-uuid")
@@ -508,6 +529,125 @@ class TranscriptViewModelTest {
                 state = awaitItem()
             }
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `queued transcription status is reflected in ui state`() = runTest {
+        viewModel.uiState.test {
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+
+            transcriptionManager.statusFlow.value = TranscriptionStatus.Queued
+
+            var state = awaitItem()
+            while (state.transcriptionStatus != TranscriptionStatus.Queued) {
+                state = awaitItem()
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `episode without a transcript shows no content instead of failure`() = runTest {
+        transcriptManager.isAvailable.value = false
+        whenever(episodeManager.findByUuid("episode-uuid"))
+            .thenReturn(
+                PodcastEpisode(
+                    uuid = "episode-uuid",
+                    podcastUuid = "podcast-id",
+                    publishedDate = Date(),
+                    downloadStatus = EpisodeDownloadStatus.Downloaded,
+                ),
+            )
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+
+            val state = expectMostRecentItem()
+            assertEquals(TranscriptState.NoContent, state.transcriptState)
+            assertTrue(state.isEpisodeDownloaded)
+        }
+    }
+
+    @Test
+    fun `in progress transcription status is shown while no transcript exists`() = runTest {
+        transcriptManager.isAvailable.value = false
+        transcriptionManager.statusFlow.value = TranscriptionStatus.InProgress(
+            phase = TranscriptionStatus.InProgress.Phase.TRANSCRIBING,
+            progressPercent = 30,
+        )
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+
+            val state = expectMostRecentItem()
+            assertEquals(TranscriptState.NoContent, state.transcriptState)
+            assertEquals(
+                TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.TRANSCRIBING, 30),
+                state.transcriptionStatus,
+            )
+        }
+    }
+
+    @Test
+    fun `transcript that becomes available later is loaded`() = runTest {
+        transcriptManager.isAvailable.value = false
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+            assertEquals(TranscriptState.NoContent, expectMostRecentItem().transcriptState)
+
+            transcriptManager.isAvailable.value = true
+            runCurrent()
+            assertEquals(TranscriptState.Loaded(transcriptManager.avaiableTranscript), expectMostRecentItem().transcriptState)
+        }
+    }
+
+    @Test
+    fun `completed status left over from an earlier run does not trigger a reload`() = runTest {
+        transcriptManager.isAvailable.value = false
+        transcriptionManager.statusFlow.value = TranscriptionStatus.Completed
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+
+            var state = awaitItem()
+            while (state.transcriptState !is TranscriptState.NoContent) {
+                assertFalse(state.transcriptState is TranscriptState.Loaded)
+                state = awaitItem()
+            }
+            assertEquals(0, transcriptManager.loadCount)
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `leftover completed status does not loop reloading a failed transcript`() = runTest {
+        transcriptManager.shouldLoadTranscripts = false
+        transcriptionManager.statusFlow.value = TranscriptionStatus.Completed
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+
+            assertEquals(TranscriptState.Failure, expectMostRecentItem().transcriptState)
+            assertEquals(1, transcriptManager.loadCount)
         }
     }
 
@@ -549,12 +689,15 @@ class TranscriptViewModelTest {
 private class TestTranscriptManager : TranscriptManager {
     var avaiableTranscript: Transcript = Transcript.TextPreview
     var shouldLoadTranscripts = true
+    val isAvailable = MutableStateFlow(true)
+    var loadCount = 0
 
-    override fun observeIsTranscriptAvailable(episodeUuid: String) = emptyFlow<Boolean>()
+    override fun observeIsTranscriptAvailable(episodeUuid: String) = isAvailable
 
     override fun observeIsGeneratedTranscriptAvailable(episodeUuid: String) = emptyFlow<Boolean>()
 
     override suspend fun loadTranscript(episodeUuid: String): Transcript? {
+        loadCount++
         yield()
         return avaiableTranscript.takeIf { shouldLoadTranscripts }
     }
@@ -572,10 +715,19 @@ private class TestTranscriptManager : TranscriptManager {
 private class TestTranscriptionManager : TranscriptionManager {
     val statusFlow = MutableStateFlow<TranscriptionStatus>(TranscriptionStatus.Idle)
     val enqueued = mutableListOf<String>()
+    val cancelled = mutableListOf<String>()
 
     override fun enqueueTranscription(episodeUuid: String) {
         enqueued.add(episodeUuid)
     }
 
     override fun observeStatus(episodeUuid: String) = statusFlow
+
+    override fun cancelTranscription(episodeUuid: String) {
+        cancelled.add(episodeUuid)
+    }
+
+    override fun observeJobs(): Flow<List<TranscriptionJob>> = emptyFlow()
+
+    override fun dismissJob(jobId: UUID) = Unit
 }

@@ -22,6 +22,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.shownotes.ShowNotesManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
 import au.com.shiftyjelly.pocketcasts.servers.shownotes.ShowNotesState
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
 import au.com.shiftyjelly.pocketcasts.utils.Network
@@ -66,6 +68,7 @@ class EpisodeFragmentViewModel @Inject constructor(
     private val downloadProgressCache: DownloadProgressCache,
     private val showNotesManager: ShowNotesManager,
     private val transcriptManager: TranscriptManager,
+    private val transcriptionManager: TranscriptionManager,
 ) : ViewModel(),
     CoroutineScope {
     override val coroutineContext: CoroutineContext
@@ -85,9 +88,11 @@ class EpisodeFragmentViewModel @Inject constructor(
     private var autoDispatchPlay = false
 
     private var loadTranscriptJob: Job? = null
+    private var transcriptionStatusJob: Job? = null
 
     data class EpisodePageState(
         val transcript: Transcript? = null,
+        val transcriptionStatus: TranscriptionStatus = TranscriptionStatus.Idle,
     )
 
     private val _pageState = MutableStateFlow(EpisodePageState())
@@ -172,6 +177,25 @@ class EpisodeFragmentViewModel @Inject constructor(
                 val transcript = transcriptManager.loadTranscript(episodeUuid)
                 _pageState.update { state ->
                     state.copy(transcript = transcript)
+                }
+            }
+        }
+
+        // viewModelScope so the collection stops when the ViewModel is cleared
+        val oldTranscriptionJob = transcriptionStatusJob
+        transcriptionStatusJob = viewModelScope.launch {
+            oldTranscriptionJob?.cancelAndJoin()
+            transcriptionManager.observeStatus(episodeUuid).collect { status ->
+                val wasCompleted = _pageState.value.transcriptionStatus == TranscriptionStatus.Completed
+                _pageState.update { state ->
+                    state.copy(transcriptionStatus = status)
+                }
+                // A finished on-device transcription can bring a transcript that wasn't there before
+                if (status == TranscriptionStatus.Completed && !wasCompleted && _pageState.value.transcript == null) {
+                    val transcript = transcriptManager.loadTranscript(episodeUuid)
+                    _pageState.update { state ->
+                        state.copy(transcript = transcript)
+                    }
                 }
             }
         }

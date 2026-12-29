@@ -20,6 +20,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
 import au.com.shiftyjelly.pocketcasts.utils.SourceView
 import au.com.shiftyjelly.pocketcasts.utils.combineLatest
@@ -54,6 +55,7 @@ class MultiSelectEpisodesHelper @Inject constructor(
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val shareDialogFactory: ShareDialogFactory,
     private val addToPlaylistFragmentFactory: AddToPlaylistFragmentFactory,
+    private val transcriptionManager: TranscriptionManager,
 ) : MultiSelectHelper<BaseEpisode>() {
     override val maxToolbarIcons = 4
 
@@ -164,6 +166,11 @@ class MultiSelectEpisodesHelper @Inject constructor(
 
             UR.id.menu_add_to_playlist -> {
                 addToPlaylist(activity)
+                true
+            }
+
+            UR.id.menu_transcribe -> {
+                transcribe(resources = resources)
                 true
             }
 
@@ -311,6 +318,25 @@ class MultiSelectEpisodesHelper @Inject constructor(
                 showSnackBar(snackText)
                 closeMultiSelect()
             }
+        }
+    }
+
+    private fun transcribe(resources: Resources) {
+        if (selectedSet.isEmpty()) {
+            closeMultiSelect()
+            return
+        }
+
+        val list = selectedSet.filterIsInstance<PodcastEpisode>().filter { it.isDownloaded }
+        list.forEach { transcriptionManager.enqueueTranscription(it.uuid) }
+        launch(Dispatchers.Main) {
+            val snackText = if (list.isEmpty()) {
+                resources.getString(LR.string.transcription_download_first)
+            } else {
+                resources.getStringPlural(list.size, LR.string.transcription_queued_singular, LR.string.transcription_queued_plural)
+            }
+            showSnackBar(snackText)
+            closeMultiSelect()
         }
     }
 

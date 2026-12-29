@@ -1,16 +1,10 @@
 package au.com.shiftyjelly.pocketcasts.settings
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.models.type.BillingCycle
-import au.com.shiftyjelly.pocketcasts.models.type.Subscription
-import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
-import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
-import au.com.shiftyjelly.pocketcasts.preferences.ReadSetting
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ArtworkConfiguration
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
-import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -30,13 +24,8 @@ class TvSettingsViewModelTest {
     @get:Rule
     val coroutineRule = MainCoroutineRule()
 
-    private val subscriptionFlow = MutableStateFlow<Subscription?>(null)
     private val artworkConfigurationFlow = MutableStateFlow(ArtworkConfiguration(useEpisodeArtwork = false))
 
-    private val subscriptionSetting = mock<ReadSetting<Subscription?>> {
-        on { flow } doReturn subscriptionFlow
-        on { value } doReturn null
-    }
     private val artworkConfigurationSetting = mock<UserSetting<ArtworkConfiguration>> {
         on { flow } doReturn artworkConfigurationFlow
         on { value } doAnswer { artworkConfigurationFlow.value }
@@ -46,7 +35,6 @@ class TvSettingsViewModelTest {
         }
     }
     private val settings = mock<Settings> {
-        on { cachedSubscription } doReturn subscriptionSetting
         on { artworkConfiguration } doReturn artworkConfigurationSetting
     }
 
@@ -55,23 +43,17 @@ class TvSettingsViewModelTest {
         createViewModel().uiState.test {
             val state = awaitItem()
             assertEquals(false, state.useEpisodeArtwork)
-            assertEquals(null, state.subscription)
         }
     }
 
     @Test
-    fun `state reflects artwork and subscription changes`() = runTest {
-        val subscription = subscription(platform = SubscriptionPlatform.Android)
-
+    fun `state reflects artwork changes`() = runTest {
         val viewModel = createViewModel()
         viewModel.uiState.test {
             skipItems(1)
 
             viewModel.setUseEpisodeArtwork(true)
             assertEquals(true, awaitItem().useEpisodeArtwork)
-
-            subscriptionFlow.value = subscription
-            assertEquals(subscription, awaitItem().subscription)
         }
     }
 
@@ -84,14 +66,5 @@ class TvSettingsViewModelTest {
 
     private fun createViewModel() = TvSettingsViewModel(
         settings = settings,
-    )
-
-    private fun subscription(platform: SubscriptionPlatform) = Subscription(
-        tier = SubscriptionTier.Plus,
-        billingCycle = BillingCycle.Yearly,
-        platform = platform,
-        expiryDate = Instant.EPOCH,
-        isAutoRenewing = true,
-        giftDays = 0,
     )
 }

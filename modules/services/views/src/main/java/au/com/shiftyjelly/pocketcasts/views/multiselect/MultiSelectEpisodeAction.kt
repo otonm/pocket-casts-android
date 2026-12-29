@@ -123,9 +123,16 @@ sealed class MultiSelectEpisodeAction(
         iconRes = IR.drawable.ic_add_to_playlist_action,
         analyticsValue = "add_to_playlist",
     )
+    object Transcribe : MultiSelectEpisodeAction(
+        groupId = "transcribe",
+        actionId = UR.id.menu_transcribe,
+        title = LR.string.transcribe,
+        iconRes = IR.drawable.ic_transcript_24,
+        analyticsValue = "transcribe",
+    )
 
     companion object {
-        private val STANDARD = listOf(Download, Archive, MarkAsPlayed, PlayNext, AddToPlaylist, PlayLast, Star, Share, RemoveListeningHistory)
+        private val STANDARD = listOf(Download, Archive, MarkAsPlayed, PlayNext, AddToPlaylist, PlayLast, Star, Share, RemoveListeningHistory, Transcribe)
         private val ALL = STANDARD + listOf(DeleteDownload, DeleteUserEpisode, MarkAsUnplayed, Unstar, Unarchive)
         private val STANDARD_BY_GROUP_ID = STANDARD.associateBy { it.groupId }
         val ALL_BY_ACTION_ID = ALL.associateBy { it.actionId }
@@ -203,6 +210,12 @@ sealed class MultiSelectEpisodeAction(
                 AddToPlaylist.groupId -> {
                     if (selected.all { it is PodcastEpisode }) {
                         return AddToPlaylist
+                    }
+                }
+
+                Transcribe.groupId -> {
+                    if (selected.isNotEmpty() && selected.all { it is PodcastEpisode }) {
+                        return Transcribe
                     }
                 }
             }

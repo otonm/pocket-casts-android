@@ -3,11 +3,7 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.viewmodel.notifications
 
 import app.cash.turbine.test
-import au.com.shiftyjelly.pocketcasts.models.type.SignInState
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import io.reactivex.Flowable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -24,8 +20,6 @@ import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainDispatcherRule(
@@ -46,65 +40,19 @@ class EnableNotificationsPromptViewModelTest {
     @Mock
     lateinit var settings: Settings
 
-    @Mock
-    lateinit var userManager: UserManager
-
     @Before
     fun setup() {
         MockitoAnnotations.openMocks(this)
-        whenever(settings.marketingOptIn).thenReturn(UserSetting.Mock(initialValue = false, mock()))
-        whenever(userManager.getSignInState()).thenReturn(Flowable.just(SignInState.SignedIn(email = "", subscription = null)))
     }
 
     @Test
-    fun `should return new state with defaults when ff is enabled`() = runTest {
+    fun `should return new state with defaults`() = runTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
         viewModel.stateFlow.test {
             val state = awaitItem()
-            val expectedState = EnableNotificationsPromptViewModel.UiState.NewOnboarding(subscribedToNewsletter = true, notificationsEnabled = true, showNewsletterOptIn = true)
-            assertEquals(expectedState, state)
-        }
-    }
-
-    @Test
-    fun `should return new state without newsletter when ff is enabled and user is not signed in`() = runTest {
-        whenever(userManager.getSignInState()).thenReturn(Flowable.just(SignInState.SignedOut))
-
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.stateFlow.test {
-            val state = awaitItem()
-            val expectedState = EnableNotificationsPromptViewModel.UiState.NewOnboarding(subscribedToNewsletter = true, notificationsEnabled = true, showNewsletterOptIn = false)
-            assertEquals(expectedState, state)
-        }
-    }
-
-    @Test
-    fun `should return new state without newsletter when ff is enabled and user has already subscribed to newsletter`() = runTest {
-        whenever(settings.marketingOptIn).thenReturn(UserSetting.Mock(initialValue = true, mock()))
-
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.stateFlow.test {
-            val state = awaitItem()
-            val expectedState = EnableNotificationsPromptViewModel.UiState.NewOnboarding(subscribedToNewsletter = true, notificationsEnabled = true, showNewsletterOptIn = false)
-            assertEquals(expectedState, state)
-        }
-    }
-
-    @Test
-    fun `should update state when newsletter changes`() = runTest {
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-        viewModel.changeNewsletterSubscription(false)
-
-        viewModel.stateFlow.test {
-            val state = awaitItem()
-            val expectedState = EnableNotificationsPromptViewModel.UiState.NewOnboarding(subscribedToNewsletter = false, notificationsEnabled = true, showNewsletterOptIn = true)
+            val expectedState = EnableNotificationsPromptViewModel.UiState.NewOnboarding(notificationsEnabled = true)
             assertEquals(expectedState, state)
         }
     }
@@ -118,13 +66,13 @@ class EnableNotificationsPromptViewModelTest {
 
         viewModel.stateFlow.test {
             val state = awaitItem()
-            val expectedState = EnableNotificationsPromptViewModel.UiState.NewOnboarding(subscribedToNewsletter = true, notificationsEnabled = false, showNewsletterOptIn = true)
+            val expectedState = EnableNotificationsPromptViewModel.UiState.NewOnboarding(notificationsEnabled = false)
             assertEquals(expectedState, state)
         }
     }
 
     @Test
-    fun `should send message to request notifications when ff is on and notifications are enabled`() = runTest {
+    fun `should send message to request notifications when notifications are enabled`() = runTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
@@ -136,7 +84,7 @@ class EnableNotificationsPromptViewModelTest {
     }
 
     @Test
-    fun `should send message to dismiss when ff is on and notifications are disabled`() = runTest {
+    fun `should send message to dismiss when notifications are disabled`() = runTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
@@ -150,6 +98,5 @@ class EnableNotificationsPromptViewModelTest {
 
     private fun createViewModel() = EnableNotificationsPromptViewModel(
         settings = settings,
-        userManager = userManager,
     )
 }

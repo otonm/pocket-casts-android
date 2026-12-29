@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.Text
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,6 +38,7 @@ import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
+import androidx.lifecycle.asFlow
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
@@ -53,6 +56,7 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.reimagine.ShareDialogFragment
 import au.com.shiftyjelly.pocketcasts.repositories.images.PocketCastsImageRequestFactory
 import au.com.shiftyjelly.pocketcasts.repositories.images.loadInto
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
 import au.com.shiftyjelly.pocketcasts.servers.shownotes.ShowNotesState
 import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptFragment
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptExcerptBanner
@@ -564,9 +568,10 @@ class EpisodeFragment : BaseFragment() {
         binding?.episodeTranscript?.setContentWithViewCompositionStrategy {
             val pageState = viewModel.pageState.collectAsState().value
             val transcript = pageState.transcript as? Transcript.Text
+            val episodeState by remember { viewModel.state.asFlow() }.collectAsState(initial = viewModel.state.value)
 
             AppTheme(activeTheme) {
-                val podcastTint = (viewModel.state.value as? EpisodeFragmentState.Loaded)?.tintColor ?: Color.BLACK
+                val podcastTint = (episodeState as? EpisodeFragmentState.Loaded)?.tintColor ?: Color.BLACK
                 val episodeIconColor = ComposeColor(ThemeColor.podcastIcon02(activeTheme, podcastTint))
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -594,14 +599,32 @@ class EpisodeFragment : BaseFragment() {
                     } else {
                         // No transcript yet: offer on-device generation (the dialog explains
                         // when the episode still needs to be downloaded).
-                        val episode = (viewModel.state.value as? EpisodeFragmentState.Loaded)?.episode
+                        val episode = (episodeState as? EpisodeFragmentState.Loaded)?.episode
                         if (episode != null) {
+                            val status = pageState.transcriptionStatus
+                            val label = when (status) {
+                                TranscriptionStatus.Queued -> stringResource(LR.string.transcription_job_queued)
+
+                                is TranscriptionStatus.InProgress -> when (status.phase) {
+                                    TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD -> stringResource(LR.string.transcript_generating_model, status.progressPercent.coerceAtLeast(0))
+
+                                    TranscriptionStatus.InProgress.Phase.TRANSCRIBING -> if (status.progressPercent >= 0) {
+                                        stringResource(LR.string.transcription_job_transcribing_percent, status.progressPercent)
+                                    } else {
+                                        stringResource(LR.string.transcript_generating)
+                                    }
+                                }
+
+                                is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
+
+                                else -> if (episode.isDownloaded) stringResource(LR.string.transcript_generate) else stringResource(LR.string.transcript)
+                            }
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(
                                         role = Role.Button,
-                                        onClickLabel = stringResource(LR.string.transcript),
+                                        onClickLabel = label,
                                     ) {
                                         if (parentFragmentManager.findFragmentByTag("episode_transcript") == null) {
                                             TranscriptFragment.newInstance(episode.uuid, episode.podcastUuid)
@@ -611,7 +634,7 @@ class EpisodeFragment : BaseFragment() {
                                     .padding(vertical = 12.dp),
                             ) {
                                 Text(
-                                    text = stringResource(LR.string.transcript),
+                                    text = label,
                                     color = episodeIconColor,
                                 )
                             }

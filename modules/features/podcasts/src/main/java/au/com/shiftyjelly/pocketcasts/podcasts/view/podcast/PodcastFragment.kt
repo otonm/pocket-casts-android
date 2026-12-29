@@ -685,12 +685,6 @@ class PodcastFragment : BaseFragment() {
             onChangeHeaderExpanded = { uuid, isExpanded ->
                 viewModel.updateIsHeaderExpanded(uuid, isExpanded)
             },
-            onClickRating = { podcast ->
-                ratingsViewModel.onRatingStarsTapped(
-                    podcastUuid = podcast.uuid,
-                    fragmentManager = parentFragmentManager,
-                )
-            },
             onClickCategory = { podcast ->
                 val categoryId = podcast.getFirstCategoryId()
                 if (categoryId != null) {

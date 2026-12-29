@@ -72,11 +72,8 @@ internal class EnableNotificationsPromptFragment : BaseDialogFragment() {
                             .fillMaxSize()
                             .padding(22.dp),
                         onCtaClick = viewModel::handleCtaClick,
-                        showNewsletterSection = state.showNewsletterOptIn,
-                        isNewsletterSelected = state.subscribedToNewsletter,
                         isNotificationSelected = state.notificationsEnabled,
                         onNotificationChange = viewModel::changeNotificationsEnabled,
-                        onNewsletterChange = viewModel::changeNewsletterSubscription,
                     )
                 }
 

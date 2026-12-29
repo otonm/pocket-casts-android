@@ -139,6 +139,7 @@ fun TranscriptPage(
                     theme = theme,
                     onClickReload = onClickReload,
                     onGenerateTranscript = viewModel?.let { { it.generateTranscript() } },
+                    onCancelTranscription = viewModel?.let { { it.cancelTranscription() } },
                     highlightState = highlightState,
                     onEntryClick = tapToSeekHandler,
                     onBookmarkText = onBookmarkText,
@@ -225,6 +226,7 @@ private fun TranscriptContent(
     onClickReload: () -> Unit,
     modifier: Modifier = Modifier,
     onGenerateTranscript: (() -> Unit)? = null,
+    onCancelTranscription: (() -> Unit)? = null,
     highlightState: HighlightState = HighlightState(),
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
     onBookmarkText: ((String) -> Unit)? = null,
@@ -272,34 +274,59 @@ private fun TranscriptContent(
 
         is TranscriptState.NoContent -> {
             val status = uiState.transcriptionStatus
-            val isGenerating = status is TranscriptionStatus.InProgress
-            val description = when (status) {
-                is TranscriptionStatus.InProgress ->
-                    if (status.phase == TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD) {
-                        stringResource(LR.string.transcript_generating_model, status.progressPercent)
-                    } else {
-                        stringResource(LR.string.transcript_generating)
-                    }
-
-                is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
-
-                else -> if (uiState.isEpisodeDownloaded) {
-                    stringResource(LR.string.transcript_empty)
-                } else {
-                    stringResource(LR.string.transcript_generate_requires_download)
-                }
-            }
+            val isGenerating = status is TranscriptionStatus.InProgress || status is TranscriptionStatus.Queued
+            val description = noContentDescription(status, uiState.isEpisodeDownloaded)
+            val showStopButton = isGenerating && onCancelTranscription != null
             val showGenerateButton = onGenerateTranscript != null &&
                 !isGenerating &&
                 uiState.isEpisodeDownloaded
             TranscriptFailureContent(
                 description = description,
                 colors = theme.failureColors,
-                buttonLabel = if (showGenerateButton) stringResource(LR.string.transcript_generate) else null,
-                onClickButton = if (showGenerateButton) onGenerateTranscript else null,
+                buttonLabel = when {
+                    showStopButton -> stringResource(LR.string.transcription_stop)
+                    showGenerateButton -> stringResource(LR.string.transcript_generate)
+                    else -> null
+                },
+                onClickButton = when {
+                    showStopButton -> onCancelTranscription
+                    showGenerateButton -> onGenerateTranscript
+                    else -> null
+                },
                 modifier = modifier.fillMaxSize(),
             )
         }
+    }
+}
+
+@Composable
+private fun noContentDescription(status: TranscriptionStatus, isEpisodeDownloaded: Boolean): String = when (status) {
+    is TranscriptionStatus.InProgress -> when (status.phase) {
+        TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD ->
+            stringResource(LR.string.transcript_generating_model, status.progressPercent.coerceAtLeast(0))
+
+        TranscriptionStatus.InProgress.Phase.TRANSCRIBING -> {
+            val base = if (status.progressPercent >= 0) {
+                stringResource(LR.string.transcription_job_transcribing_percent, status.progressPercent)
+            } else {
+                stringResource(LR.string.transcript_generating)
+            }
+            val eta = status.remainingMs?.let { remaining ->
+                val minutes = remaining / 60_000
+                if (minutes >= 1) stringResource(LR.string.transcription_time_left, minutes) else null
+            }
+            if (eta != null) "$base · $eta" else base
+        }
+    }
+
+    TranscriptionStatus.Queued -> stringResource(LR.string.transcription_job_queued)
+
+    is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
+
+    else -> if (isEpisodeDownloaded) {
+        stringResource(LR.string.transcript_error_not_available)
+    } else {
+        stringResource(LR.string.transcript_generate_requires_download)
     }
 }
 

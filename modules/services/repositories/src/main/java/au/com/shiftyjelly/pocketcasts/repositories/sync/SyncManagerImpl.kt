@@ -3,7 +3,6 @@ package au.com.shiftyjelly.pocketcasts.repositories.sync
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
 import au.com.shiftyjelly.pocketcasts.models.to.StatsBundle
 import au.com.shiftyjelly.pocketcasts.preferences.AccessToken
-import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UploadProgressManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.toUploadData
 import au.com.shiftyjelly.pocketcasts.servers.sync.FileAccount
@@ -33,7 +32,6 @@ import retrofit2.Response
 
 @Singleton
 class SyncManagerImpl @Inject constructor(
-    private val settings: Settings,
     private val syncServiceManager: SyncServiceManager,
 ) : SyncManager {
 
@@ -105,8 +103,8 @@ class SyncManagerImpl @Inject constructor(
     }
 
     override suspend fun getUserEpisode(uuid: String): ServerFile? {
-        // If the user doesn't have an active subscription, do not bother grabbing the file
-        if (settings.cachedMembership.value.subscription == null) {
+        // No account exists, so there is no user file to fetch.
+        if (!isLoggedIn()) {
             return null
         }
         val response = getCacheTokenOrLogin { token ->
