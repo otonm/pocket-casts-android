@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds libwhisper_jni.so for arm64-v8a and x86_64 from a pinned whisper.cpp tree.
+# Builds the whisper JNI libraries for arm64-v8a (baseline + ARMv8.2 variant)
+# and x86_64 from a pinned whisper.cpp tree.
 #
 # Usage: ./build-native.sh <ndk-dir> <whisper-src-dir> <output-jnilibs-dir>
 #
@@ -23,21 +24,29 @@ NINJA="${NINJA:-$SDK_ROOT/cmake/3.22.1/bin/ninja}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JNI_DIR="$SCRIPT_DIR/src/main/jni"
 STRIP="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-ABIS=(arm64-v8a x86_64)
 
-for ABI in "${ABIS[@]}"; do
-    BUILD_DIR="$JNI_DIR/build/$ABI"
-    echo "== building $ABI =="
-    "$CMAKE" -S "$JNI_DIR" -B "$BUILD_DIR" -G Ninja \
+# build_variant <abi> <output-lib-name> <build-dir-suffix> [extra cmake args...]
+build_variant() {
+    local abi="$1" lib_name="$2" dir_suffix="$3"
+    shift 3
+    local build_dir="$JNI_DIR/build/${abi}${dir_suffix:+_$dir_suffix}"
+    echo "== building $abi ($lib_name) =="
+    "$CMAKE" -S "$JNI_DIR" -B "$build_dir" -G Ninja \
         -DCMAKE_MAKE_PROGRAM="$NINJA" \
         -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
-        -DANDROID_ABI="$ABI" \
+        -DANDROID_ABI="$abi" \
         -DANDROID_PLATFORM=android-24 \
-        -DWHISPER_SRC="$WHISPER_SRC"
-    "$CMAKE" --build "$BUILD_DIR" -j "$(nproc)"
-    mkdir -p "$OUT_DIR/$ABI"
-    cp "$BUILD_DIR/libwhisper_jni.so" "$OUT_DIR/$ABI/"
-    "$STRIP" --strip-unneeded "$OUT_DIR/$ABI/libwhisper_jni.so"
-done
+        -DWHISPER_SRC="$WHISPER_SRC" \
+        -DWHISPER_JNI_NAME="$lib_name" \
+        "$@"
+    "$CMAKE" --build "$build_dir" -j "$(nproc)"
+    mkdir -p "$OUT_DIR/$abi"
+    cp "$build_dir/lib${lib_name}.so" "$OUT_DIR/$abi/"
+    "$STRIP" --strip-unneeded "$OUT_DIR/$abi/lib${lib_name}.so"
+}
+
+build_variant arm64-v8a whisper_jni ""
+build_variant arm64-v8a whisper_jni_v8_2 v8_2 -DGGML_CPU_ARM_ARCH=armv8.2-a+fp16+dotprod
+build_variant x86_64 whisper_jni ""
 
 echo "done: $OUT_DIR"
