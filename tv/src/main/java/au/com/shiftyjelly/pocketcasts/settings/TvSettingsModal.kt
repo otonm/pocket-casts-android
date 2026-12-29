@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -39,19 +38,12 @@ import au.com.shiftyjelly.pocketcasts.component.LocalTvModalBackdrop
 import au.com.shiftyjelly.pocketcasts.component.TvModal
 import au.com.shiftyjelly.pocketcasts.component.TvModalButton
 import au.com.shiftyjelly.pocketcasts.component.TvModalSurface
-import au.com.shiftyjelly.pocketcasts.models.type.BillingCycle
-import au.com.shiftyjelly.pocketcasts.models.type.Subscription
-import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionPlatform
-import au.com.shiftyjelly.pocketcasts.models.type.SubscriptionTier
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.qr.rememberQrPainter
 import au.com.shiftyjelly.pocketcasts.theme.TvButtonDefaults
 import au.com.shiftyjelly.pocketcasts.theme.TvTheme
 import au.com.shiftyjelly.pocketcasts.theme.tvColors
 import au.com.shiftyjelly.pocketcasts.theme.tvTypography
-import au.com.shiftyjelly.pocketcasts.utils.extensions.toLocalizedFormatLongStyle
-import java.time.Instant
-import java.util.Date
 import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
@@ -73,11 +65,6 @@ fun TvSettingsModal(
     }
 
     when (subScreen) {
-        TvSettingsSubScreen.Subscription -> TvSubscriptionInfoModal(
-            subscription = uiState.subscription,
-            onDismissRequest = { subScreen = null },
-        )
-
         TvSettingsSubScreen.PrivacyPolicy -> TvQrLinkModal(
             title = stringResource(LR.string.profile_privacy_policy),
             message = stringResource(LR.string.tv_settings_privacy_policy_qr_message),
@@ -110,7 +97,6 @@ fun TvSettingsModal(
 }
 
 private enum class TvSettingsSubScreen {
-    Subscription,
     PrivacyPolicy,
     TermsOfUse,
 }
@@ -123,7 +109,7 @@ private fun ColumnScope.TvSettingsMenuContent(
     onToggleEpisodeArtwork: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
-    val focusedSubScreen = initialFocus ?: TvSettingsSubScreen.Subscription
+    val focusedSubScreen = initialFocus ?: TvSettingsSubScreen.PrivacyPolicy
     LaunchedEffect(focusedSubScreen) {
         focusRequester.requestFocus()
     }
@@ -133,11 +119,6 @@ private fun ColumnScope.TvSettingsMenuContent(
         Modifier
     }
 
-    TvModalButton(
-        text = stringResource(LR.string.tv_settings_subscription_title),
-        onClick = { onOpenSubScreen(TvSettingsSubScreen.Subscription) },
-        modifier = focusModifier(TvSettingsSubScreen.Subscription),
-    )
     TvModalButton(
         text = stringResource(LR.string.profile_privacy_policy),
         onClick = { onOpenSubScreen(TvSettingsSubScreen.PrivacyPolicy) },
@@ -196,116 +177,6 @@ private fun TvSettingsDivider() {
             .height(1.dp)
             .background(MaterialTheme.tvColors.overlayBorder),
     )
-}
-
-@Composable
-private fun TvSubscriptionInfoModal(
-    subscription: Subscription?,
-    onDismissRequest: () -> Unit,
-) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
-    TvModal(onDismissRequest = onDismissRequest) {
-        Text(
-            text = stringResource(LR.string.tv_settings_subscription_title),
-            color = MaterialTheme.tvColors.textPrimary,
-            style = MaterialTheme.tvTypography.headline.copy(textAlign = TextAlign.Center),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (subscription == null) {
-            Text(
-                text = stringResource(LR.string.profile_free_account),
-                color = MaterialTheme.tvColors.textSecondary,
-                style = MaterialTheme.tvTypography.caption1.copy(textAlign = TextAlign.Center),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            TvSettingsInfoRow(
-                label = stringResource(LR.string.tv_settings_subscription_plan),
-                value = subscriptionPlanText(subscription),
-            )
-            if (subscription.isChampion) {
-                Text(
-                    text = stringResource(LR.string.tv_settings_subscription_lifetime),
-                    color = MaterialTheme.tvColors.textSecondary,
-                    style = MaterialTheme.tvTypography.caption1.copy(textAlign = TextAlign.Center),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                TvSettingsInfoRow(
-                    label = subscriptionRenewalLabel(subscription),
-                    value = subscriptionRenewalText(subscription),
-                )
-            }
-            if (subscription.isManagedOnAnotherPlatform) {
-                Text(
-                    text = stringResource(LR.string.tv_settings_subscription_other_platform),
-                    color = MaterialTheme.tvColors.textSecondary,
-                    style = MaterialTheme.tvTypography.caption1.copy(textAlign = TextAlign.Center),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-        TvModalButton(
-            text = stringResource(LR.string.done),
-            onClick = onDismissRequest,
-            modifier = Modifier.focusRequester(focusRequester),
-        )
-    }
-}
-
-private val Subscription.isManagedOnAnotherPlatform: Boolean
-    get() = platform == SubscriptionPlatform.iOS || platform == SubscriptionPlatform.Web
-
-@Composable
-private fun TvSettingsInfoRow(label: String, value: String) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            text = label,
-            color = MaterialTheme.tvColors.textSecondary,
-            style = MaterialTheme.tvTypography.body,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = value,
-            color = MaterialTheme.tvColors.textPrimary,
-            style = MaterialTheme.tvTypography.body.copy(textAlign = TextAlign.End),
-        )
-    }
-}
-
-@Composable
-private fun subscriptionPlanText(subscription: Subscription): String {
-    val tier = when (subscription.tier) {
-        SubscriptionTier.Plus -> stringResource(LR.string.pocket_casts_plus_short)
-        SubscriptionTier.Patron -> stringResource(LR.string.pocket_casts_patron_short)
-    }
-    val cycle = when (subscription.billingCycle) {
-        BillingCycle.Monthly -> stringResource(LR.string.profile_monthly)
-        BillingCycle.Yearly -> stringResource(LR.string.profile_yearly)
-        null -> null
-    }
-    return listOfNotNull(tier, cycle).joinToString(separator = " ")
-}
-
-@Composable
-private fun subscriptionRenewalLabel(subscription: Subscription): String = stringResource(
-    when {
-        subscription.isAutoRenewing -> LR.string.tv_settings_subscription_next_renewal
-        else -> LR.string.tv_settings_subscription_expires
-    },
-)
-
-@Composable
-private fun subscriptionRenewalText(subscription: Subscription): String {
-    return remember(subscription.expiryDate) {
-        Date.from(subscription.expiryDate).toLocalizedFormatLongStyle()
-    }
 }
 
 @Composable
@@ -379,23 +250,6 @@ private fun TvSettingsMenuPreview() {
                 initialFocus = null,
                 onOpenSubScreen = {},
                 onToggleEpisodeArtwork = {},
-            )
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun TvSubscriptionInfoPreview() {
-    TvTheme {
-        TvModalSurface {
-            TvSettingsInfoRow(
-                label = stringResource(LR.string.tv_settings_subscription_plan),
-                value = "Plus Yearly",
-            )
-            TvSettingsInfoRow(
-                label = stringResource(LR.string.tv_settings_subscription_next_renewal),
-                value = Date.from(Instant.now()).toLocalizedFormatLongStyle(),
             )
         }
     }

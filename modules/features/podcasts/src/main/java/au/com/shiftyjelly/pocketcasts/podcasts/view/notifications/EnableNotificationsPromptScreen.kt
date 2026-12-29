@@ -68,19 +68,13 @@ internal fun EnableNotificationsPromptScreen(
         onDismissClick = onDismissClick,
         isAccountCreationFlagEnabled = false,
         isNotificationSelected = false,
-        isNewsletterSelected = false,
         onNotificationChange = {},
-        onNewsletterChange = {},
-        showNewsletterSection = false,
     )
 }
 
 @Composable
 internal fun EnableNotificationsPromptScreenNewOnboarding(
     onCtaClick: () -> Unit,
-    showNewsletterSection: Boolean,
-    isNewsletterSelected: Boolean,
-    onNewsletterChange: (Boolean) -> Unit,
     isNotificationSelected: Boolean,
     onNotificationChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -90,10 +84,7 @@ internal fun EnableNotificationsPromptScreenNewOnboarding(
         modifier = modifier,
         isAccountCreationFlagEnabled = true,
         isNotificationSelected = isNotificationSelected,
-        isNewsletterSelected = isNewsletterSelected,
         onNotificationChange = onNotificationChange,
-        onNewsletterChange = onNewsletterChange,
-        showNewsletterSection = showNewsletterSection,
     )
 }
 
@@ -103,9 +94,6 @@ private val CloseButtonSize = 48.dp
 private fun EnableNotificationsPromptScreenV2(
     onCtaClick: () -> Unit,
     isAccountCreationFlagEnabled: Boolean,
-    showNewsletterSection: Boolean,
-    isNewsletterSelected: Boolean,
-    onNewsletterChange: (Boolean) -> Unit,
     isNotificationSelected: Boolean,
     onNotificationChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -185,17 +173,6 @@ private fun EnableNotificationsPromptScreenV2(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         if (isAccountCreationFlagEnabled) {
-                            if (showNewsletterSection) {
-                                CheckboxRow(
-                                    modifier = Modifier
-                                        .fillMaxWidth(),
-                                    isSelected = isNewsletterSelected,
-                                    onSelectedChange = onNewsletterChange,
-                                    title = stringResource(LR.string.onboarding_notification_popup_newsletter),
-                                    subTitle = stringResource(LR.string.onboarding_notification_popup_newsletter_message),
-                                )
-                                Spacer(modifier = Modifier.height(18.dp))
-                            }
                             CheckboxRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 isSelected = isNotificationSelected,
@@ -255,17 +232,6 @@ private fun EnableNotificationsPromptScreenV2(
                 Spacer(modifier = Modifier.weight(1f))
                 Spacer(modifier = Modifier.height(16.dp))
                 if (isAccountCreationFlagEnabled) {
-                    if (showNewsletterSection) {
-                        CheckboxRow(
-                            modifier = Modifier
-                                .fillMaxWidth(),
-                            isSelected = isNewsletterSelected,
-                            onSelectedChange = onNewsletterChange,
-                            title = stringResource(LR.string.onboarding_notification_popup_newsletter),
-                            subTitle = stringResource(LR.string.onboarding_notification_popup_newsletter_message),
-                        )
-                        Spacer(modifier = Modifier.height(18.dp))
-                    }
                     CheckboxRow(
                         modifier = Modifier.fillMaxWidth(),
                         isSelected = isNotificationSelected,
@@ -387,11 +353,8 @@ private fun EnableNotificationsPromptScreenV2Preview(
 ) = AppThemeWithBackground(themeType) {
     EnableNotificationsPromptScreenNewOnboarding(
         onCtaClick = {},
-        isNewsletterSelected = true,
         isNotificationSelected = false,
         onNotificationChange = {},
-        onNewsletterChange = {},
-        showNewsletterSection = true,
     )
 }
 
@@ -408,11 +371,8 @@ private fun EnableNotificationsPromptScreenPixel5Preview() = AppThemeWithBackgro
                 .fillMaxHeight(0.93f)
                 .padding(22.dp),
             onCtaClick = {},
-            isNewsletterSelected = true,
             isNotificationSelected = true,
             onNotificationChange = {},
-            onNewsletterChange = {},
-            showNewsletterSection = true,
         )
     }
 }

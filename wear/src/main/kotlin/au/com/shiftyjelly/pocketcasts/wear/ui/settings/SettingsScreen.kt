@@ -27,7 +27,6 @@ import androidx.wear.compose.material.ToggleChipDefaults
 import au.com.shiftyjelly.pocketcasts.models.to.RefreshState
 import au.com.shiftyjelly.pocketcasts.wear.theme.WearAppTheme
 import au.com.shiftyjelly.pocketcasts.wear.ui.component.ScreenHeaderChip
-import au.com.shiftyjelly.pocketcasts.wear.ui.component.SectionHeaderChip
 import au.com.shiftyjelly.pocketcasts.wear.ui.component.WatchListChip
 import au.com.shiftyjelly.pocketcasts.wear.ui.formatRefreshTime
 import com.google.android.horologist.compose.layout.ScalingLazyColumn
@@ -95,9 +94,9 @@ private fun Content(
         }
 
         val backgroundRefreshStringRes = if (state.refreshInBackground) {
-            LR.string.settings_storage_background_refresh_on_watch
+            LR.string.settings_storage_background_refresh_on_watch_local
         } else {
-            LR.string.settings_storage_background_refresh_off_watch
+            LR.string.settings_storage_background_refresh_off_watch_local
         }
 
         item {
@@ -116,10 +115,6 @@ private fun Content(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(8.dp),
             )
-        }
-
-        item {
-            SectionHeaderChip(LR.string.account)
         }
 
         item {

@@ -1,6 +1,5 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.view.components.ratings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -17,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.compose.components.TextP40
 import au.com.shiftyjelly.pocketcasts.compose.theme
-import au.com.shiftyjelly.pocketcasts.localization.R
 import au.com.shiftyjelly.pocketcasts.podcasts.viewmodel.PodcastRatingsViewModel.RatingState
 import au.com.shiftyjelly.pocketcasts.podcasts.viewmodel.PodcastRatingsViewModel.Star
 import au.com.shiftyjelly.pocketcasts.utils.extensions.abbreviated
@@ -26,17 +24,20 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 @Composable
 fun PodcastRating(
     state: RatingState.Loaded,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val starsContentDescription = stringResource(LR.string.podcast_star_rating_content_description)
+    val contentDescription = stringResource(LR.string.podcast_star_rating_content_description) +
+        if (state.noRatings) {
+            ", ${stringResource(LR.string.no_ratings)}"
+        } else {
+            ", ${state.roundedAverage}, (${state.total?.abbreviated})"
+        }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .clickable(onClick = onClick)
-            .semantics {
-                this.contentDescription = starsContentDescription
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
             }
             .padding(8.dp),
     ) {
@@ -54,7 +55,7 @@ fun PodcastRating(
         }
 
         TextP40(
-            text = if (state.noRatings) stringResource(R.string.no_ratings) else "(${state.total?.abbreviated})",
+            text = if (state.noRatings) stringResource(LR.string.no_ratings) else "(${state.total?.abbreviated})",
             modifier = Modifier.padding(start = 4.dp),
         )
     }

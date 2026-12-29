@@ -147,7 +147,7 @@ private fun GeneratedTranscriptHeader(
         modifier = modifier,
     ) {
         Text(
-            text = stringResource(R.string.transcript_generated_header),
+            text = stringResource(R.string.transcript_generated_on_device_header),
             fontSize = 12.sp,
             lineHeight = 18.sp,
             color = theme.primaryText,

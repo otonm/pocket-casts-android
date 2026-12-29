@@ -3,22 +3,18 @@ package au.com.shiftyjelly.pocketcasts.podcasts.viewmodel.notifications
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
-import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.reactive.asFlow
 
 @HiltViewModel
 class EnableNotificationsPromptViewModel @Inject constructor(
     private val settings: Settings,
-    private val userManager: UserManager,
 ) : ViewModel() {
 
     private var _stateFlow: MutableStateFlow<UiState> = MutableStateFlow(UiState.PreNewOnboarding)
@@ -31,9 +27,7 @@ class EnableNotificationsPromptViewModel @Inject constructor(
         viewModelScope.launch {
             _stateFlow.update {
                 UiState.NewOnboarding(
-                    showNewsletterOptIn = userManager.getSignInState().asFlow().first().isSignedIn && !settings.marketingOptIn.value,
                     notificationsEnabled = true,
-                    subscribedToNewsletter = true,
                 )
             }
         }
@@ -48,7 +42,6 @@ class EnableNotificationsPromptViewModel @Inject constructor(
             }
 
             is UiState.NewOnboarding -> {
-                settings.marketingOptIn.set(state.subscribedToNewsletter, updateModifiedAt = true)
                 viewModelScope.launch {
                     _messagesFlow.emit(
                         if (state.notificationsEnabled) {
@@ -66,12 +59,6 @@ class EnableNotificationsPromptViewModel @Inject constructor(
         settings.notificationsPromptAcknowledged.set(value = true, updateModifiedAt = true)
     }
 
-    fun changeNewsletterSubscription(isSubscribed: Boolean) {
-        _stateFlow.update {
-            (it as? UiState.NewOnboarding)?.copy(subscribedToNewsletter = isSubscribed) ?: it
-        }
-    }
-
     fun changeNotificationsEnabled(areEnabled: Boolean) {
         _stateFlow.update {
             (it as? UiState.NewOnboarding)?.copy(notificationsEnabled = areEnabled) ?: it
@@ -81,8 +68,6 @@ class EnableNotificationsPromptViewModel @Inject constructor(
     sealed interface UiState {
         object PreNewOnboarding : UiState
         data class NewOnboarding(
-            val showNewsletterOptIn: Boolean,
-            val subscribedToNewsletter: Boolean,
             val notificationsEnabled: Boolean,
         ) : UiState
     }

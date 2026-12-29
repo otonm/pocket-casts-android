@@ -207,7 +207,7 @@ sealed class NewFeaturesAndTipsNotificationType(
         notificationId = NotificationId.FEATURES_AND_TIPS.value,
         subcategory = SUBCATEGORY_SMART_FOLDERS,
         titleRes = LR.string.notification_new_features_smart_folders_title,
-        messageRes = LR.string.notification_new_features_smart_folders_message,
+        messageRes = LR.string.notification_smart_folders_message,
         analyticsType = "newFeatureSuggestedFolders",
     ) {
         override fun toIntent(context: Context) = SmartFoldersDeepLink.toIntent(context)

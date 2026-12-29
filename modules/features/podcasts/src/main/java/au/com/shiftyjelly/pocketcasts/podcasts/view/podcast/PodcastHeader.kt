@@ -146,7 +146,6 @@ internal fun PodcastHeader(
     useBlurredArtwork: Boolean,
     onClickCategory: () -> Unit,
     onClickNetwork: () -> Unit,
-    onClickRating: () -> Unit,
     onClickFollow: () -> Unit,
     onClickUnfollow: () -> Unit,
     onClickFolder: () -> Unit,
@@ -208,7 +207,6 @@ internal fun PodcastHeader(
                 explicit = explicit,
                 linkColor = linkColor,
                 rating = rating,
-                onClickRating = onClickRating,
                 isFollowed = isFollowed,
                 areNotificationsEnabled = areNotificationsEnabled,
                 isFundingUrlAvailable = isFundingUrlAvailable,
@@ -260,7 +258,6 @@ private fun PodcastControls(
     onClickTitle: () -> Unit,
     onClickCategory: () -> Unit,
     onClickNetwork: () -> Unit,
-    onClickRating: () -> Unit,
     onClickFollow: () -> Unit,
     onClickUnfollow: () -> Unit,
     onClickFolder: () -> Unit,
@@ -320,7 +317,6 @@ private fun PodcastControls(
         )
         PodcastRatingOrSpacing(
             rating = rating,
-            onClickRating = onClickRating,
         )
         PodcastActions(
             isFollowed = isFollowed,
@@ -418,9 +414,8 @@ private fun PodcastCategoriesLabel(
 }
 
 @Composable
-private fun PodcastRatingOrSpacing(
+internal fun PodcastRatingOrSpacing(
     rating: RatingState,
-    onClickRating: () -> Unit,
 ) {
     SubcomposeLayout { constraints ->
         val anyRating = RatingState.Loaded(
@@ -433,7 +428,6 @@ private fun PodcastRatingOrSpacing(
         val dummyRating = subcompose("dummyRating") {
             PodcastRating(
                 state = anyRating,
-                onClick = {},
                 modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
             )
         }[0].measure(constraints)
@@ -445,7 +439,6 @@ private fun PodcastRatingOrSpacing(
             when (rating) {
                 is RatingState.Loaded -> PodcastRating(
                     state = rating,
-                    onClick = onClickRating,
                     modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
                 )
 
@@ -1049,7 +1042,6 @@ private fun PodcastHeaderPreview(
                 useBlurredArtwork = false,
                 onClickCategory = {},
                 onClickNetwork = {},
-                onClickRating = {},
                 onClickFollow = { isFollowed = true },
                 onClickUnfollow = { isFollowed = false },
                 onClickFolder = {},

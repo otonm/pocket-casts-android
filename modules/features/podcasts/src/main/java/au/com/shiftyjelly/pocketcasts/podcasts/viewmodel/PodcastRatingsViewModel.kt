@@ -1,7 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.podcasts.viewmodel
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.images.PocketCastsIcons
@@ -9,7 +8,6 @@ import au.com.shiftyjelly.pocketcasts.images.icons.StarEmpty
 import au.com.shiftyjelly.pocketcasts.images.icons.StarFull
 import au.com.shiftyjelly.pocketcasts.images.icons.StarHalf
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastRatings
-import au.com.shiftyjelly.pocketcasts.podcasts.view.components.ratings.GiveRatingFragment
 import au.com.shiftyjelly.pocketcasts.repositories.ratings.RatingsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -56,14 +54,6 @@ class PodcastRatingsViewModel @Inject constructor(
         launch(Dispatchers.IO) {
             ratingsManager.refreshPodcastRatings(podcastUuid = uuid, useCache = true)
         }
-    }
-
-    fun onRatingStarsTapped(
-        podcastUuid: String,
-        fragmentManager: FragmentManager,
-    ) {
-        val fragment = GiveRatingFragment.newInstance(podcastUuid)
-        fragment.show(fragmentManager, "give_rating")
     }
 
     sealed class RatingState {

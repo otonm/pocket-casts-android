@@ -33,7 +33,6 @@ import au.com.shiftyjelly.pocketcasts.repositories.shortcuts.DynamicShortcutsSyn
 import au.com.shiftyjelly.pocketcasts.repositories.support.DatabaseExportHelper
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
-import au.com.shiftyjelly.pocketcasts.repositories.whatsnew.WhatsNewManager
 import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
 import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdatePreferences
 import au.com.shiftyjelly.pocketcasts.selfupdate.UpdateCheckInterval
@@ -137,8 +136,6 @@ class PocketCastsApplication :
 
     @Inject lateinit var appReviewExceptionHandler: AppReviewExceptionHandler
 
-    @Inject lateinit var whatsNewManager: Lazy<WhatsNewManager>
-
     @Inject lateinit var lustro: Lustro
 
     @Inject lateinit var lustroWorkTab: WorkDebugTab
@@ -206,24 +203,6 @@ class PocketCastsApplication :
             .let(lustroWorkTab::configure)
             .build()
 
-    private fun refreshWhatsNewWhenForegrounded() {
-        processLifecycleOwner.lifecycle.addObserver(
-            object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) {
-                    applicationScope.launch {
-                        try {
-                            whatsNewManager.get().refreshIfNeeded()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            LogBuffer.e(LogBuffer.TAG_BACKGROUND_TASKS, e, "Failed to refresh the What's New catalog")
-                        }
-                    }
-                }
-            },
-        )
-    }
-
     private fun applySelectedAppIconWhenBackgrounded() {
         processLifecycleOwner.lifecycle.addObserver(
             object : DefaultLifecycleObserver {
@@ -267,7 +246,6 @@ class PocketCastsApplication :
 
         runBlocking {
             applySelectedAppIconWhenBackgrounded()
-            refreshWhatsNewWhenForegrounded()
 
             notificationHelper.setupNotificationChannels()
             notificationManager.setupOnboardingNotifications()
@@ -329,10 +307,6 @@ class PocketCastsApplication :
                     fileStorage.getOrCreateOpmlDir()
                 } catch (e: Exception) {
                     Timber.e(e, "Unable to create opml folder.")
-                }
-
-                if (settings.getMigratedVersionCode() == 0) {
-                    applicationScope.launch { whatsNewManager.get().startFeed() }
                 }
 
                 VersionMigrationsWorker.performMigrations(
