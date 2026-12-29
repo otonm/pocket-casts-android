@@ -29,6 +29,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -77,29 +79,46 @@ class TranscriptViewModel @AssistedInject constructor(
             }
 
             updateEpisodeMetadata(episodeUuid)
-            val transcriptState = when (val transcript = transcriptManager.loadTranscript(episodeUuid)) {
-                is Transcript.Text -> if (transcript.entries.isNotEmpty()) {
-                    TranscriptState.Loaded(transcript)
-                } else {
-                    TranscriptState.NoContent
-                }
-
-                is Transcript.Web -> {
-                    TranscriptState.Loaded(transcript)
-                }
-
-                null -> {
-                    TranscriptState.Failure
-                }
-            }
-            _uiState.update { state ->
-                state.copy(
-                    transcriptState = transcriptState,
-                    isEpisodeDownloaded = episodeManager.findByUuid(episodeUuid)?.isDownloaded == true,
-                )
-            }
-
             observeTranscriptionStatus(episodeUuid)
+
+            // The load can wait up to a minute for a transcript row, so availability drives the
+            // state: no row means NoContent (with the Generate button), and a row arriving later
+            // loads as soon as it shows up.
+            transcriptManager.observeIsTranscriptAvailable(episodeUuid)
+                .distinctUntilChanged()
+                .collectLatest { isAvailable ->
+                    if (!isAvailable) {
+                        _uiState.update { state ->
+                            state.copy(
+                                transcriptState = TranscriptState.NoContent,
+                                isEpisodeDownloaded = episodeManager.findByUuid(episodeUuid)?.isDownloaded == true,
+                            )
+                        }
+                    } else {
+                        _uiState.update { state -> state.copy(transcriptState = TranscriptState.Loading) }
+                        val transcriptState = when (val transcript = transcriptManager.loadTranscript(episodeUuid)) {
+                            is Transcript.Text -> if (transcript.entries.isNotEmpty()) {
+                                TranscriptState.Loaded(transcript)
+                            } else {
+                                TranscriptState.NoContent
+                            }
+
+                            is Transcript.Web -> {
+                                TranscriptState.Loaded(transcript)
+                            }
+
+                            null -> {
+                                TranscriptState.Failure
+                            }
+                        }
+                        _uiState.update { state ->
+                            state.copy(
+                                transcriptState = transcriptState,
+                                isEpisodeDownloaded = episodeManager.findByUuid(episodeUuid)?.isDownloaded == true,
+                            )
+                        }
+                    }
+                }
         }
     }
 
@@ -118,10 +137,17 @@ class TranscriptViewModel @AssistedInject constructor(
     private fun observeTranscriptionStatus(episodeUuid: String) {
         transcriptionStatusJob?.cancel()
         transcriptionStatusJob = viewModelScope.launch {
+            var previousStatus: TranscriptionStatus? = null
             transcriptionManager.observeStatus(episodeUuid).collect { status ->
+                // WorkManager keeps finished work for about a day, so the first emission can be a
+                // leftover Completed. Reloading on it would loop forever once the transcript row is gone.
+                val isLiveCompletion = status == TranscriptionStatus.Completed &&
+                    previousStatus != null &&
+                    previousStatus != status
+                previousStatus = status
                 _uiState.update { state -> state.copy(transcriptionStatus = status) }
                 // Transcription finished while the dialog was open: show the new transcript.
-                if (status == TranscriptionStatus.Completed &&
+                if (isLiveCompletion &&
                     _uiState.value.transcriptState !is TranscriptState.Loaded
                 ) {
                     reloadTranscript()
@@ -171,7 +197,8 @@ class TranscriptViewModel @AssistedInject constructor(
     }
 
     fun reloadTranscript() {
-        if (loadTranscriptJob?.isActive == true) {
+        // loadTranscriptJob stays active for as long as the dialog is open, so the state is the guard.
+        if (_uiState.value.transcriptState is TranscriptState.Loading) {
             return
         }
 

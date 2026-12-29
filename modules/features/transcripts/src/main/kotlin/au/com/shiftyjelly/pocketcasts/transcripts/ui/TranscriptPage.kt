@@ -324,7 +324,7 @@ private fun noContentDescription(status: TranscriptionStatus, isEpisodeDownloade
     is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
 
     else -> if (isEpisodeDownloaded) {
-        stringResource(LR.string.transcript_empty)
+        stringResource(LR.string.transcript_error_not_available)
     } else {
         stringResource(LR.string.transcript_generate_requires_download)
     }
