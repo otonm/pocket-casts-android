@@ -3163,6 +3163,7 @@
     <string name="transcription_jobs_empty">No transcriptions queued or running</string>
     <string name="transcription_job_queued">Queued</string>
     <string name="transcription_job_waiting_charging">Waiting for charging</string>
+    <string name="transcription_job_waiting_download">Waiting for download</string>
     <string name="transcription_job_transcribing_percent">Transcribing… %1$d%%</string>
     <string name="transcription_job_preparing_percent">Preparing audio… %1$d%%</string>
     <string name="transcription_time_left">~%1$d min left</string>

@@ -10,15 +10,18 @@ interface TranscriptionManager {
     /**
      * Enqueues transcription for [episodeUuid] (unique per episode). A waiting
      * job for the same episode is replaced so it starts now; a running one is
-     * left alone. The episode must be downloaded.
+     * left alone. An episode that is still downloading gets a job that waits
+     * for the download and starts when it succeeds.
      */
     fun enqueueTranscription(episodeUuid: String)
 
     /**
-     * Enqueues transcription for a finished download. Does nothing when the
-     * model is not [ModelModelState.READY]; automatic jobs never download it.
+     * Called when the download of [episodeUuid] succeeded. Replaces a job that
+     * waited for the download with one that starts now; otherwise enqueues the
+     * automatic transcription when the setting is on. Ignores uuids that are
+     * not podcast episodes.
      */
-    fun enqueueAutomaticTranscription(episodeUuid: String)
+    fun onEpisodeDownloaded(episodeUuid: String)
 
     /**
      * Re-applies the current automatic constraints to waiting automatic jobs,
@@ -65,6 +68,7 @@ data class TranscriptionJob(
 enum class TranscriptionJobState {
     QUEUED,
     WAITING_FOR_CHARGING,
+    WAITING_FOR_DOWNLOAD,
     DOWNLOADING_MODEL,
     PREPARING,
     TRANSCRIBING,
@@ -82,6 +86,9 @@ sealed interface TranscriptionStatus {
 
     /** Queued but only starts while the device is charging. */
     data object WaitingForCharging : TranscriptionStatus
+
+    /** Queued but the episode is still downloading; starts when the download succeeds. */
+    data object WaitingForDownload : TranscriptionStatus
 
     data class InProgress(
         val phase: Phase,

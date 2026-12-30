@@ -93,14 +93,16 @@ class TranscriptViewModel @AssistedInject constructor(
             // emission already carries the right flag. findByUuidFlow never emits an episode
             // that is missing from the database.
             _uiState.update { state ->
-                state.copy(isEpisodeDownloaded = episodeManager.findByUuid(episodeUuid)?.isDownloaded == true)
+                val episode = episodeManager.findByUuid(episodeUuid)
+                val canGenerate = episode != null && (episode.isDownloaded || episode.isDownloadCancellable)
+                state.copy(canGenerateTranscript = canGenerate)
             }
             launch {
                 episodeManager.findByUuidFlow(episodeUuid)
-                    .map { it.isDownloaded }
+                    .map { it.isDownloaded || it.isDownloadCancellable }
                     .distinctUntilChanged()
-                    .collect { isDownloaded ->
-                        _uiState.update { state -> state.copy(isEpisodeDownloaded = isDownloaded) }
+                    .collect { canGenerate ->
+                        _uiState.update { state -> state.copy(canGenerateTranscript = canGenerate) }
                     }
             }
 
@@ -393,7 +395,8 @@ data class UiState(
     val transcriptState: TranscriptState,
     val searchState: SearchState,
     val transcriptionStatus: TranscriptionStatus = TranscriptionStatus.Idle,
-    val isEpisodeDownloaded: Boolean = false,
+    /** The episode is downloaded or still downloading; transcription can be queued either way. */
+    val canGenerateTranscript: Boolean = false,
     val playingEpisodeUuid: String? = null,
 ) {
     val isTextTranscriptLoaded get() = (transcriptState as? TranscriptState.Loaded)?.transcript is Transcript.Text

@@ -207,6 +207,19 @@ class MultiSelectEpisodesHelperTest {
     }
 
     @Test
+    fun `transcribing also enqueues the episodes that are downloading`() {
+        val downloading = PodcastEpisode(uuid = "downloading", publishedDate = Date(), downloadStatus = EpisodeDownloadStatus.Downloading)
+        val notDownloaded = PodcastEpisode(uuid = "not-downloaded", publishedDate = Date())
+        select(listOf(downloading, notDownloaded))
+
+        helper.onMenuItemSelected(UR.id.menu_transcribe, resources, activity)
+        awaitMultiSelectClosed()
+
+        verify(transcriptionManager).enqueueTranscription(downloading.uuid)
+        verify(transcriptionManager, never()).enqueueTranscription(notDownloaded.uuid)
+    }
+
+    @Test
     fun `transcribing without a downloaded episode enqueues nothing`() {
         selectPodcastEpisodes(2)
 

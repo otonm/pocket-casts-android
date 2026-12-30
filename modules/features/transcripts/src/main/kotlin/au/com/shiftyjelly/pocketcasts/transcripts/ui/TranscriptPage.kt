@@ -275,11 +275,11 @@ private fun TranscriptContent(
         is TranscriptState.NoContent -> {
             val status = uiState.transcriptionStatus
             val isGenerating = isTranscriptionRunning(status)
-            val description = noContentDescription(status, uiState.isEpisodeDownloaded)
+            val description = noContentDescription(status, uiState.canGenerateTranscript)
             val showStopButton = isGenerating && onCancelTranscription != null
             val showGenerateButton = onGenerateTranscript != null &&
                 !isGenerating &&
-                uiState.isEpisodeDownloaded
+                uiState.canGenerateTranscript
             TranscriptFailureContent(
                 description = description,
                 colors = theme.failureColors,
@@ -300,20 +300,25 @@ private fun TranscriptContent(
 }
 
 /**
- * Waiting for charging is not running: the page offers "Generate transcript"
- * so the user can start it now instead of showing "Stop".
+ * Waiting for the download is running: the page offers "Stop" so the user can
+ * cancel it. Waiting for charging is not running: the page offers
+ * "Generate transcript" so the user can start it now instead of showing "Stop".
  */
-internal fun isTranscriptionRunning(status: TranscriptionStatus): Boolean = status is TranscriptionStatus.InProgress || status is TranscriptionStatus.Queued
+internal fun isTranscriptionRunning(status: TranscriptionStatus): Boolean = status is TranscriptionStatus.InProgress ||
+    status is TranscriptionStatus.Queued ||
+    status is TranscriptionStatus.WaitingForDownload
 
 /** The description resources that don't need formatting; InProgress is resolved in [noContentDescription]. */
-internal fun noContentDescriptionRes(status: TranscriptionStatus, isEpisodeDownloaded: Boolean): Int = when (status) {
+internal fun noContentDescriptionRes(status: TranscriptionStatus, canGenerateTranscript: Boolean): Int = when (status) {
     TranscriptionStatus.Queued -> LR.string.transcription_job_queued
 
     TranscriptionStatus.WaitingForCharging -> LR.string.transcription_job_waiting_charging
 
+    TranscriptionStatus.WaitingForDownload -> LR.string.transcription_job_waiting_download
+
     is TranscriptionStatus.Failed -> LR.string.transcript_generate_failed
 
-    else -> if (isEpisodeDownloaded) {
+    else -> if (canGenerateTranscript) {
         LR.string.transcript_error_not_available
     } else {
         LR.string.transcript_generate_requires_download
@@ -321,7 +326,7 @@ internal fun noContentDescriptionRes(status: TranscriptionStatus, isEpisodeDownl
 }
 
 @Composable
-private fun noContentDescription(status: TranscriptionStatus, isEpisodeDownloaded: Boolean): String = when (status) {
+private fun noContentDescription(status: TranscriptionStatus, canGenerateTranscript: Boolean): String = when (status) {
     is TranscriptionStatus.InProgress -> when (status.phase) {
         TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD ->
             stringResource(LR.string.transcript_generating_model, status.progressPercent.coerceAtLeast(0))
@@ -343,7 +348,7 @@ private fun noContentDescription(status: TranscriptionStatus, isEpisodeDownloade
         }
     }
 
-    else -> stringResource(noContentDescriptionRes(status, isEpisodeDownloaded))
+    else -> stringResource(noContentDescriptionRes(status, canGenerateTranscript))
 }
 
 @Composable

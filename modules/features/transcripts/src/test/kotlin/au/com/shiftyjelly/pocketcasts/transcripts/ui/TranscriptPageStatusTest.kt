@@ -19,14 +19,23 @@ class TranscriptPageStatusTest {
     }
 
     @Test
-    fun `waiting for charging has its own description`() {
+    fun `waiting for the download is treated as running so the page offers stop`() {
+        assertTrue(isTranscriptionRunning(TranscriptionStatus.WaitingForDownload))
+    }
+
+    @Test
+    fun `waiting for charging and waiting for the download each have their own description`() {
         assertEquals(
             LR.string.transcription_job_waiting_charging,
-            noContentDescriptionRes(TranscriptionStatus.WaitingForCharging, isEpisodeDownloaded = true),
+            noContentDescriptionRes(TranscriptionStatus.WaitingForCharging, canGenerateTranscript = true),
+        )
+        assertEquals(
+            LR.string.transcription_job_waiting_download,
+            noContentDescriptionRes(TranscriptionStatus.WaitingForDownload, canGenerateTranscript = true),
         )
         assertEquals(
             LR.string.transcription_job_queued,
-            noContentDescriptionRes(TranscriptionStatus.Queued, isEpisodeDownloaded = true),
+            noContentDescriptionRes(TranscriptionStatus.Queued, canGenerateTranscript = true),
         )
     }
 }

@@ -328,7 +328,7 @@ class MultiSelectEpisodesHelper @Inject constructor(
         }
 
         val podcastEpisodes = selectedSet.filterIsInstance<PodcastEpisode>()
-        val list = podcastEpisodes.filter { it.isDownloaded }
+        val list = podcastEpisodes.filter { it.isDownloaded || it.isDownloadCancellable }
         list.forEach { transcriptionManager.enqueueTranscription(it.uuid) }
         launch(Dispatchers.Main) {
             val snackText = when {

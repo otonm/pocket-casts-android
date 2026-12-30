@@ -76,6 +76,24 @@ class TranscriptionManagerImplTest {
     }
 
     @Test
+    fun `enqueued work waiting for the download maps to waiting for download as a job and a status`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.ENQUEUED,
+            episodeTagged = true,
+            waitingForDownloadTagged = true,
+        )
+        assertEquals(TranscriptionJobState.WAITING_FOR_DOWNLOAD, mapToJob(info)?.state)
+        assertEquals(TranscriptionStatus.WaitingForDownload, mapToStatus(listOf(info)))
+    }
+
+    @Test
+    fun `a running job without progress data maps to queued instead of transcribing`() {
+        val info = mockWorkInfo(state = WorkInfo.State.RUNNING, episodeTagged = true)
+        assertEquals(TranscriptionStatus.Queued, mapToStatus(listOf(info)))
+        assertEquals(TranscriptionJobState.QUEUED, mapToJob(info)?.state)
+    }
+
+    @Test
     fun `cancelled work maps to idle`() {
         assertEquals(TranscriptionStatus.Idle, mapToStatus(listOf(mockWorkInfo(state = WorkInfo.State.CANCELLED))))
     }
@@ -349,6 +367,7 @@ private fun mockWorkInfo(
     state: WorkInfo.State,
     episodeTagged: Boolean = false,
     automaticTagged: Boolean = false,
+    waitingForDownloadTagged: Boolean = false,
     constraints: Constraints = Constraints.NONE,
     runAttemptCount: Int = 0,
     stopReason: Int = WorkInfo.STOP_REASON_NOT_STOPPED,
@@ -363,6 +382,9 @@ private fun mockWorkInfo(
         }
         if (automaticTagged) {
             add(TranscribeEpisodeWorker.AUTOMATIC_TAG)
+        }
+        if (waitingForDownloadTagged) {
+            add(TranscribeEpisodeWorker.WAITING_FOR_DOWNLOAD_TAG)
         }
     }
     on { this.constraints } doReturn constraints

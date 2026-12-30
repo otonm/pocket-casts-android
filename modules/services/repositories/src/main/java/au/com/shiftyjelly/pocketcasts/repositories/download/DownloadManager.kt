@@ -94,7 +94,6 @@ class DownloadManager @Inject constructor(
         analytics = analytics,
         context = context,
         coroutineScope = scope,
-        transcriptionManager = transcriptionManager,
     )
 
     private val isMonitoring = AtomicBoolean()
@@ -140,7 +139,9 @@ class DownloadManager @Inject constructor(
             combine(workInfosFlow, constraintsFlow, ::Pair).collect { (infos, constraints) ->
                 size = infos.count(DownloadWorkInfo::isCancellable)
 
-                statusController.updateStatuses(infos, constraints)
+                statusController.updateStatuses(infos, constraints).forEach { episodeUuid ->
+                    transcriptionManager.onEpisodeDownloaded(episodeUuid)
+                }
                 queueController.cancelExcessiveDownloads(infos)
             }
         }
@@ -156,7 +157,6 @@ private class DownloadQueueController(
     private val analytics: DownloadAnalytics,
     private val context: Context,
     private val coroutineScope: CoroutineScope,
-    private val transcriptionManager: TranscriptionManager,
 ) {
     private val workManager by lazy { WorkManager.getInstance(context) }
 
@@ -385,13 +385,7 @@ private class DownloadQueueController(
 
     private fun enqueuePostDownloadTasks(episode: BaseEpisode, constraints: Constraints) {
         when (episode) {
-            is PodcastEpisode -> {
-                UpdateShowNotesTask.enqueue(episode, constraints, context)
-                if (settings.autoTranscribeDownloads.value) {
-                    transcriptionManager.enqueueAutomaticTranscription(episode.uuid)
-                }
-            }
-
+            is PodcastEpisode -> UpdateShowNotesTask.enqueue(episode, constraints, context)
             is UserEpisode -> Unit
         }
     }
@@ -418,9 +412,9 @@ private class DownloadStatusController(
     private val clock: Clock,
     private val context: Context,
 ) {
-    suspend fun updateStatuses(infos: List<DownloadWorkInfo>, constraints: DownloadPrerequisites) {
+    suspend fun updateStatuses(infos: List<DownloadWorkInfo>, constraints: DownloadPrerequisites): List<String> {
         if (infos.isEmpty()) {
-            return
+            return emptyList()
         }
 
         val tooManyAttemptsError = context.getString(LR.string.error_download_too_many_attempts)
@@ -444,6 +438,8 @@ private class DownloadStatusController(
         }
         analytics.trackDownloadFinished(results.successes)
         analytics.trackDownloadFailed(results.failures)
+        // The SQL updates above report each finished download exactly once.
+        return results.successes.map { it.episodeUuid }
     }
 
     suspend fun clearAllErrors() {

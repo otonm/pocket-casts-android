@@ -28,6 +28,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -591,12 +592,35 @@ class TranscriptViewModelTest {
 
             val state = expectMostRecentItem()
             assertEquals(TranscriptState.NoContent, state.transcriptState)
-            assertTrue(state.isEpisodeDownloaded)
+            assertTrue(state.canGenerateTranscript)
         }
     }
 
     @Test
-    fun `episode downloaded while the transcript page is open updates isEpisodeDownloaded`() = runTest {
+    fun `an episode that is downloading allows generating a transcript`() = runTest {
+        transcriptManager.isAvailable.value = false
+        val downloading = PodcastEpisode(
+            uuid = "episode-uuid",
+            podcastUuid = "podcast-id",
+            publishedDate = Date(),
+            downloadStatus = EpisodeDownloadStatus.Downloading,
+        )
+        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(downloading)
+        whenever(episodeManager.findByUuidFlow("episode-uuid")).thenReturn(flowOf(downloading))
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+
+            assertTrue(expectMostRecentItem().canGenerateTranscript)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `episode downloaded while the transcript page is open updates canGenerateTranscript`() = runTest {
         transcriptManager.isAvailable.value = false
         val notDownloaded = PodcastEpisode(uuid = "episode-uuid", podcastUuid = "podcast-id", publishedDate = Date())
         val downloadFlow = MutableStateFlow(notDownloaded)
@@ -610,12 +634,12 @@ class TranscriptViewModelTest {
             runCurrent()
             val state = expectMostRecentItem()
             assertEquals(TranscriptState.NoContent, state.transcriptState)
-            assertFalse(state.isEpisodeDownloaded)
+            assertFalse(state.canGenerateTranscript)
 
             downloadFlow.value = notDownloaded.copy(downloadStatus = EpisodeDownloadStatus.Downloaded)
             runCurrent()
             val downloadedState = expectMostRecentItem()
-            assertTrue(downloadedState.isEpisodeDownloaded)
+            assertTrue(downloadedState.canGenerateTranscript)
             assertEquals(TranscriptState.NoContent, downloadedState.transcriptState)
             cancelAndIgnoreRemainingEvents()
         }
@@ -637,15 +661,15 @@ class TranscriptViewModelTest {
 
             viewModel.loadTranscript("episode-uuid-1")
             runCurrent()
-            assertFalse(viewModel.uiState.value.isEpisodeDownloaded)
+            assertFalse(viewModel.uiState.value.canGenerateTranscript)
 
             viewModel.loadTranscript("episode-uuid-2")
             runCurrent()
-            assertFalse(viewModel.uiState.value.isEpisodeDownloaded)
+            assertFalse(viewModel.uiState.value.canGenerateTranscript)
 
             firstFlow.value = firstEpisode.copy(downloadStatus = EpisodeDownloadStatus.Downloaded)
             runCurrent()
-            assertFalse(viewModel.uiState.value.isEpisodeDownloaded)
+            assertFalse(viewModel.uiState.value.canGenerateTranscript)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -798,7 +822,7 @@ private class TestTranscriptionManager : TranscriptionManager {
         enqueued.add(episodeUuid)
     }
 
-    override fun enqueueAutomaticTranscription(episodeUuid: String) = Unit
+    override fun onEpisodeDownloaded(episodeUuid: String) = Unit
 
     override fun updateAutomaticConstraints() = Unit
 

@@ -16,6 +16,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -104,7 +105,6 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         }
 
         return try {
-            updateProgress(phase = PHASE_MODEL_DOWNLOAD, progressPercent = 0)
             modelManager.ensureModel { percent ->
                 updateProgress(phase = PHASE_MODEL_DOWNLOAD, progressPercent = percent)
             }
@@ -119,15 +119,18 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             val result = transcriber.transcribe(
                 episodeAudio = audioFile,
                 onProgress = { percent ->
-                    val now = System.currentTimeMillis()
-                    if (transcribeStartedAt == 0L && percent >= 0) {
-                        transcribeStartedAt = now
+                    // -1 until the native call runs; keep showing "Preparing audio" until then.
+                    if (percent >= 0) {
+                        val now = System.currentTimeMillis()
+                        if (transcribeStartedAt == 0L) {
+                            transcribeStartedAt = now
+                        }
+                        updateProgress(
+                            phase = PHASE_TRANSCRIBING,
+                            progressPercent = percent,
+                            remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent),
+                        )
                     }
-                    updateProgress(
-                        phase = PHASE_TRANSCRIBING,
-                        progressPercent = percent,
-                        remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent),
-                    )
                 },
                 onPreparing = { percent ->
                     if (preparingStartedAt == 0L) {
@@ -138,7 +141,8 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             )
             transcriptStore.saveTranscript(episode, result.segments, result.language)
             val now = System.currentTimeMillis()
-            val preparingSeconds = if (preparingStartedAt > 0) (now - preparingStartedAt) / 1000 else 0
+            // The preparing time ends when the first transcription percent arrives.
+            val preparingSeconds = if (transcribeStartedAt > 0 && preparingStartedAt > 0) (transcribeStartedAt - preparingStartedAt) / 1000 else 0
             val transcribeSeconds = if (transcribeStartedAt > 0) (now - transcribeStartedAt) / 1000 else 0
             LogBuffer.i(
                 LogBuffer.TAG_BACKGROUND_TASKS,
@@ -254,6 +258,7 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         internal const val WORKER_TAG = "TranscribeEpisodeTask"
         internal const val EPISODE_TAG_PREFIX = "$WORKER_TAG:Episode:"
         internal const val AUTOMATIC_TAG = "$WORKER_TAG:Automatic"
+        internal const val WAITING_FOR_DOWNLOAD_TAG = "$WORKER_TAG:WaitingForDownload"
         const val INPUT_EPISODE_UUID = "episode_uuid"
         internal const val INPUT_AUTOMATIC = "automatic"
         internal const val KEY_PHASE = "phase"
@@ -301,8 +306,9 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             episodeUuid: String,
             constraints: Constraints = Constraints.NONE,
             automatic: Boolean = false,
+            waitForDownload: Boolean = false,
             policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP,
-        ) {
+        ): Operation {
             val data = Data.Builder()
                 .putString(INPUT_EPISODE_UUID, episodeUuid)
                 .putBoolean(INPUT_AUTOMATIC, automatic)
@@ -315,11 +321,16 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             if (automatic) {
                 builder.addTag(AUTOMATIC_TAG)
             }
+            if (waitForDownload) {
+                builder.addTag(WAITING_FOR_DOWNLOAD_TAG)
+                // A year keeps the job alive until the download completes; onEpisodeDownloaded replaces it without the delay.
+                builder.setInitialDelay(365, TimeUnit.DAYS)
+            }
             val request = builder
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
-            WorkManager.getInstance(context)
+            return WorkManager.getInstance(context)
                 .enqueueUniqueWork(episodeTag(episodeUuid), policy, request)
         }
     }

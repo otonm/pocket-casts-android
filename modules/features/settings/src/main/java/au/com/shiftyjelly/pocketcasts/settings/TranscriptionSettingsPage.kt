@@ -303,6 +303,8 @@ private fun jobStateText(job: JobUi): String {
 
         TranscriptionJobState.WAITING_FOR_CHARGING -> stringResource(LR.string.transcription_job_waiting_charging)
 
+        TranscriptionJobState.WAITING_FOR_DOWNLOAD -> stringResource(LR.string.transcription_job_waiting_download)
+
         TranscriptionJobState.DOWNLOADING_MODEL ->
             stringResource(LR.string.transcript_generating_model, job.progressPercent.coerceAtLeast(0))
 

@@ -606,6 +606,8 @@ class EpisodeFragment : BaseFragment() {
 
                                 TranscriptionStatus.WaitingForCharging -> stringResource(LR.string.transcription_job_waiting_charging)
 
+                                TranscriptionStatus.WaitingForDownload -> stringResource(LR.string.transcription_job_waiting_download)
+
                                 is TranscriptionStatus.InProgress -> when (status.phase) {
                                     TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD -> stringResource(LR.string.transcript_generating_model, status.progressPercent.coerceAtLeast(0))
 
@@ -627,7 +629,7 @@ class EpisodeFragment : BaseFragment() {
 
                                 is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
 
-                                else -> if (episode.isDownloaded) stringResource(LR.string.transcript_generate) else stringResource(LR.string.transcript)
+                                else -> if (episode.isDownloaded || episode.isDownloadCancellable) stringResource(LR.string.transcript_generate) else stringResource(LR.string.transcript)
                             }
                             TranscriptExcerptBanner(
                                 isGenerated = false,

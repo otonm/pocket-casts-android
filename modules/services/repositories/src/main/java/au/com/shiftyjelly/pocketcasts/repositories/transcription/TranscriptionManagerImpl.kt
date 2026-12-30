@@ -7,7 +7,9 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.await
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
+import au.com.shiftyjelly.pocketcasts.models.db.AppDatabase
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
@@ -29,6 +31,7 @@ import timber.log.Timber
 class TranscriptionManagerImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settings: Settings,
+    private val appDatabase: AppDatabase,
     private val modelManager: WhisperModelManager,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : TranscriptionManager {
@@ -39,29 +42,71 @@ class TranscriptionManagerImpl @Inject constructor(
 
     override fun enqueueTranscription(episodeUuid: String) {
         applicationScope.launch {
+            val episode = findEpisode(episodeUuid)
+            val isWaitingForDownload = episode != null && !episode.isDownloaded && episode.isDownloadCancellable
             val uniqueWork = TranscribeEpisodeWorker.episodeTag(episodeUuid)
             val infos = withContext(Dispatchers.IO) {
                 WorkManager.getInstance(context).getWorkInfosForUniqueWork(uniqueWork).get()
             }
             // Replace only a waiting job so the manual transcription starts now; a running
             // job must not be cancelled, and finished work can be started again with KEEP.
-            TranscribeEpisodeWorker.enqueue(context, episodeUuid, policy = manualEnqueuePolicy(infos))
+            val policy = manualEnqueuePolicy(infos)
+            if (!isWaitingForDownload) {
+                TranscribeEpisodeWorker.enqueue(context, episodeUuid, policy = policy)
+                return@launch
+            }
+            // The episode is still downloading: queue a job that waits far into the future,
+            // replaced without the delay when the download succeeds (onEpisodeDownloaded).
+            val operation = TranscribeEpisodeWorker.enqueue(context, episodeUuid, waitForDownload = true, policy = policy)
+            try {
+                operation.await()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.w(error, "Failed to enqueue the transcription waiting for the download of $episodeUuid")
+            }
+            // The download can finish while the enqueue is still running; start now if it did.
+            if (findEpisode(episodeUuid)?.isDownloaded == true) {
+                TranscribeEpisodeWorker.enqueue(context, episodeUuid, policy = ExistingWorkPolicy.REPLACE)
+            }
         }
     }
 
-    override fun enqueueAutomaticTranscription(episodeUuid: String) {
+    override fun onEpisodeDownloaded(episodeUuid: String) {
         applicationScope.launch {
-            if (modelManager.modelState() != ModelModelState.READY) {
-                Timber.d("Skipping automatic transcription of $episodeUuid: the model is not downloaded")
+            // Local files and other non-podcast episodes have no download to wait for.
+            if (findEpisode(episodeUuid) == null) {
                 return@launch
             }
-            TranscribeEpisodeWorker.enqueue(
-                context = context,
-                episodeUuid = episodeUuid,
-                constraints = automaticConstraints(),
-                automatic = true,
-            )
+            val isWaiting = withContext(Dispatchers.IO) {
+                WorkManager.getInstance(context)
+                    .getWorkInfosForUniqueWork(TranscribeEpisodeWorker.episodeTag(episodeUuid))
+                    .get()
+                    .any(::isWaitingForDownload)
+            }
+            if (isWaiting) {
+                TranscribeEpisodeWorker.enqueue(context, episodeUuid, policy = ExistingWorkPolicy.REPLACE)
+            } else if (settings.autoTranscribeDownloads.value) {
+                enqueueAutomaticTranscription(episodeUuid)
+            }
         }
+    }
+
+    private suspend fun enqueueAutomaticTranscription(episodeUuid: String) {
+        if (modelManager.modelState() != ModelModelState.READY) {
+            Timber.d("Skipping automatic transcription of $episodeUuid: the model is not downloaded")
+            return
+        }
+        TranscribeEpisodeWorker.enqueue(
+            context = context,
+            episodeUuid = episodeUuid,
+            constraints = automaticConstraints(),
+            automatic = true,
+        )
+    }
+
+    private suspend fun findEpisode(episodeUuid: String) = withContext(Dispatchers.IO) {
+        appDatabase.episodeDao().findByUuid(episodeUuid)
     }
 
     override fun updateAutomaticConstraints() {
@@ -202,6 +247,9 @@ internal fun isWaitingForCharging(info: WorkInfo): Boolean {
         info.stopReason == WorkInfo.STOP_REASON_CONSTRAINT_CHARGING
 }
 
+/** An enqueued job that [TranscribeEpisodeWorker.enqueue] tagged while the episode was still downloading. */
+internal fun isWaitingForDownload(info: WorkInfo): Boolean = info.state == WorkInfo.State.ENQUEUED && TranscribeEpisodeWorker.WAITING_FOR_DOWNLOAD_TAG in info.tags
+
 internal fun mapToStatus(infos: List<WorkInfo>): TranscriptionStatus {
     val info = infos.firstOrNull() ?: return TranscriptionStatus.Idle
     return when (info.state) {
@@ -212,7 +260,7 @@ internal fun mapToStatus(infos: List<WorkInfo>): TranscriptionStatus {
         WorkInfo.State.RUNNING -> {
             val progressPercent = info.progress.getInt(TranscribeEpisodeWorker.KEY_PROGRESS, -1)
             val remainingMs = info.progress.getLong(TranscribeEpisodeWorker.KEY_REMAINING_MS, -1L).takeIf { it >= 0 }
-            when (info.progress.getInt(TranscribeEpisodeWorker.KEY_PHASE, TranscribeEpisodeWorker.PHASE_TRANSCRIBING)) {
+            when (info.progress.getInt(TranscribeEpisodeWorker.KEY_PHASE, TranscribeEpisodeWorker.PHASE_WAITING)) {
                 TranscribeEpisodeWorker.PHASE_MODEL_DOWNLOAD -> TranscriptionStatus.InProgress(
                     phase = TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD,
                     progressPercent = progressPercent,
@@ -236,12 +284,12 @@ internal fun mapToStatus(infos: List<WorkInfo>): TranscriptionStatus {
             }
         }
 
-        // Not started yet; see isWaitingForCharging for when it still counts as waiting.
+        // Not started yet; see isWaitingForCharging and isWaitingForDownload for when it still counts as waiting.
         WorkInfo.State.ENQUEUED ->
-            if (isWaitingForCharging(info)) {
-                TranscriptionStatus.WaitingForCharging
-            } else {
-                TranscriptionStatus.Queued
+            when {
+                isWaitingForDownload(info) -> TranscriptionStatus.WaitingForDownload
+                isWaitingForCharging(info) -> TranscriptionStatus.WaitingForCharging
+                else -> TranscriptionStatus.Queued
             }
 
         WorkInfo.State.BLOCKED -> TranscriptionStatus.Queued
@@ -257,14 +305,14 @@ internal fun mapToJob(info: WorkInfo): TranscriptionJob? {
         .firstOrNull { it.startsWith(TranscribeEpisodeWorker.EPISODE_TAG_PREFIX) }
         ?.removePrefix(TranscribeEpisodeWorker.EPISODE_TAG_PREFIX)
         ?: return null
-    val phase = info.progress.getInt(TranscribeEpisodeWorker.KEY_PHASE, TranscribeEpisodeWorker.PHASE_TRANSCRIBING)
+    val phase = info.progress.getInt(TranscribeEpisodeWorker.KEY_PHASE, TranscribeEpisodeWorker.PHASE_WAITING)
     val state = when (info.state) {
         // BLOCKED means waiting on a prerequisite in a work chain.
         WorkInfo.State.ENQUEUED ->
-            if (isWaitingForCharging(info)) {
-                TranscriptionJobState.WAITING_FOR_CHARGING
-            } else {
-                TranscriptionJobState.QUEUED
+            when {
+                isWaitingForDownload(info) -> TranscriptionJobState.WAITING_FOR_DOWNLOAD
+                isWaitingForCharging(info) -> TranscriptionJobState.WAITING_FOR_CHARGING
+                else -> TranscriptionJobState.QUEUED
             }
 
         WorkInfo.State.BLOCKED -> TranscriptionJobState.QUEUED

@@ -189,6 +189,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
         private val VISIBLE_STATES = setOf(
             TranscriptionJobState.QUEUED,
             TranscriptionJobState.WAITING_FOR_CHARGING,
+            TranscriptionJobState.WAITING_FOR_DOWNLOAD,
             TranscriptionJobState.DOWNLOADING_MODEL,
             TranscriptionJobState.PREPARING,
             TranscriptionJobState.TRANSCRIBING,
@@ -198,6 +199,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
         private val ACTIVE_STATES = setOf(
             TranscriptionJobState.QUEUED,
             TranscriptionJobState.WAITING_FOR_CHARGING,
+            TranscriptionJobState.WAITING_FOR_DOWNLOAD,
             TranscriptionJobState.DOWNLOADING_MODEL,
             TranscriptionJobState.PREPARING,
             TranscriptionJobState.TRANSCRIBING,
