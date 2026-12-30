@@ -209,17 +209,32 @@ internal fun mapToStatus(infos: List<WorkInfo>): TranscriptionStatus {
 
         WorkInfo.State.FAILED -> TranscriptionStatus.Failed(info.outputData.getString(TranscribeEpisodeWorker.KEY_ERROR))
 
-        WorkInfo.State.RUNNING -> TranscriptionStatus.InProgress(
-            phase = if (info.progress.getInt(TranscribeEpisodeWorker.KEY_PHASE, TranscribeEpisodeWorker.PHASE_TRANSCRIBING) ==
-                TranscribeEpisodeWorker.PHASE_MODEL_DOWNLOAD
-            ) {
-                TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD
-            } else {
-                TranscriptionStatus.InProgress.Phase.TRANSCRIBING
-            },
-            progressPercent = info.progress.getInt(TranscribeEpisodeWorker.KEY_PROGRESS, -1),
-            remainingMs = info.progress.getLong(TranscribeEpisodeWorker.KEY_REMAINING_MS, -1L).takeIf { it >= 0 },
-        )
+        WorkInfo.State.RUNNING -> {
+            val progressPercent = info.progress.getInt(TranscribeEpisodeWorker.KEY_PROGRESS, -1)
+            val remainingMs = info.progress.getLong(TranscribeEpisodeWorker.KEY_REMAINING_MS, -1L).takeIf { it >= 0 }
+            when (info.progress.getInt(TranscribeEpisodeWorker.KEY_PHASE, TranscribeEpisodeWorker.PHASE_TRANSCRIBING)) {
+                TranscribeEpisodeWorker.PHASE_MODEL_DOWNLOAD -> TranscriptionStatus.InProgress(
+                    phase = TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD,
+                    progressPercent = progressPercent,
+                    remainingMs = remainingMs,
+                )
+
+                TranscribeEpisodeWorker.PHASE_PREPARING -> TranscriptionStatus.InProgress(
+                    phase = TranscriptionStatus.InProgress.Phase.PREPARING,
+                    progressPercent = progressPercent,
+                    remainingMs = remainingMs,
+                )
+
+                // Waiting for another job's transcriber mutex; not running yet.
+                TranscribeEpisodeWorker.PHASE_WAITING -> TranscriptionStatus.Queued
+
+                else -> TranscriptionStatus.InProgress(
+                    phase = TranscriptionStatus.InProgress.Phase.TRANSCRIBING,
+                    progressPercent = progressPercent,
+                    remainingMs = remainingMs,
+                )
+            }
+        }
 
         // Not started yet; see isWaitingForCharging for when it still counts as waiting.
         WorkInfo.State.ENQUEUED ->
@@ -255,10 +270,15 @@ internal fun mapToJob(info: WorkInfo): TranscriptionJob? {
         WorkInfo.State.BLOCKED -> TranscriptionJobState.QUEUED
 
         WorkInfo.State.RUNNING ->
-            if (phase == TranscribeEpisodeWorker.PHASE_MODEL_DOWNLOAD) {
-                TranscriptionJobState.DOWNLOADING_MODEL
-            } else {
-                TranscriptionJobState.TRANSCRIBING
+            when (phase) {
+                TranscribeEpisodeWorker.PHASE_MODEL_DOWNLOAD -> TranscriptionJobState.DOWNLOADING_MODEL
+
+                TranscribeEpisodeWorker.PHASE_PREPARING -> TranscriptionJobState.PREPARING
+
+                // Waiting for another job's transcriber mutex; not running yet.
+                TranscribeEpisodeWorker.PHASE_WAITING -> TranscriptionJobState.QUEUED
+
+                else -> TranscriptionJobState.TRANSCRIBING
             }
 
         WorkInfo.State.FAILED -> TranscriptionJobState.FAILED

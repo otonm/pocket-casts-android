@@ -81,6 +81,37 @@ class TranscriptionManagerImplTest {
     }
 
     @Test
+    fun `a running job waiting for the transcriber maps to queued`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.RUNNING,
+            episodeTagged = true,
+            progress = workDataOf(
+                TranscribeEpisodeWorker.KEY_PHASE to TranscribeEpisodeWorker.PHASE_WAITING,
+                TranscribeEpisodeWorker.KEY_PROGRESS to -1,
+            ),
+        )
+        assertEquals(TranscriptionStatus.Queued, mapToStatus(listOf(info)))
+        assertEquals(TranscriptionJobState.QUEUED, mapToJob(info)?.state)
+    }
+
+    @Test
+    fun `a running job preparing the audio maps to preparing with its percent`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.RUNNING,
+            episodeTagged = true,
+            progress = workDataOf(
+                TranscribeEpisodeWorker.KEY_PHASE to TranscribeEpisodeWorker.PHASE_PREPARING,
+                TranscribeEpisodeWorker.KEY_PROGRESS to 37,
+            ),
+        )
+        assertEquals(
+            TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.PREPARING, progressPercent = 37),
+            mapToStatus(listOf(info)),
+        )
+        assertEquals(TranscriptionJobState.PREPARING, mapToJob(info)?.state)
+    }
+
+    @Test
     fun `failed job carries its error message`() {
         val output = Data.Builder()
             .putString(TranscribeEpisodeWorker.KEY_ERROR, "Whisper transcription failed")

@@ -25,7 +25,11 @@ import kotlinx.coroutines.withContext
 @Singleton
 class AudioPcmExtractor @Inject constructor() {
 
-    suspend fun extractToWav(source: File, target: File) = withContext(Dispatchers.IO) {
+    suspend fun extractToWav(
+        source: File,
+        target: File,
+        onProgress: suspend (Int) -> Unit = {},
+    ) = withContext(Dispatchers.IO) {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(source.absolutePath)
@@ -33,13 +37,18 @@ class AudioPcmExtractor @Inject constructor() {
             val trackFormat = extractor.getTrackFormat(trackIndex)
             val mimeType = trackFormat.getString(MediaFormat.KEY_MIME)
                 ?: throw IllegalArgumentException("Audio track has no MIME type")
+            val durationUs = if (trackFormat.containsKey(MediaFormat.KEY_DURATION)) {
+                trackFormat.getLong(MediaFormat.KEY_DURATION)
+            } else {
+                -1L
+            }
             extractor.selectTrack(trackIndex)
 
             val codec = MediaCodec.createDecoderByType(mimeType)
             try {
                 codec.configure(trackFormat, null, null, 0)
                 codec.start()
-                decodeToWav(extractor, codec, target)
+                decodeToWav(extractor, codec, target, durationUs, onProgress)
             } finally {
                 try {
                     codec.stop()
@@ -63,7 +72,13 @@ class AudioPcmExtractor @Inject constructor() {
         throw IllegalArgumentException("No audio track found")
     }
 
-    private suspend fun decodeToWav(extractor: MediaExtractor, codec: MediaCodec, target: File) {
+    private suspend fun decodeToWav(
+        extractor: MediaExtractor,
+        codec: MediaCodec,
+        target: File,
+        durationUs: Long,
+        onProgress: suspend (Int) -> Unit,
+    ) {
         val output = RandomAccessFile(target, "rw")
         try {
             output.setLength(0)
@@ -79,6 +94,7 @@ class AudioPcmExtractor @Inject constructor() {
             var pcmBytes = 0L
             var eosQueued = false
             var tryAgainCount = 0
+            var lastReportedPercent = -1
 
             fun flushWrites() {
                 if (writePos > 0) {
@@ -141,6 +157,11 @@ class AudioPcmExtractor @Inject constructor() {
                                     output.write(writeScratch, 0, writePos)
                                     writePos = 0
                                 }
+                            }
+                            val percent = extractionPercent(bufferInfo.presentationTimeUs, durationUs)
+                            if (percent != null && percent != lastReportedPercent) {
+                                lastReportedPercent = percent
+                                onProgress(percent)
                             }
                         }
                         codec.releaseOutputBuffer(outputIndex, false)
@@ -216,4 +237,15 @@ class AudioPcmExtractor @Inject constructor() {
             0, 0, 0, 0,
         )
     }
+}
+
+/**
+ * Extraction progress as a whole percent of the decoded presentation time over
+ * the track duration, clamped to 0..100, or null when the duration is unknown.
+ */
+internal fun extractionPercent(positionUs: Long, durationUs: Long): Int? {
+    if (durationUs <= 0L) {
+        return null
+    }
+    return (positionUs * 100 / durationUs).toInt().coerceIn(0, 100)
 }

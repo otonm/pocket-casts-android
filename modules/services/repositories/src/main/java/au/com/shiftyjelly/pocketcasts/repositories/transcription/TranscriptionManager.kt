@@ -66,6 +66,7 @@ enum class TranscriptionJobState {
     QUEUED,
     WAITING_FOR_CHARGING,
     DOWNLOADING_MODEL,
+    PREPARING,
     TRANSCRIBING,
     FAILED,
     SUCCEEDED,
@@ -89,6 +90,7 @@ sealed interface TranscriptionStatus {
     ) : TranscriptionStatus {
         enum class Phase {
             MODEL_DOWNLOAD,
+            PREPARING,
             TRANSCRIBING,
         }
     }

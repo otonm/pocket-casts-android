@@ -609,10 +609,19 @@ class EpisodeFragment : BaseFragment() {
                                 is TranscriptionStatus.InProgress -> when (status.phase) {
                                     TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD -> stringResource(LR.string.transcript_generating_model, status.progressPercent.coerceAtLeast(0))
 
-                                    TranscriptionStatus.InProgress.Phase.TRANSCRIBING -> if (status.progressPercent >= 0) {
-                                        stringResource(LR.string.transcription_job_transcribing_percent, status.progressPercent)
-                                    } else {
-                                        stringResource(LR.string.transcript_generating)
+                                    TranscriptionStatus.InProgress.Phase.PREPARING -> stringResource(LR.string.transcription_job_preparing_percent, status.progressPercent.coerceAtLeast(0))
+
+                                    TranscriptionStatus.InProgress.Phase.TRANSCRIBING -> {
+                                        val base = if (status.progressPercent >= 0) {
+                                            stringResource(LR.string.transcription_job_transcribing_percent, status.progressPercent)
+                                        } else {
+                                            stringResource(LR.string.transcript_generating)
+                                        }
+                                        val eta = status.remainingMs?.let { remaining ->
+                                            val minutes = remaining / 60_000
+                                            if (minutes >= 1) stringResource(LR.string.transcription_time_left, minutes) else null
+                                        }
+                                        if (eta != null) "$base · $eta" else base
                                     }
                                 }
 

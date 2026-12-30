@@ -109,24 +109,42 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
                 updateProgress(phase = PHASE_MODEL_DOWNLOAD, progressPercent = percent)
             }
             currentCoroutineContext().ensureActive()
-            updateProgress(phase = PHASE_TRANSCRIBING, progressPercent = -1)
-            // Start the ETA clock at the first progress callback: transcribe() may block
-            // waiting for another job's native context or extracting audio, which must not
-            // count toward the estimate.
+            // Only setProgress while waiting: another job owns the shared notification
+            // until this one gets the transcriber's mutex.
+            setProgress(workDataOf(KEY_PHASE to PHASE_WAITING, KEY_PROGRESS to -1, KEY_REMAINING_MS to -1L))
+            var preparingStartedAt = 0L
+            // Start the ETA clock at the first percent from whisper.cpp: transcribe()
+            // reports -1 until the native call runs, which must not count toward the estimate.
             var transcribeStartedAt = 0L
-            val result = transcriber.transcribe(audioFile) { percent ->
-                val now = System.currentTimeMillis()
-                if (transcribeStartedAt == 0L) {
-                    transcribeStartedAt = now
-                }
-                updateProgress(
-                    phase = PHASE_TRANSCRIBING,
-                    progressPercent = percent,
-                    remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent),
-                )
-            }
+            val result = transcriber.transcribe(
+                episodeAudio = audioFile,
+                onProgress = { percent ->
+                    val now = System.currentTimeMillis()
+                    if (transcribeStartedAt == 0L && percent >= 0) {
+                        transcribeStartedAt = now
+                    }
+                    updateProgress(
+                        phase = PHASE_TRANSCRIBING,
+                        progressPercent = percent,
+                        remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent),
+                    )
+                },
+                onPreparing = { percent ->
+                    if (preparingStartedAt == 0L) {
+                        preparingStartedAt = System.currentTimeMillis()
+                    }
+                    updateProgress(phase = PHASE_PREPARING, progressPercent = percent)
+                },
+            )
             transcriptStore.saveTranscript(episode, result.segments, result.language)
-            LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Transcribed episode $episodeUuid (${result.segments.size} segments)")
+            val now = System.currentTimeMillis()
+            val preparingSeconds = if (preparingStartedAt > 0) (now - preparingStartedAt) / 1000 else 0
+            val transcribeSeconds = if (transcribeStartedAt > 0) (now - transcribeStartedAt) / 1000 else 0
+            LogBuffer.i(
+                LogBuffer.TAG_BACKGROUND_TASKS,
+                "Transcribed episode $episodeUuid (${result.segments.size} segments, " +
+                    "preparing ${preparingSeconds}s, transcribing ${transcribeSeconds}s)",
+            )
             notifyResult(episode, context.getString(LR.string.notification_transcription_complete), episode.title)
             Result.success()
         } catch (error: CancellationException) {
@@ -155,6 +173,13 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
                 val percent = progressPercent.coerceAtLeast(0)
                 builder
                     .setContentText(context.getString(LR.string.notification_transcription_model_downloading, percent))
+                    .setProgress(100, percent, false)
+            }
+
+            PHASE_PREPARING -> {
+                val percent = progressPercent.coerceAtLeast(0)
+                builder
+                    .setContentText(context.getString(LR.string.transcription_job_preparing_percent, percent))
                     .setProgress(100, percent, false)
             }
 
@@ -237,6 +262,8 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         internal const val KEY_ERROR = "error"
         internal const val PHASE_MODEL_DOWNLOAD = 0
         internal const val PHASE_TRANSCRIBING = 1
+        internal const val PHASE_WAITING = 2
+        internal const val PHASE_PREPARING = 3
         internal const val ERROR_MODEL_NOT_READY = "Download the transcription model first"
         private val NOTIFICATION_ID = au.com.shiftyjelly.pocketcasts.preferences.Settings.NotificationId.TRANSCRIPTION.value
         private const val MAX_ATTEMPTS = 3

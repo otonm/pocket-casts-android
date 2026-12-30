@@ -306,6 +306,9 @@ private fun jobStateText(job: JobUi): String {
         TranscriptionJobState.DOWNLOADING_MODEL ->
             stringResource(LR.string.transcript_generating_model, job.progressPercent.coerceAtLeast(0))
 
+        TranscriptionJobState.PREPARING ->
+            stringResource(LR.string.transcription_job_preparing_percent, job.progressPercent.coerceAtLeast(0))
+
         TranscriptionJobState.TRANSCRIBING ->
             if (job.progressPercent >= 0) {
                 stringResource(LR.string.transcription_job_transcribing_percent, job.progressPercent)

@@ -3164,6 +3164,7 @@
     <string name="transcription_job_queued">Queued</string>
     <string name="transcription_job_waiting_charging">Waiting for charging</string>
     <string name="transcription_job_transcribing_percent">Transcribing… %1$d%%</string>
+    <string name="transcription_job_preparing_percent">Preparing audio… %1$d%%</string>
     <string name="transcription_time_left">~%1$d min left</string>
     <string name="transcription_stop">Stop</string>
     <string name="transcription_auto_needs_model">Download the model to transcribe automatically</string>

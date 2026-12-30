@@ -15,6 +15,7 @@ class TranscriptPageStatusTest {
         assertFalse(isTranscriptionRunning(TranscriptionStatus.Idle))
         assertTrue(isTranscriptionRunning(TranscriptionStatus.Queued))
         assertTrue(isTranscriptionRunning(TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.TRANSCRIBING, progressPercent = 0)))
+        assertTrue(isTranscriptionRunning(TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.PREPARING, progressPercent = 0)))
     }
 
     @Test

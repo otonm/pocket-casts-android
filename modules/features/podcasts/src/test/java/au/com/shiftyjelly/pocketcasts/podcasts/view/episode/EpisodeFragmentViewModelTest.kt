@@ -136,8 +136,10 @@ class EpisodeFragmentViewModelTest {
     @Test
     fun `transcription status reaches the page state`() {
         transcriptionStatus.value = TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.TRANSCRIBING, progressPercent = 42)
-
         assertEquals(TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.TRANSCRIBING, progressPercent = 42), viewModel.pageState.value.transcriptionStatus)
+
+        transcriptionStatus.value = TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.PREPARING, progressPercent = 7)
+        assertEquals(TranscriptionStatus.InProgress(TranscriptionStatus.InProgress.Phase.PREPARING, progressPercent = 7), viewModel.pageState.value.transcriptionStatus)
     }
 
     @Test

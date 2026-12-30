@@ -326,6 +326,9 @@ private fun noContentDescription(status: TranscriptionStatus, isEpisodeDownloade
         TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD ->
             stringResource(LR.string.transcript_generating_model, status.progressPercent.coerceAtLeast(0))
 
+        TranscriptionStatus.InProgress.Phase.PREPARING ->
+            stringResource(LR.string.transcription_job_preparing_percent, status.progressPercent.coerceAtLeast(0))
+
         TranscriptionStatus.InProgress.Phase.TRANSCRIBING -> {
             val base = if (status.progressPercent >= 0) {
                 stringResource(LR.string.transcription_job_transcribing_percent, status.progressPercent)

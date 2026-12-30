@@ -190,6 +190,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
             TranscriptionJobState.QUEUED,
             TranscriptionJobState.WAITING_FOR_CHARGING,
             TranscriptionJobState.DOWNLOADING_MODEL,
+            TranscriptionJobState.PREPARING,
             TranscriptionJobState.TRANSCRIBING,
             TranscriptionJobState.FAILED,
         )
@@ -198,6 +199,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
             TranscriptionJobState.QUEUED,
             TranscriptionJobState.WAITING_FOR_CHARGING,
             TranscriptionJobState.DOWNLOADING_MODEL,
+            TranscriptionJobState.PREPARING,
             TranscriptionJobState.TRANSCRIBING,
         )
     }

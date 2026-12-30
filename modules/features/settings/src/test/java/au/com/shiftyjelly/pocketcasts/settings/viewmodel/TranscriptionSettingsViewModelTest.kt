@@ -55,6 +55,7 @@ class TranscriptionSettingsViewModelTest {
             job(state = TranscriptionJobState.SUCCEEDED),
             job(state = TranscriptionJobState.CANCELLED),
             job(state = TranscriptionJobState.TRANSCRIBING),
+            job(state = TranscriptionJobState.PREPARING),
         )
         whenever(modelManager.modelState()).thenReturn(ModelModelState.NOT_DOWNLOADED)
         whenever(transcriptionManager.observeJobs()).thenReturn(jobsFlow)
@@ -63,8 +64,8 @@ class TranscriptionSettingsViewModelTest {
         val viewModel = createViewModel()
 
         val jobs = viewModel.uiState.value.jobs
-        assertEquals(1, jobs.size)
-        assertEquals("Episode One", jobs.single().title)
+        assertEquals(2, jobs.size)
+        jobs.forEach { assertEquals("Episode One", it.title) }
     }
 
     @Test
@@ -106,6 +107,18 @@ class TranscriptionSettingsViewModelTest {
     @Test
     fun `delete is disabled while a job is active`() = runTest {
         jobsFlow.value = listOf(job(state = TranscriptionJobState.TRANSCRIBING))
+        whenever(modelManager.modelState()).thenReturn(ModelModelState.READY)
+        whenever(modelManager.verifyModel()).thenReturn(true)
+        whenever(transcriptionManager.observeJobs()).thenReturn(jobsFlow)
+
+        val viewModel = createViewModel()
+
+        assertFalse(viewModel.uiState.value.isDeleteEnabled)
+    }
+
+    @Test
+    fun `delete is disabled while a job is preparing`() = runTest {
+        jobsFlow.value = listOf(job(state = TranscriptionJobState.PREPARING))
         whenever(modelManager.modelState()).thenReturn(ModelModelState.READY)
         whenever(modelManager.verifyModel()).thenReturn(true)
         whenever(transcriptionManager.observeJobs()).thenReturn(jobsFlow)
