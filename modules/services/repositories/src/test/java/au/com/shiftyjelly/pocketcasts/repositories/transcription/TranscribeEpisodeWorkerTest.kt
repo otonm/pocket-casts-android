@@ -30,6 +30,15 @@ class TranscribeEpisodeWorkerTest {
     }
 
     @Test
+    fun `estimates remaining time from the start of a resumed run`() {
+        // Resumed at 40%, ran for a minute and reached 60%: 20% took a minute, so 40% remain.
+        assertEquals(120_000L, TranscribeEpisodeWorker.estimateRemainingMs(elapsedMs = 60_000L, progressPercent = 60, startPercent = 40))
+        assertNull(TranscribeEpisodeWorker.estimateRemainingMs(elapsedMs = 60_000L, progressPercent = 40, startPercent = 40))
+        assertNull(TranscribeEpisodeWorker.estimateRemainingMs(elapsedMs = 60_000L, progressPercent = 30, startPercent = 40))
+        assertNull(TranscribeEpisodeWorker.estimateRemainingMs(elapsedMs = 60_000L, progressPercent = 100, startPercent = 40))
+    }
+
+    @Test
     fun `an automatic job without the model fails and never downloads it`() = runTest {
         val modelManager = mock<WhisperModelManager>()
         whenever(modelManager.modelState()).thenReturn(ModelModelState.NOT_DOWNLOADED)

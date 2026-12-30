@@ -40,6 +40,7 @@ class TranscribeEpisodeWorkerNotificationsTest {
     private val modelManager = mock<WhisperModelManager>()
     private val transcriber = mock<WhisperTranscriber>()
     private val transcriptStore = mock<TranscriptStore>()
+    private val partialTranscriptStore = mock<PartialTranscriptStore>()
     private val notificationHelper = mock<NotificationHelper>()
     private val notificationManager = shadowOf(context.getSystemService(NotificationManager::class.java))
     private val notificationId = Settings.NotificationId.TRANSCRIPTION.value
@@ -86,6 +87,7 @@ class TranscribeEpisodeWorkerNotificationsTest {
                 modelManager,
                 transcriber,
                 transcriptStore,
+                partialTranscriptStore,
                 notificationHelper,
             )
         }

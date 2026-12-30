@@ -39,16 +39,19 @@ import au.com.shiftyjelly.pocketcasts.images.R as IR
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 /**
- * Transcribes a downloaded episode on-device: local audio → 16 kHz WAV →
- * whisper.cpp → local VTT file + `episode_transcript` row.
+ * Transcribes a downloaded episode on-device in pieces of 5 minutes: local
+ * audio → 16 kHz WAV → whisper.cpp → local VTT file + `episode_transcript` row.
+ * An interrupted run (charger unplugged, background limit, Stop) continues
+ * where it stopped from the piece progress file; that file is deleted once the
+ * transcript is saved and kept on failure, so a retry resumes.
  *
  * Enqueued automatically after a download completes (when the
  * `autoTranscribeDownloads` setting is on) and on demand from the transcript
  * UI via [TranscriptionManager].
  *
- * Failures split in two: "episode not downloaded" and "no native library for
- * this ABI" are permanent (no retry), anything else retries with exponential
- * backoff up to [MAX_ATTEMPTS].
+ * Failures split in two: "episode not downloaded", "no native library for
+ * this ABI" and "no speech found" are permanent (no retry), anything else
+ * retries with exponential backoff up to [MAX_ATTEMPTS].
  */
 @HiltWorker
 class TranscribeEpisodeWorker @AssistedInject constructor(
@@ -59,6 +62,7 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
     private val modelManager: WhisperModelManager,
     private val transcriber: WhisperTranscriber,
     private val transcriptStore: TranscriptStore,
+    private val partialTranscriptStore: PartialTranscriptStore,
     private val notificationHelper: NotificationHelper,
 ) : CoroutineWorker(context, params) {
 
@@ -113,24 +117,24 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             // until this one gets the transcriber's mutex.
             setProgress(workDataOf(KEY_PHASE to PHASE_WAITING, KEY_PROGRESS to -1, KEY_REMAINING_MS to -1L))
             var preparingStartedAt = 0L
-            // Start the ETA clock at the first percent from whisper.cpp: transcribe()
-            // reports -1 until the native call runs, which must not count toward the estimate.
+            // The ETA measures from the first percent of this run, so the time left
+            // stays right after a resume that starts partway through the episode.
             var transcribeStartedAt = 0L
+            var startPercent = 0
             val result = transcriber.transcribe(
+                episodeUuid = episodeUuid,
                 episodeAudio = audioFile,
                 onProgress = { percent ->
-                    // -1 until the native call runs; keep showing "Preparing audio" until then.
-                    if (percent >= 0) {
-                        val now = System.currentTimeMillis()
-                        if (transcribeStartedAt == 0L) {
-                            transcribeStartedAt = now
-                        }
-                        updateProgress(
-                            phase = PHASE_TRANSCRIBING,
-                            progressPercent = percent,
-                            remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent),
-                        )
+                    val now = System.currentTimeMillis()
+                    if (transcribeStartedAt == 0L) {
+                        transcribeStartedAt = now
+                        startPercent = percent
                     }
+                    updateProgress(
+                        phase = PHASE_TRANSCRIBING,
+                        progressPercent = percent,
+                        remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent, startPercent),
+                    )
                 },
                 onPreparing = { percent ->
                     if (preparingStartedAt == 0L) {
@@ -140,6 +144,8 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
                 },
             )
             transcriptStore.saveTranscript(episode, result.segments, result.language)
+            // The transcript is saved, so the piece progress is no longer needed.
+            partialTranscriptStore.delete(episodeUuid)
             val now = System.currentTimeMillis()
             // The preparing time ends when the first transcription percent arrives.
             val preparingSeconds = if (transcribeStartedAt > 0 && preparingStartedAt > 0) (transcribeStartedAt - preparingStartedAt) / 1000 else 0
@@ -291,14 +297,16 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         }
 
         /**
-         * Linear ETA from elapsed time and completed percentage; null when the
-         * percentage is unknown (<= 0) or the work is done (>= 100).
+         * Linear ETA from elapsed time and completed percentage; [startPercent] is
+         * the first percentage reported in this run, so the estimate stays right
+         * after a resume. Null when the percentage is unknown (<= [startPercent])
+         * or the work is done (>= 100).
          */
-        internal fun estimateRemainingMs(elapsedMs: Long, progressPercent: Int): Long? {
-            if (progressPercent <= 0 || progressPercent >= 100) {
+        internal fun estimateRemainingMs(elapsedMs: Long, progressPercent: Int, startPercent: Int = 0): Long? {
+            if (progressPercent <= startPercent || progressPercent >= 100) {
                 return null
             }
-            return elapsedMs * (100 - progressPercent) / progressPercent
+            return elapsedMs * (100 - progressPercent) / (progressPercent - startPercent)
         }
 
         fun enqueue(

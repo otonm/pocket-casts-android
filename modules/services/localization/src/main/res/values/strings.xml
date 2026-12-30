@@ -3170,7 +3170,7 @@
     <string name="transcription_stop">Stop</string>
     <string name="transcription_auto_needs_model">Download the model to transcribe automatically</string>
     <string name="transcription_only_when_charging">Only when charging</string>
-    <string name="transcription_only_when_charging_description">Automatic transcriptions wait for the charger. Unplugging stops a running one, and it starts over later.</string>
+    <string name="transcription_only_when_charging_description">Automatic transcriptions wait for the charger. Unplugging pauses a running one, and it continues later.</string>
     <string name="transcription_dismiss">Dismiss</string>
     <string name="local_files_empty">No files</string>
 </resources>
