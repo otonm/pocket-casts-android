@@ -1,6 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.settings.viewmodel
 
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
+import au.com.shiftyjelly.pocketcasts.preferences.Settings
+import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelModelState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJob
@@ -24,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -39,6 +42,9 @@ class TranscriptionSettingsViewModelTest {
     private val transcriptionManager: TranscriptionManager = mock()
     private val modelManager: WhisperModelManager = mock()
     private val episodeManager: EpisodeManager = mock()
+    private val settings: Settings = mock()
+    private val autoTranscribeSetting: UserSetting<Boolean> = mock()
+    private val onlyWhenChargingSetting: UserSetting<Boolean> = mock()
     private val jobsFlow = MutableStateFlow<List<TranscriptionJob>>(emptyList())
 
     private val episode = PodcastEpisode(uuid = "ep-1", publishedDate = Date(), title = "Episode One")
@@ -150,6 +156,39 @@ class TranscriptionSettingsViewModelTest {
     }
 
     @Test
+    fun `the ui state exposes both automatic transcription settings`() = runTest {
+        whenever(modelManager.modelState()).thenReturn(ModelModelState.NOT_DOWNLOADED)
+        whenever(transcriptionManager.observeJobs()).thenReturn(jobsFlow)
+        val viewModel = createViewModel(autoTranscribe = true, onlyWhenCharging = true)
+
+        assertTrue(viewModel.uiState.value.isAutoTranscribeEnabled)
+        assertTrue(viewModel.uiState.value.isOnlyWhenChargingEnabled)
+    }
+
+    @Test
+    fun `changeAutoTranscribeDownloads stores the setting`() = runTest {
+        whenever(modelManager.modelState()).thenReturn(ModelModelState.NOT_DOWNLOADED)
+        whenever(transcriptionManager.observeJobs()).thenReturn(jobsFlow)
+        val viewModel = createViewModel()
+
+        viewModel.changeAutoTranscribeDownloads(true)
+
+        verify(autoTranscribeSetting).set(eq(true), eq(true), eq(false), any())
+    }
+
+    @Test
+    fun `changeOnlyWhenCharging stores the setting and updates the queued jobs`() = runTest {
+        whenever(modelManager.modelState()).thenReturn(ModelModelState.NOT_DOWNLOADED)
+        whenever(transcriptionManager.observeJobs()).thenReturn(jobsFlow)
+        val viewModel = createViewModel()
+
+        viewModel.changeOnlyWhenCharging(false)
+
+        verify(onlyWhenChargingSetting).set(eq(false), eq(true), eq(false), any())
+        verify(transcriptionManager).updateAutomaticConstraints()
+    }
+
+    @Test
     fun `model state is read again when a background job stops downloading the model`() = runTest {
         whenever(modelManager.modelState()).thenReturn(ModelModelState.NOT_DOWNLOADED)
         whenever(transcriptionManager.observeJobs()).thenReturn(jobsFlow)
@@ -162,11 +201,21 @@ class TranscriptionSettingsViewModelTest {
         verify(modelManager, times(2)).modelState()
     }
 
-    private fun createViewModel() = TranscriptionSettingsViewModel(
-        transcriptionManager = transcriptionManager,
-        modelManager = modelManager,
-        episodeManager = episodeManager,
-    )
+    private fun createViewModel(
+        autoTranscribe: Boolean = false,
+        onlyWhenCharging: Boolean = false,
+    ): TranscriptionSettingsViewModel {
+        whenever(settings.autoTranscribeDownloads).thenReturn(autoTranscribeSetting)
+        whenever(settings.autoTranscribeOnlyWhenCharging).thenReturn(onlyWhenChargingSetting)
+        whenever(autoTranscribeSetting.flow).thenReturn(MutableStateFlow(autoTranscribe))
+        whenever(onlyWhenChargingSetting.flow).thenReturn(MutableStateFlow(onlyWhenCharging))
+        return TranscriptionSettingsViewModel(
+            transcriptionManager = transcriptionManager,
+            modelManager = modelManager,
+            episodeManager = episodeManager,
+            settings = settings,
+        )
+    }
 
     private fun job(state: TranscriptionJobState) = TranscriptionJob(
         id = UUID.randomUUID(),

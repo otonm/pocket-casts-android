@@ -14,6 +14,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -67,6 +68,11 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         setForeground(buildForegroundInfo(LR.string.notification_transcription_preparing))
 
         val episode = episodeManager.findByUuid(episodeUuid) ?: return Result.failure()
+
+        // Automatic jobs never download the model; manual jobs fetch it below via ensureModel.
+        automaticModelFailure(automatic = inputData.getBoolean(INPUT_AUTOMATIC, false), modelManager = modelManager)?.let {
+            return it
+        }
 
         // Devices without a packaged native ABI can't transcribe; fail permanently.
         try {
@@ -209,17 +215,35 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
     companion object {
         internal const val WORKER_TAG = "TranscribeEpisodeTask"
         internal const val EPISODE_TAG_PREFIX = "$WORKER_TAG:Episode:"
+        internal const val AUTOMATIC_TAG = "$WORKER_TAG:Automatic"
         const val INPUT_EPISODE_UUID = "episode_uuid"
+        internal const val INPUT_AUTOMATIC = "automatic"
         internal const val KEY_PHASE = "phase"
         internal const val KEY_PROGRESS = "progress"
         internal const val KEY_REMAINING_MS = "remaining_ms"
         internal const val KEY_ERROR = "error"
         internal const val PHASE_MODEL_DOWNLOAD = 0
         internal const val PHASE_TRANSCRIBING = 1
+        internal const val ERROR_MODEL_NOT_READY = "Download the transcription model first"
         private val NOTIFICATION_ID = au.com.shiftyjelly.pocketcasts.preferences.Settings.NotificationId.TRANSCRIPTION.value
         private const val MAX_ATTEMPTS = 3
 
         fun episodeTag(episodeUuid: String) = "$EPISODE_TAG_PREFIX$episodeUuid"
+
+        /**
+         * Automatic transcription must never use the network, so an automatic job
+         * fails when the model is missing instead of downloading it. Returns null
+         * when the job can proceed.
+         */
+        internal suspend fun automaticModelFailure(
+            automatic: Boolean,
+            modelManager: WhisperModelManager,
+        ): ListenableWorker.Result? {
+            if (!automatic || modelManager.modelState() == ModelModelState.READY) {
+                return null
+            }
+            return ListenableWorker.Result.failure(workDataOf(KEY_ERROR to ERROR_MODEL_NOT_READY))
+        }
 
         /**
          * Linear ETA from elapsed time and completed percentage; null when the
@@ -232,20 +256,31 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             return elapsedMs * (100 - progressPercent) / progressPercent
         }
 
-        fun enqueue(context: Context, episodeUuid: String, constraints: Constraints = Constraints.NONE) {
+        fun enqueue(
+            context: Context,
+            episodeUuid: String,
+            constraints: Constraints = Constraints.NONE,
+            automatic: Boolean = false,
+            policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP,
+        ) {
             val data = Data.Builder()
                 .putString(INPUT_EPISODE_UUID, episodeUuid)
+                .putBoolean(INPUT_AUTOMATIC, automatic)
                 .build()
-            val request = OneTimeWorkRequestBuilder<TranscribeEpisodeWorker>()
+            val builder = OneTimeWorkRequestBuilder<TranscribeEpisodeWorker>()
                 .setInputData(data)
                 .addTag(episodeUuid)
                 .addTag(WORKER_TAG)
                 .addTag(episodeTag(episodeUuid))
+            if (automatic) {
+                builder.addTag(AUTOMATIC_TAG)
+            }
+            val request = builder
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
             WorkManager.getInstance(context)
-                .enqueueUniqueWork(episodeTag(episodeUuid), ExistingWorkPolicy.KEEP, request)
+                .enqueueUniqueWork(episodeTag(episodeUuid), policy, request)
         }
     }
 }

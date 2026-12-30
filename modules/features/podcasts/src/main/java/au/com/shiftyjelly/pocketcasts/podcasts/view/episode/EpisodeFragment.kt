@@ -604,6 +604,8 @@ class EpisodeFragment : BaseFragment() {
                             val label = when (status) {
                                 TranscriptionStatus.Queued -> stringResource(LR.string.transcription_job_queued)
 
+                                TranscriptionStatus.WaitingForCharging -> stringResource(LR.string.transcription_job_waiting_charging)
+
                                 is TranscriptionStatus.InProgress -> when (status.phase) {
                                     TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD -> stringResource(LR.string.transcript_generating_model, status.progressPercent.coerceAtLeast(0))
 

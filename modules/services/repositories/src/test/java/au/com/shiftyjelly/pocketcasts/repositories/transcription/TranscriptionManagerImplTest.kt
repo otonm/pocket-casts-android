@@ -1,34 +1,53 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcription
 
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 class TranscriptionManagerImplTest {
 
     @Test
-    fun `enqueued work waiting for an unmetered network maps to waiting for constraints`() {
+    fun `enqueued work waiting for charging maps to waiting for charging`() {
         val info = mockWorkInfo(
             state = WorkInfo.State.ENQUEUED,
             episodeTagged = true,
-            constraints = unmeteredConstraints,
+            constraints = chargingConstraints,
         )
-        assertEquals(TranscriptionJobState.WAITING_FOR_CONSTRAINTS, mapToJob(info)?.state)
+        assertEquals(TranscriptionJobState.WAITING_FOR_CHARGING, mapToJob(info)?.state)
     }
 
     @Test
-    fun `unconstrained enqueued work and blocked work map to queued`() {
+    fun `enqueued work with a retry in progress maps to queued even when charging is required`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.ENQUEUED,
+            episodeTagged = true,
+            constraints = chargingConstraints,
+            runAttemptCount = 1,
+        )
+        assertEquals(TranscriptionJobState.QUEUED, mapToJob(info)?.state)
+    }
+
+    @Test
+    fun `unconstrained enqueued work, blocked work and unmetered work map to queued`() {
         val enqueued = mockWorkInfo(state = WorkInfo.State.ENQUEUED, episodeTagged = true)
         val blocked = mockWorkInfo(state = WorkInfo.State.BLOCKED, episodeTagged = true)
+        val unmetered = mockWorkInfo(state = WorkInfo.State.ENQUEUED, episodeTagged = true, constraints = unmeteredConstraints)
         assertEquals(TranscriptionJobState.QUEUED, mapToJob(enqueued)?.state)
         assertEquals(TranscriptionJobState.QUEUED, mapToJob(blocked)?.state)
+        assertEquals(TranscriptionJobState.QUEUED, mapToJob(unmetered)?.state)
     }
 
     @Test
@@ -41,6 +60,18 @@ class TranscriptionManagerImplTest {
             TranscriptionStatus.Queued,
             mapToStatus(listOf(mockWorkInfo(state = WorkInfo.State.BLOCKED))),
         )
+    }
+
+    @Test
+    fun `enqueued work waiting for charging maps to the waiting for charging status`() {
+        val info = mockWorkInfo(state = WorkInfo.State.ENQUEUED, constraints = chargingConstraints)
+        assertEquals(TranscriptionStatus.WaitingForCharging, mapToStatus(listOf(info)))
+    }
+
+    @Test
+    fun `enqueued work with a retry in progress maps to the queued status even when charging is required`() {
+        val info = mockWorkInfo(state = WorkInfo.State.ENQUEUED, constraints = chargingConstraints, runAttemptCount = 2)
+        assertEquals(TranscriptionStatus.Queued, mapToStatus(listOf(info)))
     }
 
     @Test
@@ -63,9 +94,152 @@ class TranscriptionManagerImplTest {
         assertNull(mapToJob(mockWorkInfo(state = WorkInfo.State.SUCCEEDED)))
     }
 
+    @Test
+    fun `automatic constraints never require a network or storage regardless of the charging setting`() {
+        for (onlyWhenCharging in listOf(true, false)) {
+            val constraints = automaticConstraints(onlyWhenCharging)
+            assertEquals(onlyWhenCharging, constraints.requiresCharging())
+            assertEquals(NetworkType.NOT_REQUIRED, constraints.requiredNetworkType)
+            assertTrue(!constraints.requiresStorageNotLow())
+        }
+    }
+
+    @Test
+    fun `a waiting manual job is replaced and any other state keeps the existing work`() {
+        assertEquals(
+            ExistingWorkPolicy.REPLACE,
+            manualEnqueuePolicy(listOf(mockWorkInfo(state = WorkInfo.State.ENQUEUED))),
+        )
+        assertEquals(
+            ExistingWorkPolicy.REPLACE,
+            manualEnqueuePolicy(listOf(mockWorkInfo(state = WorkInfo.State.BLOCKED))),
+        )
+        assertEquals(
+            ExistingWorkPolicy.KEEP,
+            manualEnqueuePolicy(listOf(mockWorkInfo(state = WorkInfo.State.RUNNING))),
+        )
+        assertEquals(
+            ExistingWorkPolicy.KEEP,
+            manualEnqueuePolicy(listOf(mockWorkInfo(state = WorkInfo.State.SUCCEEDED))),
+        )
+        assertEquals(
+            ExistingWorkPolicy.KEEP,
+            manualEnqueuePolicy(listOf(mockWorkInfo(state = WorkInfo.State.FAILED))),
+        )
+        assertEquals(
+            ExistingWorkPolicy.KEEP,
+            manualEnqueuePolicy(listOf(mockWorkInfo(state = WorkInfo.State.CANCELLED))),
+        )
+        assertEquals(ExistingWorkPolicy.KEEP, manualEnqueuePolicy(emptyList()))
+    }
+
+    @Test
+    fun `a leftover unmetered job is re-enqueued without the network requirement`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.ENQUEUED,
+            episodeTagged = true,
+            constraints = unmeteredConstraints,
+        )
+        val update = automaticJobUpdate(info, onlyWhenCharging = false, modelReady = true)
+        assertEquals("episode-uuid", (update as AutomaticJobUpdate.Reenqueue).episodeUuid)
+        assertEquals(NetworkType.NOT_REQUIRED, update.constraints.requiredNetworkType)
+        assertTrue(!update.constraints.requiresCharging())
+    }
+
+    @Test
+    fun `an automatic job with outdated charging constraints is re-enqueued`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.ENQUEUED,
+            episodeTagged = true,
+            automaticTagged = true,
+            constraints = Constraints.NONE,
+        )
+        val update = automaticJobUpdate(info, onlyWhenCharging = true, modelReady = true)
+        assertEquals("episode-uuid", (update as AutomaticJobUpdate.Reenqueue).episodeUuid)
+        assertTrue(update.constraints.requiresCharging())
+    }
+
+    @Test
+    fun `an up-to-date automatic job is left alone`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.ENQUEUED,
+            episodeTagged = true,
+            automaticTagged = true,
+            constraints = chargingConstraints,
+        )
+        assertNull(automaticJobUpdate(info, onlyWhenCharging = true, modelReady = true))
+    }
+
+    @Test
+    fun `a manual job is never touched`() {
+        val info = mockWorkInfo(state = WorkInfo.State.ENQUEUED, episodeTagged = true)
+        assertNull(automaticJobUpdate(info, onlyWhenCharging = true, modelReady = true))
+        assertNull(automaticJobUpdate(info, onlyWhenCharging = false, modelReady = true))
+    }
+
+    @Test
+    fun `a running automatic job is never touched`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.RUNNING,
+            episodeTagged = true,
+            automaticTagged = true,
+            constraints = Constraints.NONE,
+        )
+        assertNull(automaticJobUpdate(info, onlyWhenCharging = true, modelReady = true))
+    }
+
+    @Test
+    fun `a waiting automatic job is cancelled when the model is missing`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.ENQUEUED,
+            episodeTagged = true,
+            automaticTagged = true,
+            constraints = chargingConstraints,
+        )
+        val update = automaticJobUpdate(info, onlyWhenCharging = true, modelReady = false)
+        assertEquals("episode-uuid", (update as AutomaticJobUpdate.Cancel).episodeUuid)
+    }
+
     private companion object {
+        val chargingConstraints = Constraints.Builder()
+            .setRequiresCharging(true)
+            .build()
         val unmeteredConstraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.UNMETERED)
+            .build()
+    }
+}
+
+@Config(sdk = [Build.VERSION_CODES.S])
+@RunWith(RobolectricTestRunner::class)
+class TranscriptionManagerStopReasonTest {
+
+    @Test
+    fun `a run stopped by the charging constraint maps to waiting for charging as a job`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.ENQUEUED,
+            episodeTagged = true,
+            constraints = chargingConstraints,
+            runAttemptCount = 1,
+            stopReason = WorkInfo.STOP_REASON_CONSTRAINT_CHARGING,
+        )
+        assertEquals(TranscriptionJobState.WAITING_FOR_CHARGING, mapToJob(info)?.state)
+    }
+
+    @Test
+    fun `a run stopped by the charging constraint maps to waiting for charging as a status`() {
+        val info = mockWorkInfo(
+            state = WorkInfo.State.ENQUEUED,
+            constraints = chargingConstraints,
+            runAttemptCount = 1,
+            stopReason = WorkInfo.STOP_REASON_CONSTRAINT_CHARGING,
+        )
+        assertEquals(TranscriptionStatus.WaitingForCharging, mapToStatus(listOf(info)))
+    }
+
+    private companion object {
+        val chargingConstraints = Constraints.Builder()
+            .setRequiresCharging(true)
             .build()
     }
 }
@@ -73,17 +247,25 @@ class TranscriptionManagerImplTest {
 private fun mockWorkInfo(
     state: WorkInfo.State,
     episodeTagged: Boolean = false,
+    automaticTagged: Boolean = false,
     constraints: Constraints = Constraints.NONE,
+    runAttemptCount: Int = 0,
+    stopReason: Int = WorkInfo.STOP_REASON_NOT_STOPPED,
     outputData: Data = Data.EMPTY,
 ): WorkInfo = mock {
     on { id } doReturn UUID.randomUUID()
     on { this.state } doReturn state
-    on { tags } doReturn if (episodeTagged) {
-        setOf(TranscribeEpisodeWorker.episodeTag("episode-uuid"))
-    } else {
-        emptySet()
+    on { tags } doReturn buildSet {
+        if (episodeTagged) {
+            add(TranscribeEpisodeWorker.episodeTag("episode-uuid"))
+        }
+        if (automaticTagged) {
+            add(TranscribeEpisodeWorker.AUTOMATIC_TAG)
+        }
     }
     on { this.constraints } doReturn constraints
+    on { this.runAttemptCount } doReturn runAttemptCount
+    on { this.stopReason } doReturn stopReason
     on { progress } doReturn Data.EMPTY
     on { this.outputData } doReturn outputData
 }

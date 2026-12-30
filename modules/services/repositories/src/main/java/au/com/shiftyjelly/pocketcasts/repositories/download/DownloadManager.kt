@@ -6,7 +6,6 @@ import androidx.lifecycle.asFlow
 import androidx.room.withTransaction
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.Operation
 import androidx.work.WorkManager
@@ -25,6 +24,7 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.task.UpdateShowNotesTask
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscribeEpisodeWorker
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.utils.FileUtil
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.Power
@@ -65,6 +65,7 @@ class DownloadManager @Inject constructor(
     clock: Clock,
     progressCache: DownloadProgressCache,
     private val transcriptStore: TranscriptStore,
+    private val transcriptionManager: TranscriptionManager,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope,
 ) : DownloadQueue,
@@ -93,6 +94,7 @@ class DownloadManager @Inject constructor(
         analytics = analytics,
         context = context,
         coroutineScope = scope,
+        transcriptionManager = transcriptionManager,
     )
 
     private val isMonitoring = AtomicBoolean()
@@ -154,6 +156,7 @@ private class DownloadQueueController(
     private val analytics: DownloadAnalytics,
     private val context: Context,
     private val coroutineScope: CoroutineScope,
+    private val transcriptionManager: TranscriptionManager,
 ) {
     private val workManager by lazy { WorkManager.getInstance(context) }
 
@@ -385,14 +388,7 @@ private class DownloadQueueController(
             is PodcastEpisode -> {
                 UpdateShowNotesTask.enqueue(episode, constraints, context)
                 if (settings.autoTranscribeDownloads.value) {
-                    // Automatic transcription may download a large model, so it always
-                    // waits for Wi-Fi, even when the download itself ran on mobile data.
-                    val transcriptionConstraints = Constraints.Builder()
-                        .setRequiresCharging(constraints.requiresCharging())
-                        .setRequiredNetworkType(NetworkType.UNMETERED)
-                        .setRequiresStorageNotLow(constraints.requiresStorageNotLow())
-                        .build()
-                    TranscribeEpisodeWorker.enqueue(context, episode.uuid, transcriptionConstraints)
+                    transcriptionManager.enqueueAutomaticTranscription(episode.uuid)
                 }
             }
 

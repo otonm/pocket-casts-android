@@ -31,6 +31,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.podcast.PodcastManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.UserEpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.shortcuts.DynamicShortcutsSynchronizer
 import au.com.shiftyjelly.pocketcasts.repositories.support.DatabaseExportHelper
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.StatsManager
 import au.com.shiftyjelly.pocketcasts.repositories.user.UserManager
 import au.com.shiftyjelly.pocketcasts.selfupdate.SelfUpdateManager
@@ -131,6 +132,8 @@ class PocketCastsApplication :
     @Inject lateinit var shortcutsSynchronizer: DynamicShortcutsSynchronizer
 
     @Inject lateinit var playlistInteractionNotifier: PlaylistInteractionNotifier
+
+    @Inject lateinit var transcriptionManager: TranscriptionManager
 
     @Inject lateinit var appReviewManager: AppReviewManager
 
@@ -333,6 +336,8 @@ class PocketCastsApplication :
         CuratedPodcastsSyncWorker.enqueuePeriodicWork(this)
         shortcutsSynchronizer.keepShortcutsInSync()
         playlistInteractionNotifier.monitorPlaylistsInteraction()
+        // Releases automatic jobs left over from versions that waited for Wi-Fi.
+        transcriptionManager.updateAutomaticConstraints()
         applicationScope.launch { appReviewManager.monitorAppReviewReasons() }
 
         keepPlayerWidgetsUpdated()

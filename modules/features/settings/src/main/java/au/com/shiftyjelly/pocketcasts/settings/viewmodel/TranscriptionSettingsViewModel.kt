@@ -2,6 +2,7 @@ package au.com.shiftyjelly.pocketcasts.settings.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelModelState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJob
@@ -23,6 +24,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
     private val transcriptionManager: TranscriptionManager,
     private val modelManager: WhisperModelManager,
     private val episodeManager: EpisodeManager,
+    private val settings: Settings,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UiState())
@@ -34,6 +36,16 @@ class TranscriptionSettingsViewModel @Inject constructor(
         _uiState.update { it.copy(modelSizeBytes = modelManager.modelSizeBytes) }
         refreshModelState()
         observeJobs()
+        viewModelScope.launch {
+            settings.autoTranscribeDownloads.flow.collect { enabled ->
+                _uiState.update { it.copy(isAutoTranscribeEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settings.autoTranscribeOnlyWhenCharging.flow.collect { enabled ->
+                _uiState.update { it.copy(isOnlyWhenChargingEnabled = enabled) }
+            }
+        }
     }
 
     private fun refreshModelState() {
@@ -125,6 +137,15 @@ class TranscriptionSettingsViewModel @Inject constructor(
         transcriptionManager.dismissJob(jobId)
     }
 
+    fun changeAutoTranscribeDownloads(enabled: Boolean) {
+        settings.autoTranscribeDownloads.set(enabled, updateModifiedAt = true)
+    }
+
+    fun changeOnlyWhenCharging(enabled: Boolean) {
+        settings.autoTranscribeOnlyWhenCharging.set(enabled, updateModifiedAt = true)
+        transcriptionManager.updateAutomaticConstraints()
+    }
+
     data class UiState(
         val modelState: ModelModelState? = null,
         val isVerifyingModel: Boolean = false,
@@ -132,6 +153,8 @@ class TranscriptionSettingsViewModel @Inject constructor(
         val isModelDownloadFailed: Boolean = false,
         val modelSizeBytes: Long = 0L,
         val jobs: List<JobUi> = emptyList(),
+        val isAutoTranscribeEnabled: Boolean = false,
+        val isOnlyWhenChargingEnabled: Boolean = false,
     ) {
         val isDeleteEnabled: Boolean
             get() {
@@ -159,7 +182,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
     companion object {
         private val VISIBLE_STATES = setOf(
             TranscriptionJobState.QUEUED,
-            TranscriptionJobState.WAITING_FOR_CONSTRAINTS,
+            TranscriptionJobState.WAITING_FOR_CHARGING,
             TranscriptionJobState.DOWNLOADING_MODEL,
             TranscriptionJobState.TRANSCRIBING,
             TranscriptionJobState.FAILED,
@@ -167,7 +190,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
 
         private val ACTIVE_STATES = setOf(
             TranscriptionJobState.QUEUED,
-            TranscriptionJobState.WAITING_FOR_CONSTRAINTS,
+            TranscriptionJobState.WAITING_FOR_CHARGING,
             TranscriptionJobState.DOWNLOADING_MODEL,
             TranscriptionJobState.TRANSCRIBING,
         )

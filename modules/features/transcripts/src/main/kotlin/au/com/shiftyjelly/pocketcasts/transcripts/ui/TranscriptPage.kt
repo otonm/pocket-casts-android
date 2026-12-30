@@ -274,7 +274,7 @@ private fun TranscriptContent(
 
         is TranscriptState.NoContent -> {
             val status = uiState.transcriptionStatus
-            val isGenerating = status is TranscriptionStatus.InProgress || status is TranscriptionStatus.Queued
+            val isGenerating = isTranscriptionRunning(status)
             val description = noContentDescription(status, uiState.isEpisodeDownloaded)
             val showStopButton = isGenerating && onCancelTranscription != null
             val showGenerateButton = onGenerateTranscript != null &&
@@ -299,6 +299,27 @@ private fun TranscriptContent(
     }
 }
 
+/**
+ * Waiting for charging is not running: the page offers "Generate transcript"
+ * so the user can start it now instead of showing "Stop".
+ */
+internal fun isTranscriptionRunning(status: TranscriptionStatus): Boolean = status is TranscriptionStatus.InProgress || status is TranscriptionStatus.Queued
+
+/** The description resources that don't need formatting; InProgress is resolved in [noContentDescription]. */
+internal fun noContentDescriptionRes(status: TranscriptionStatus, isEpisodeDownloaded: Boolean): Int = when (status) {
+    TranscriptionStatus.Queued -> LR.string.transcription_job_queued
+
+    TranscriptionStatus.WaitingForCharging -> LR.string.transcription_job_waiting_charging
+
+    is TranscriptionStatus.Failed -> LR.string.transcript_generate_failed
+
+    else -> if (isEpisodeDownloaded) {
+        LR.string.transcript_error_not_available
+    } else {
+        LR.string.transcript_generate_requires_download
+    }
+}
+
 @Composable
 private fun noContentDescription(status: TranscriptionStatus, isEpisodeDownloaded: Boolean): String = when (status) {
     is TranscriptionStatus.InProgress -> when (status.phase) {
@@ -319,15 +340,7 @@ private fun noContentDescription(status: TranscriptionStatus, isEpisodeDownloade
         }
     }
 
-    TranscriptionStatus.Queued -> stringResource(LR.string.transcription_job_queued)
-
-    is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
-
-    else -> if (isEpisodeDownloaded) {
-        stringResource(LR.string.transcript_error_not_available)
-    } else {
-        stringResource(LR.string.transcript_generate_requires_download)
-    }
+    else -> stringResource(noContentDescriptionRes(status, isEpisodeDownloaded))
 }
 
 @Composable

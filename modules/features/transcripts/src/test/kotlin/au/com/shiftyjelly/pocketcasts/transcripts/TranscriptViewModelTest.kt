@@ -797,6 +797,10 @@ private class TestTranscriptionManager : TranscriptionManager {
         enqueued.add(episodeUuid)
     }
 
+    override fun enqueueAutomaticTranscription(episodeUuid: String) = Unit
+
+    override fun updateAutomaticConstraints() = Unit
+
     override fun observeStatus(episodeUuid: String) = statusFlow
 
     override fun cancelTranscription(episodeUuid: String) {

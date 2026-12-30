@@ -2622,7 +2622,6 @@
     <string name="transcript_generating_model">Downloading transcription model… %1$d%%</string>
     <string name="transcript_generate_failed">Transcription failed</string>
     <string name="transcript_generate_requires_download">Download the episode to transcribe it on this device</string>
-    <string name="settings_transcription">Transcription</string>
     <string name="settings_auto_transcribe_downloads">Auto-transcribe downloads</string>
     <string name="settings_auto_transcribe_downloads_description">Transcribe downloaded episodes on this device</string>
     <string name="transcribe">Transcribe</string>
@@ -3159,10 +3158,13 @@
     <string name="transcription_jobs_title">Transcriptions</string>
     <string name="transcription_jobs_empty">No transcriptions queued or running</string>
     <string name="transcription_job_queued">Queued</string>
-    <string name="transcription_job_waiting">Waiting for Wi-Fi</string>
+    <string name="transcription_job_waiting_charging">Waiting for charging</string>
     <string name="transcription_job_transcribing_percent">Transcribing… %1$d%%</string>
     <string name="transcription_time_left">~%1$d min left</string>
     <string name="transcription_stop">Stop</string>
+    <string name="transcription_auto_needs_model">Download the model to transcribe automatically</string>
+    <string name="transcription_only_when_charging">Only when charging</string>
+    <string name="transcription_only_when_charging_description">Automatic transcriptions wait for the charger. Unplugging stops a running one, and it starts over later.</string>
     <string name="transcription_dismiss">Dismiss</string>
     <string name="local_files_empty">No files</string>
 </resources>

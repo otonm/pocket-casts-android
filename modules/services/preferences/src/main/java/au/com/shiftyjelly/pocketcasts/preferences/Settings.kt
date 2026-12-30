@@ -395,6 +395,7 @@ interface Settings {
     val autoDownloadUpNext: ReadWriteSetting<Boolean>
     val autoDownloadOnFollowPodcast: UserSetting<Boolean>
     val autoTranscribeDownloads: UserSetting<Boolean>
+    val autoTranscribeOnlyWhenCharging: UserSetting<Boolean>
     val autoDownloadNewEpisodes: ReadWriteSetting<Int>
 
     val artworkConfiguration: UserSetting<ArtworkConfiguration>

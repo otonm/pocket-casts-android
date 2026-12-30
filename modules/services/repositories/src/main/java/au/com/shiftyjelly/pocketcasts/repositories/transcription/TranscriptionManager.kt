@@ -8,10 +8,24 @@ import kotlinx.coroutines.flow.Flow
  */
 interface TranscriptionManager {
     /**
-     * Enqueues transcription for [episodeUuid] (unique per episode; an
-     * already-queued episode is left alone). The episode must be downloaded.
+     * Enqueues transcription for [episodeUuid] (unique per episode). A waiting
+     * job for the same episode is replaced so it starts now; a running one is
+     * left alone. The episode must be downloaded.
      */
     fun enqueueTranscription(episodeUuid: String)
+
+    /**
+     * Enqueues transcription for a finished download. Does nothing when the
+     * model is not [ModelModelState.READY]; automatic jobs never download it.
+     */
+    fun enqueueAutomaticTranscription(episodeUuid: String)
+
+    /**
+     * Re-applies the current automatic constraints to waiting automatic jobs,
+     * so jobs left over from an earlier version stop waiting for Wi-Fi. Jobs
+     * are cancelled when the model is missing.
+     */
+    fun updateAutomaticConstraints()
 
     /** Emits the current transcription state for [episodeUuid]. */
     fun observeStatus(episodeUuid: String): Flow<TranscriptionStatus>
@@ -38,7 +52,7 @@ data class TranscriptionJob(
 
 enum class TranscriptionJobState {
     QUEUED,
-    WAITING_FOR_CONSTRAINTS,
+    WAITING_FOR_CHARGING,
     DOWNLOADING_MODEL,
     TRANSCRIBING,
     FAILED,
@@ -52,6 +66,9 @@ sealed interface TranscriptionStatus {
 
     /** Queued for transcription but not started yet; the worker has not begun running. */
     data object Queued : TranscriptionStatus
+
+    /** Queued but only starts while the device is charging. */
+    data object WaitingForCharging : TranscriptionStatus
 
     data class InProgress(
         val phase: Phase,

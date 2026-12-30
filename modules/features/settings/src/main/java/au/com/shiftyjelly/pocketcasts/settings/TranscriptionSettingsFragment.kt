@@ -37,6 +37,8 @@ class TranscriptionSettingsFragment : BaseFragment() {
                 uiState = uiState,
                 onDownloadModel = viewModel::downloadModel,
                 onDeleteModel = viewModel::deleteModel,
+                onAutoTranscribeChange = viewModel::changeAutoTranscribeDownloads,
+                onOnlyWhenChargingChange = viewModel::changeOnlyWhenCharging,
                 onCancelJob = viewModel::cancelJob,
                 onDismissJob = viewModel::dismissJob,
                 onBackPress = {
