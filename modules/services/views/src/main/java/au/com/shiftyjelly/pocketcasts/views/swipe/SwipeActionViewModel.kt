@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.coroutines.di.ApplicationScope
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
-import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadQueue
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playlist.PlaylistManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
@@ -34,7 +33,6 @@ class SwipeActionViewModel @AssistedInject constructor(
     private val playlistManager: PlaylistManager,
     private val userEpisodeManager: UserEpisodeManager,
     private val shareDialogFactory: ShareDialogFactory,
-    private val downloadQueue: DownloadQueue,
     private val addToPlaylistFragmentFactory: AddToPlaylistFragmentFactory,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -123,9 +121,6 @@ class SwipeActionViewModel @AssistedInject constructor(
             deleteFunction = { userEpisode, deleteState ->
                 CloudDeleteHelper.deleteEpisode(
                     episode = userEpisode,
-                    deleteState = deleteState,
-                    sourceView = swipeSource.toSourceView(),
-                    downloadQueue = downloadQueue,
                     playbackManager = playbackManager,
                     userEpisodeManager = userEpisodeManager,
                     applicationScope = applicationScope,

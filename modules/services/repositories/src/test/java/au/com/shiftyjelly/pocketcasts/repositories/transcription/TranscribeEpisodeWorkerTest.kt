@@ -1,8 +1,16 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcription
 
+import androidx.work.ListenableWorker
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 class TranscribeEpisodeWorkerTest {
 
@@ -19,5 +27,40 @@ class TranscribeEpisodeWorkerTest {
         assertNull(TranscribeEpisodeWorker.estimateRemainingMs(elapsedMs = 60_000L, progressPercent = -1))
         assertNull(TranscribeEpisodeWorker.estimateRemainingMs(elapsedMs = 60_000L, progressPercent = 100))
         assertNull(TranscribeEpisodeWorker.estimateRemainingMs(elapsedMs = 60_000L, progressPercent = 101))
+    }
+
+    @Test
+    fun `an automatic job without the model fails and never downloads it`() = runTest {
+        val modelManager = mock<WhisperModelManager>()
+        whenever(modelManager.modelState()).thenReturn(ModelModelState.NOT_DOWNLOADED)
+
+        val result = TranscribeEpisodeWorker.automaticModelFailure(automatic = true, modelManager = modelManager)
+
+        assertTrue(result is ListenableWorker.Result.Failure)
+        assertEquals(
+            "Download the transcription model first",
+            (result as ListenableWorker.Result.Failure).outputData.getString(TranscribeEpisodeWorker.KEY_ERROR),
+        )
+        verify(modelManager, never()).ensureModel(any())
+    }
+
+    @Test
+    fun `an automatic job with the model ready proceeds`() = runTest {
+        val modelManager = mock<WhisperModelManager>()
+        whenever(modelManager.modelState()).thenReturn(ModelModelState.READY)
+
+        val result = TranscribeEpisodeWorker.automaticModelFailure(automatic = true, modelManager = modelManager)
+
+        assertNull(result)
+    }
+
+    @Test
+    fun `a manual job never checks the model state up front`() = runTest {
+        val modelManager = mock<WhisperModelManager>()
+
+        val result = TranscribeEpisodeWorker.automaticModelFailure(automatic = false, modelManager = modelManager)
+
+        assertNull(result)
+        verify(modelManager, never()).modelState()
     }
 }

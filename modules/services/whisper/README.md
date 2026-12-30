@@ -6,10 +6,27 @@ out-of-tree and committed).
 
 ## Packaged binaries
 
-- `src/main/jniLibs/arm64-v8a/libwhisper_jni.so`
+- `src/main/jniLibs/arm64-v8a/libwhisper_jni.so` — baseline, plain ARMv8.0-A
+- `src/main/jniLibs/arm64-v8a/libwhisper_jni_v8_2.so` — faster variant built with
+  `-DGGML_CPU_ARM_ARCH=armv8.2-a+fp16+dotprod`, which lets ggml use the half
+  precision (f16) model weights and dot-product instructions instead of falling
+  back to slow paths
 - `src/main/jniLibs/x86_64/libwhisper_jni.so`
 
-Only these two ABIs are packaged (Stage C design decision). The library loads
+`WhisperNative.load()` reads `/proc/cpuinfo` and picks the ARMv8.2 variant only
+when every core reports the `fphp`, `asimdhp` and `asimddp` features; if that
+library fails to load it falls back to the baseline, and if the baseline fails
+the error surfaces as `UnsupportedOperationException`. The baseline stays
+packaged because older ARMv8.0 phones lack those instructions: loading the
+fast library there would crash with an unknown instruction, while the baseline
+keeps them working (just slower). x86_64 has no ARM features to check and
+always loads the baseline.
+
+All three libraries are built with `GGML_LLAMAFILE=ON` (ggml's optimised matrix
+multiplication kernels, which it leaves off when built as part of another
+project), which measurements showed matter more than the CPU flags alone.
+
+Only these ABIs are packaged (Stage C design decision). The library loads
 lazily (`WhisperNative.load()`), so devices on other ABIs fail cleanly when
 transcription is attempted instead of at startup; the transcription worker
 skips unsupported ABIs up front.

@@ -40,7 +40,6 @@ internal fun AutoDownloadSettingsPage(
     onChangeOnUnmeteredDownload: (Boolean) -> Unit,
     onChangeOnlyWhenChargingDownload: (Boolean) -> Unit,
     onChangeOnlyWhenEnoughStorageDownload: (Boolean) -> Unit,
-    onChangeAutoTranscribeDownloads: (Boolean) -> Unit,
     onStopAllDownloads: () -> Unit,
     onClearDownloadErrors: () -> Unit,
     onChangePodcast: (String, Boolean) -> Unit,
@@ -109,7 +108,6 @@ internal fun AutoDownloadSettingsPage(
                         onChangeOnUnmeteredDownload = onChangeOnUnmeteredDownload,
                         onChangeOnlyWhenChargingDownload = onChangeOnlyWhenChargingDownload,
                         onChangeOnlyWhenEnoughStorageDownload = onChangeOnlyWhenEnoughStorageDownload,
-                        onChangeAutoTranscribeDownloads = onChangeAutoTranscribeDownloads,
                         onStopAllDownloads = onStopAllDownloads,
                         onClearDownloadErrors = onClearDownloadErrors,
                     )

@@ -6,7 +6,6 @@ import androidx.lifecycle.asFlow
 import androidx.room.withTransaction
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.Operation
 import androidx.work.WorkManager
@@ -25,6 +24,7 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.download.task.UpdateShowNotesTask
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscribeEpisodeWorker
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptStore
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.utils.FileUtil
 import au.com.shiftyjelly.pocketcasts.utils.Network
 import au.com.shiftyjelly.pocketcasts.utils.Power
@@ -65,6 +65,7 @@ class DownloadManager @Inject constructor(
     clock: Clock,
     progressCache: DownloadProgressCache,
     private val transcriptStore: TranscriptStore,
+    private val transcriptionManager: TranscriptionManager,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope,
 ) : DownloadQueue,
@@ -138,7 +139,9 @@ class DownloadManager @Inject constructor(
             combine(workInfosFlow, constraintsFlow, ::Pair).collect { (infos, constraints) ->
                 size = infos.count(DownloadWorkInfo::isCancellable)
 
-                statusController.updateStatuses(infos, constraints)
+                statusController.updateStatuses(infos, constraints).forEach { episodeUuid ->
+                    transcriptionManager.onEpisodeDownloaded(episodeUuid)
+                }
                 queueController.cancelExcessiveDownloads(infos)
             }
         }
@@ -382,20 +385,7 @@ private class DownloadQueueController(
 
     private fun enqueuePostDownloadTasks(episode: BaseEpisode, constraints: Constraints) {
         when (episode) {
-            is PodcastEpisode -> {
-                UpdateShowNotesTask.enqueue(episode, constraints, context)
-                if (settings.autoTranscribeDownloads.value) {
-                    // Automatic transcription may download a large model, so it always
-                    // waits for Wi-Fi, even when the download itself ran on mobile data.
-                    val transcriptionConstraints = Constraints.Builder()
-                        .setRequiresCharging(constraints.requiresCharging())
-                        .setRequiredNetworkType(NetworkType.UNMETERED)
-                        .setRequiresStorageNotLow(constraints.requiresStorageNotLow())
-                        .build()
-                    TranscribeEpisodeWorker.enqueue(context, episode.uuid, transcriptionConstraints)
-                }
-            }
-
+            is PodcastEpisode -> UpdateShowNotesTask.enqueue(episode, constraints, context)
             is UserEpisode -> Unit
         }
     }
@@ -422,9 +412,9 @@ private class DownloadStatusController(
     private val clock: Clock,
     private val context: Context,
 ) {
-    suspend fun updateStatuses(infos: List<DownloadWorkInfo>, constraints: DownloadPrerequisites) {
+    suspend fun updateStatuses(infos: List<DownloadWorkInfo>, constraints: DownloadPrerequisites): List<String> {
         if (infos.isEmpty()) {
-            return
+            return emptyList()
         }
 
         val tooManyAttemptsError = context.getString(LR.string.error_download_too_many_attempts)
@@ -448,6 +438,8 @@ private class DownloadStatusController(
         }
         analytics.trackDownloadFinished(results.successes)
         analytics.trackDownloadFailed(results.failures)
+        // The SQL updates above report each finished download exactly once.
+        return results.successes.map { it.episodeUuid }
     }
 
     suspend fun clearAllErrors() {

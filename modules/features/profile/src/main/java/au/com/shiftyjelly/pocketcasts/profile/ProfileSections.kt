@@ -91,6 +91,10 @@ internal enum class ProfileSection(
         iconId = IR.drawable.ic_profile_download,
         labelId = LR.string.profile_navigation_downloads,
     ),
+    CloudFiles(
+        iconId = IR.drawable.ic_file,
+        labelId = LR.string.profile_navigation_files,
+    ),
     Starred(
         iconId = IR.drawable.ic_starred,
         labelId = LR.string.profile_navigation_starred,

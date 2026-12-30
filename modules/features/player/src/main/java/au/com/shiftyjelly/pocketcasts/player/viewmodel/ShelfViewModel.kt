@@ -8,7 +8,6 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfRowItem
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfTitle
-import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.ReleaseVersion
@@ -21,7 +20,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -29,9 +27,8 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 
 @HiltViewModel(assistedFactory = ShelfViewModel.Factory::class)
 class ShelfViewModel @AssistedInject constructor(
-    @Assisted private val episodeId: String,
+    @Assisted episodeId: String,
     @Assisted private val isEditable: Boolean,
-    private val transcriptManager: TranscriptManager,
     private val settings: Settings,
 ) : ViewModel() {
     private var _uiState: MutableStateFlow<UiState> = MutableStateFlow(UiState())
@@ -41,13 +38,6 @@ class ShelfViewModel @AssistedInject constructor(
         ?.let { version -> ReleaseVersion(version.major, version.minor) == SMART_BOOKMARKS_PROMO_RELEASE } == true
 
     init {
-        viewModelScope.launch {
-            transcriptManager.observeIsTranscriptAvailable(episodeId)
-                .stateIn(viewModelScope)
-                .collectLatest { isAvailable ->
-                    _uiState.update { it.copy(isTranscriptAvailable = isAvailable) }
-                }
-        }
         viewModelScope.launch {
             FeatureFlag.isEnabledFlow(Feature.SMART_BOOKMARKS).map { isSmartBookmarksEnabled ->
                 isSmartBookmarksEnabled && isSmartBookmarksPromoRelease
@@ -131,7 +121,6 @@ class ShelfViewModel @AssistedInject constructor(
         val isEditable: Boolean = false,
         val shelfRowItems: List<ShelfRowItem> = emptyList(),
         val episode: BaseEpisode? = null,
-        val isTranscriptAvailable: Boolean = false,
         val showBookmarkNewBadge: Boolean = false,
     )
 

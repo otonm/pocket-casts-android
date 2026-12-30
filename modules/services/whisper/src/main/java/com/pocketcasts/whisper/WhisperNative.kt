@@ -1,5 +1,10 @@
 package com.pocketcasts.whisper
 
+import android.util.Log
+import java.io.File
+
+private const val TAG = "WhisperNative"
+
 /**
  * JNI bindings for the bundled whisper.cpp library.
  *
@@ -17,24 +22,51 @@ package com.pocketcasts.whisper
  * requested while [nativeTranscribe] blocks.
  */
 object WhisperNative {
-    @Volatile
-    private var libraryLoaded = false
+    private const val FAST_LIBRARY = "whisper_jni_v8_2"
+    private const val BASELINE_LIBRARY = "whisper_jni"
 
-    /** Loads the native library. Throws [UnsupportedOperationException] on ABIs without a packaged binary. */
+    @Volatile
+    private var loadedLibrary: String? = null
+
+    /**
+     * Loads the native library: the ARMv8.2 variant on CPUs that support it,
+     * otherwise the baseline. Throws [UnsupportedOperationException] on ABIs
+     * without a packaged binary.
+     */
     fun load() {
-        if (libraryLoaded) {
+        if (loadedLibrary != null) {
             return
         }
         synchronized(this) {
-            if (!libraryLoaded) {
+            if (loadedLibrary != null) {
+                return
+            }
+            val cpuInfo = try {
+                File("/proc/cpuinfo").readText()
+            } catch (error: Exception) {
+                ""
+            }
+            if (supportsArmV82(cpuInfo)) {
                 try {
-                    System.loadLibrary("whisper_jni")
+                    System.loadLibrary(FAST_LIBRARY)
+                    libraryLoaded(FAST_LIBRARY)
+                    return
                 } catch (error: UnsatisfiedLinkError) {
-                    throw UnsupportedOperationException("Whisper native library is not available on this device", error)
+                    // Fast library unusable after all; fall back to the baseline.
                 }
-                libraryLoaded = true
+            }
+            try {
+                System.loadLibrary(BASELINE_LIBRARY)
+                libraryLoaded(BASELINE_LIBRARY)
+            } catch (error: UnsatisfiedLinkError) {
+                throw UnsupportedOperationException("Whisper native library is not available on this device", error)
             }
         }
+    }
+
+    private fun libraryLoaded(name: String) {
+        loadedLibrary = name
+        Log.i(TAG, "Loaded whisper native library: $name")
     }
 
     /**
@@ -78,4 +110,15 @@ object WhisperNative {
 
     /** Frees the context behind [handle]. Safe to call with 0. */
     external fun nativeReleaseModel(handle: Long)
+}
+
+// True only if every arm64 core reports fp16 and dotprod support, so the
+// ARMv8.2 build is safe on all cores. x86 reports "flags" instead of
+// "Features" and therefore selects the baseline by itself.
+internal fun supportsArmV82(cpuInfo: String): Boolean {
+    val required = setOf("fphp", "asimdhp", "asimddp")
+    val featureLines = cpuInfo.lineSequence().filter { it.startsWith("Features") }.toList()
+    return featureLines.isNotEmpty() && featureLines.all { line ->
+        line.split(' ', '\t').containsAll(required)
+    }
 }

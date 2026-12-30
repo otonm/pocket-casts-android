@@ -84,7 +84,6 @@ fun PlayerShelf(
 
     PlayerShelfContent(
         shelfItems = shelfItemsState.playerShelfItems,
-        isTranscriptAvailable = shelfItemsState.isTranscriptAvailable,
         isVideoEnabled = shelfItemsState.isVideoRenderingEnabled,
         playerShelfData = playerShelfData,
         playerColors = playerColors,
@@ -131,8 +130,8 @@ fun PlayerShelf(
         onAddBookmarkClick = {
             shelfSharedViewModel.onAddBookmarkClick()
         },
-        onTranscriptClick = { isTranscriptAvailable: Boolean ->
-            shelfSharedViewModel.onTranscriptClick(isTranscriptAvailable)
+        onTranscriptClick = {
+            shelfSharedViewModel.onTranscriptClick()
         },
         onVideoToggleClick = {
             shelfSharedViewModel.onVideoToggleClick()
@@ -155,9 +154,8 @@ fun PlayerShelf(
 }
 
 @Composable
-private fun PlayerShelfContent(
+internal fun PlayerShelfContent(
     shelfItems: List<ShelfItem>,
-    isTranscriptAvailable: Boolean,
     isVideoEnabled: Boolean,
     playerShelfData: PlayerShelfData,
     onEffectsClick: () -> Unit,
@@ -169,7 +167,7 @@ private fun PlayerShelfContent(
     onArchiveClick: () -> Unit,
     onDownloadClick: () -> Unit,
     onAddBookmarkClick: () -> Unit,
-    onTranscriptClick: (Boolean) -> Unit,
+    onTranscriptClick: () -> Unit,
     onVideoToggleClick: () -> Unit,
     onAddToPlaylistClick: () -> Unit,
     onMoreClick: () -> Unit,
@@ -211,7 +209,6 @@ private fun PlayerShelfContent(
                 )
 
                 ShelfItem.Transcript -> TranscriptButton(
-                    isTranscriptAvailable = isTranscriptAvailable,
                     playerColors = playerColors,
                     onClick = onTranscriptClick,
                 )
@@ -484,17 +481,14 @@ private fun BookmarkButton(
 
 @Composable
 private fun TranscriptButton(
-    isTranscriptAvailable: Boolean,
     playerColors: PlayerColors,
-    onClick: (Boolean) -> Unit,
+    onClick: () -> Unit,
 ) {
-    val alpha = if (isTranscriptAvailable) 1f else 0.4f
-    IconButton(onClick = { onClick(isTranscriptAvailable) }) {
+    IconButton(onClick = onClick) {
         Icon(
             painterResource(id = IR.drawable.ic_transcript_24),
             contentDescription = stringResource(LR.string.transcript),
             tint = playerColors.contrast03,
-            modifier = Modifier.alpha(alpha),
         )
     }
 }
@@ -547,7 +541,6 @@ private fun PlayerShelfPreview(
     AppTheme(themeType) {
         PlayerShelfContent(
             shelfItems = ShelfItem.entries.toList().take(4),
-            isTranscriptAvailable = false,
             isVideoEnabled = true,
             playerShelfData = PlayerShelfData(),
             onEffectsClick = {},

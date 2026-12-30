@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -605,21 +604,39 @@ class EpisodeFragment : BaseFragment() {
                             val label = when (status) {
                                 TranscriptionStatus.Queued -> stringResource(LR.string.transcription_job_queued)
 
+                                TranscriptionStatus.WaitingForCharging -> stringResource(LR.string.transcription_job_waiting_charging)
+
+                                TranscriptionStatus.WaitingForDownload -> stringResource(LR.string.transcription_job_waiting_download)
+
                                 is TranscriptionStatus.InProgress -> when (status.phase) {
                                     TranscriptionStatus.InProgress.Phase.MODEL_DOWNLOAD -> stringResource(LR.string.transcript_generating_model, status.progressPercent.coerceAtLeast(0))
 
-                                    TranscriptionStatus.InProgress.Phase.TRANSCRIBING -> if (status.progressPercent >= 0) {
-                                        stringResource(LR.string.transcription_job_transcribing_percent, status.progressPercent)
-                                    } else {
-                                        stringResource(LR.string.transcript_generating)
+                                    TranscriptionStatus.InProgress.Phase.PREPARING -> stringResource(LR.string.transcription_job_preparing_percent, status.progressPercent.coerceAtLeast(0))
+
+                                    TranscriptionStatus.InProgress.Phase.TRANSCRIBING -> {
+                                        val base = if (status.progressPercent >= 0) {
+                                            stringResource(LR.string.transcription_job_transcribing_percent, status.progressPercent)
+                                        } else {
+                                            stringResource(LR.string.transcript_generating)
+                                        }
+                                        val eta = status.remainingMs?.let { remaining ->
+                                            val minutes = remaining / 60_000
+                                            if (minutes >= 1) stringResource(LR.string.transcription_time_left, minutes) else null
+                                        }
+                                        if (eta != null) "$base · $eta" else base
                                     }
                                 }
 
                                 is TranscriptionStatus.Failed -> stringResource(LR.string.transcript_generate_failed)
 
-                                else -> if (episode.isDownloaded) stringResource(LR.string.transcript_generate) else stringResource(LR.string.transcript)
+                                else -> if (episode.isDownloaded || episode.isDownloadCancellable) stringResource(LR.string.transcript_generate) else stringResource(LR.string.transcript)
                             }
-                            Column(
+                            TranscriptExcerptBanner(
+                                isGenerated = false,
+                                text = label,
+                                leadingIcon = IR.drawable.ic_transcript_24,
+                                colors = TranscriptExcerptBannerColors.default().copy(leadingIcon = episodeIconColor),
+                                dimensions = TranscriptExcerptBannerDimensions.compact(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(
@@ -630,14 +647,8 @@ class EpisodeFragment : BaseFragment() {
                                             TranscriptFragment.newInstance(episode.uuid, episode.podcastUuid)
                                                 .show(parentFragmentManager, "episode_transcript")
                                         }
-                                    }
-                                    .padding(vertical = 12.dp),
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = episodeIconColor,
-                                )
-                            }
+                                    },
+                            )
                         }
                     }
                 }

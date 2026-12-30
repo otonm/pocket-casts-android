@@ -13,6 +13,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelDownloadState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJob
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
@@ -27,12 +28,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -68,6 +71,7 @@ class TranscriptViewModelTest {
 
     @Before
     fun setUp() {
+        whenever(episodeManager.findByUuidFlow(any())).thenReturn(emptyFlow())
         viewModel = createViewModel()
     }
 
@@ -262,6 +266,25 @@ class TranscriptViewModelTest {
             transcriptManager.avaiableTranscript = Transcript.TextPreview.copy(entries = emptyList())
             viewModel.loadTranscript("episode-uuid")
             assertEquals(TranscriptState.NoContent, awaitItem().transcriptState)
+        }
+    }
+
+    @Test
+    fun `requesting an episode without a transcript exposes the requested uuid`() = runTest {
+        transcriptManager.isAvailable.value = false
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            var state = awaitItem()
+            while (state.transcriptState !is TranscriptState.NoContent) {
+                state = awaitItem()
+            }
+
+            assertNull(state.transcriptEpisodeUuid)
+            assertEquals("episode-uuid", viewModel.requestedEpisodeUuid.value)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -569,7 +592,85 @@ class TranscriptViewModelTest {
 
             val state = expectMostRecentItem()
             assertEquals(TranscriptState.NoContent, state.transcriptState)
-            assertTrue(state.isEpisodeDownloaded)
+            assertTrue(state.canGenerateTranscript)
+        }
+    }
+
+    @Test
+    fun `an episode that is downloading allows generating a transcript`() = runTest {
+        transcriptManager.isAvailable.value = false
+        val downloading = PodcastEpisode(
+            uuid = "episode-uuid",
+            podcastUuid = "podcast-id",
+            publishedDate = Date(),
+            downloadStatus = EpisodeDownloadStatus.Downloading,
+        )
+        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(downloading)
+        whenever(episodeManager.findByUuidFlow("episode-uuid")).thenReturn(flowOf(downloading))
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+
+            assertTrue(expectMostRecentItem().canGenerateTranscript)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `episode downloaded while the transcript page is open updates canGenerateTranscript`() = runTest {
+        transcriptManager.isAvailable.value = false
+        val notDownloaded = PodcastEpisode(uuid = "episode-uuid", podcastUuid = "podcast-id", publishedDate = Date())
+        val downloadFlow = MutableStateFlow(notDownloaded)
+        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(notDownloaded)
+        whenever(episodeManager.findByUuidFlow("episode-uuid")).thenReturn(downloadFlow)
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+            val state = expectMostRecentItem()
+            assertEquals(TranscriptState.NoContent, state.transcriptState)
+            assertFalse(state.canGenerateTranscript)
+
+            downloadFlow.value = notDownloaded.copy(downloadStatus = EpisodeDownloadStatus.Downloaded)
+            runCurrent()
+            val downloadedState = expectMostRecentItem()
+            assertTrue(downloadedState.canGenerateTranscript)
+            assertEquals(TranscriptState.NoContent, downloadedState.transcriptState)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `loading another episode stops following the previous one`() = runTest {
+        transcriptManager.isAvailable.value = false
+        val firstEpisode = PodcastEpisode(uuid = "episode-uuid-1", podcastUuid = "podcast-id", publishedDate = Date())
+        val firstFlow = MutableStateFlow(firstEpisode)
+        whenever(episodeManager.findByUuid("episode-uuid-1")).thenReturn(firstEpisode)
+        whenever(episodeManager.findByUuidFlow("episode-uuid-1")).thenReturn(firstFlow)
+        whenever(episodeManager.findByUuid("episode-uuid-2")).thenReturn(
+            PodcastEpisode(uuid = "episode-uuid-2", podcastUuid = "podcast-id", publishedDate = Date()),
+        )
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid-1")
+            runCurrent()
+            assertFalse(viewModel.uiState.value.canGenerateTranscript)
+
+            viewModel.loadTranscript("episode-uuid-2")
+            runCurrent()
+            assertFalse(viewModel.uiState.value.canGenerateTranscript)
+
+            firstFlow.value = firstEpisode.copy(downloadStatus = EpisodeDownloadStatus.Downloaded)
+            runCurrent()
+            assertFalse(viewModel.uiState.value.canGenerateTranscript)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -721,6 +822,10 @@ private class TestTranscriptionManager : TranscriptionManager {
         enqueued.add(episodeUuid)
     }
 
+    override fun onEpisodeDownloaded(episodeUuid: String) = Unit
+
+    override fun updateAutomaticConstraints() = Unit
+
     override fun observeStatus(episodeUuid: String) = statusFlow
 
     override fun cancelTranscription(episodeUuid: String) {
@@ -730,4 +835,10 @@ private class TestTranscriptionManager : TranscriptionManager {
     override fun observeJobs(): Flow<List<TranscriptionJob>> = emptyFlow()
 
     override fun dismissJob(jobId: UUID) = Unit
+
+    override fun downloadModel() = Unit
+
+    override fun cancelModelDownload() = Unit
+
+    override fun observeModelDownload(): Flow<ModelDownloadState> = emptyFlow()
 }

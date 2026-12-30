@@ -39,6 +39,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 import au.com.shiftyjelly.pocketcasts.ui.R as UR
 
@@ -206,6 +207,19 @@ class MultiSelectEpisodesHelperTest {
     }
 
     @Test
+    fun `transcribing also enqueues the episodes that are downloading`() {
+        val downloading = PodcastEpisode(uuid = "downloading", publishedDate = Date(), downloadStatus = EpisodeDownloadStatus.Downloading)
+        val notDownloaded = PodcastEpisode(uuid = "not-downloaded", publishedDate = Date())
+        select(listOf(downloading, notDownloaded))
+
+        helper.onMenuItemSelected(UR.id.menu_transcribe, resources, activity)
+        awaitMultiSelectClosed()
+
+        verify(transcriptionManager).enqueueTranscription(downloading.uuid)
+        verify(transcriptionManager, never()).enqueueTranscription(notDownloaded.uuid)
+    }
+
+    @Test
     fun `transcribing without a downloaded episode enqueues nothing`() {
         selectPodcastEpisodes(2)
 
@@ -213,6 +227,18 @@ class MultiSelectEpisodesHelperTest {
         awaitMultiSelectClosed()
 
         verify(transcriptionManager, never()).enqueueTranscription(any())
+    }
+
+    @Test
+    fun `transcribing only local files enqueues nothing and shows the podcast episodes only message`() {
+        selectUserEpisodes(2)
+        helper.context = activity
+
+        helper.onMenuItemSelected(UR.id.menu_transcribe, resources, activity)
+        awaitMultiSelectClosed()
+
+        verify(transcriptionManager, never()).enqueueTranscription(any())
+        assertEquals(resources.getString(LR.string.transcription_podcast_episodes_only), ShadowToast.getTextOfLatestToast())
     }
 
     @Test

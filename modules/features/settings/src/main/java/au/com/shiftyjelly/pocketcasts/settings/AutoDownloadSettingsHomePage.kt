@@ -37,7 +37,6 @@ internal fun AutoDownloadSettingsHomePage(
     onChangeOnUnmeteredDownload: (Boolean) -> Unit,
     onChangeOnlyWhenChargingDownload: (Boolean) -> Unit,
     onChangeOnlyWhenEnoughStorageDownload: (Boolean) -> Unit,
-    onChangeAutoTranscribeDownloads: (Boolean) -> Unit,
     onStopAllDownloads: () -> Unit,
     onClearDownloadErrors: () -> Unit,
     modifier: Modifier = Modifier,
@@ -182,22 +181,6 @@ internal fun AutoDownloadSettingsHomePage(
             )
         }
         SettingSection(
-            heading = stringResource(LR.string.settings_transcription),
-        ) {
-            SettingRow(
-                primaryText = stringResource(LR.string.settings_auto_transcribe_downloads),
-                secondaryText = stringResource(LR.string.settings_auto_transcribe_downloads_description),
-                toggle = SettingRowToggle.Switch(
-                    checked = uiState.isAutoTranscribeEnabled,
-                ),
-                modifier = Modifier.toggleable(
-                    value = uiState.isAutoTranscribeEnabled,
-                    role = Role.Switch,
-                    onValueChange = onChangeAutoTranscribeDownloads,
-                ),
-            )
-        }
-        SettingSection(
             heading = stringResource(LR.string.downloads),
         ) {
             SettingRow(
@@ -233,7 +216,6 @@ private fun AutoDownloadSettingsHomePagePreview(
                 isOnUnmeteredDownloadEnabled = true,
                 isOnlyWhenChargingDownloadEnabled = true,
                 isOnlyWhenEnoughStorageDownloadEnabled = true,
-                isAutoTranscribeEnabled = true,
                 podcasts = emptyList(),
                 playlists = emptyList(),
             ),
@@ -246,7 +228,6 @@ private fun AutoDownloadSettingsHomePagePreview(
             onChangeOnUnmeteredDownload = {},
             onChangeOnlyWhenChargingDownload = {},
             onChangeOnlyWhenEnoughStorageDownload = {},
-            onChangeAutoTranscribeDownloads = {},
             onStopAllDownloads = {},
             onClearDownloadErrors = {},
         )

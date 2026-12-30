@@ -492,17 +492,7 @@ class UserEpisodeManagerImpl @Inject constructor(
     override suspend fun deletePlayedEpisodeIfReq(episode: UserEpisode, playbackManager: PlaybackManager) {
         if (settings.deleteLocalFileAfterPlaying.value) {
             downloadQueue.cancel(episode.uuid, SourceView.PLAYER).join()
-
-            if (episode.serverStatus == UserEpisodeServerStatus.LOCAL) {
-                userEpisodeDao.delete(episode)
-            }
-        }
-
-        if (settings.deleteCloudFileAfterPlaying.value && episode.serverStatus == UserEpisodeServerStatus.UPLOADED) {
-            removeFromCloud(episode)
-            if (!episode.isDownloaded) {
-                delete(episode, playbackManager)
-            }
+            userEpisodeDao.delete(episode)
         }
     }
 

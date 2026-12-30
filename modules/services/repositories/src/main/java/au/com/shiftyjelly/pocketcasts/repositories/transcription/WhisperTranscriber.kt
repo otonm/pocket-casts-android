@@ -42,6 +42,8 @@ class WhisperTranscriber @Inject constructor(
      * @param language whisper language code such as "en", or null to auto-detect.
      * @param onProgress receives the native transcription percentage (0-100), or
      * -1 before the first progress callback; polled while the native call runs.
+     * @param onPreparing receives the audio extraction percentage (0-100); called
+     * with 0 right after the mutex is acquired, before whisper.cpp starts.
      * @throws IOException when the model fails to load, decoding fails, or
      * whisper.cpp returns no segments.
      */
@@ -49,7 +51,9 @@ class WhisperTranscriber @Inject constructor(
         episodeAudio: File,
         language: String? = null,
         onProgress: suspend (Int) -> Unit = {},
+        onPreparing: suspend (Int) -> Unit = {},
     ): TranscriptionResult = mutex.withLock {
+        onPreparing(0)
         withContext(Dispatchers.IO) {
             WhisperNative.load()
             val modelFile = modelManager.ensureModel()
@@ -57,7 +61,7 @@ class WhisperTranscriber @Inject constructor(
             val wavFile = File.createTempFile("episode-", ".wav", tempDir)
             try {
                 val handle = ensureModelLoaded(modelFile)
-                audioPcmExtractor.extractToWav(episodeAudio, wavFile)
+                audioPcmExtractor.extractToWav(episodeAudio, wavFile, onPreparing)
                 coroutineContext.ensureActive()
                 val result = runNativeTranscribe(handle, wavFile.absolutePath, language, onProgress)
                 if (result.isEmpty()) {

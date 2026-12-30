@@ -104,7 +104,7 @@ class MultiSelectTopBarTest {
         val titles = List(list.adapter.count) { list.adapter.getView(it, null, list).findTitle() }
         list.performItemClick(list.adapter.getView(2, null, list), 2, 0)
 
-        assertEquals(listOf("Move to top", "Move to bottom", "Select all", "Select none", "Add to playlist"), titles)
+        assertEquals(listOf("Move to top", "Move to bottom", "Select all", "Select none", "Add to playlist", "Transcribe"), titles)
         assertEquals(listOf("item ${R.id.menu_select_all}"), calls)
     }
 

@@ -81,7 +81,6 @@ class AutoDownloadSettingsFragment :
                     onChangeOnUnmeteredDownload = viewModel::changeOnUnmeteredDownload,
                     onChangeOnlyWhenChargingDownload = viewModel::changeOnlyWhenChargingDownload,
                     onChangeOnlyWhenEnoughStorageDownload = viewModel::changeOnlyWhenEnoughStorage,
-                    onChangeAutoTranscribeDownloads = viewModel::changeAutoTranscribeDownloads,
                     onChangePodcast = viewModel::changePodcastAutoDownload,
                     onChangeAllPodcasts = viewModel::changeAllPodcastsAutoDownload,
                     onChangePlaylist = viewModel::changePlaylistAutoDownload,

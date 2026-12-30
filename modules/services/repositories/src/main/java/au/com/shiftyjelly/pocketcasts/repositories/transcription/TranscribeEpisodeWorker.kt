@@ -14,7 +14,9 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -64,9 +66,27 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         val episodeUuid = inputData.getString(INPUT_EPISODE_UUID) ?: return Result.failure()
         // Drop the result notification of a previous failed attempt so it doesn't linger.
         context.getSystemService<NotificationManager>()?.cancel(episodeUuid, NOTIFICATION_ID)
-        setForeground(buildForegroundInfo(LR.string.notification_transcription_preparing))
+        val result = try {
+            transcribeEpisode(episodeUuid)
+        } finally {
+            // Nothing else removes the ongoing progress notification when the job ends,
+            // on success, failure, retry and cancellation alike.
+            context.getSystemService<NotificationManager>()?.cancel(NOTIFICATION_ID)
+        }
+        return result
+    }
+
+    private suspend fun transcribeEpisode(episodeUuid: String): Result {
+        // When the app is in the background Android 12+ refuses the foreground service;
+        // the job then continues without it instead of failing.
+        setForegroundSafely { setForeground(buildForegroundInfo(LR.string.notification_transcription_preparing)) }
 
         val episode = episodeManager.findByUuid(episodeUuid) ?: return Result.failure()
+
+        // Automatic jobs never download the model; manual jobs fetch it below via ensureModel.
+        automaticModelFailure(automatic = inputData.getBoolean(INPUT_AUTOMATIC, false), modelManager = modelManager)?.let {
+            return it
+        }
 
         // Devices without a packaged native ABI can't transcribe; fail permanently.
         try {
@@ -85,29 +105,50 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         }
 
         return try {
-            updateProgress(phase = PHASE_MODEL_DOWNLOAD, progressPercent = 0)
             modelManager.ensureModel { percent ->
                 updateProgress(phase = PHASE_MODEL_DOWNLOAD, progressPercent = percent)
             }
             currentCoroutineContext().ensureActive()
-            updateProgress(phase = PHASE_TRANSCRIBING, progressPercent = -1)
-            // Start the ETA clock at the first progress callback: transcribe() may block
-            // waiting for another job's native context or extracting audio, which must not
-            // count toward the estimate.
+            // Only setProgress while waiting: another job owns the shared notification
+            // until this one gets the transcriber's mutex.
+            setProgress(workDataOf(KEY_PHASE to PHASE_WAITING, KEY_PROGRESS to -1, KEY_REMAINING_MS to -1L))
+            var preparingStartedAt = 0L
+            // Start the ETA clock at the first percent from whisper.cpp: transcribe()
+            // reports -1 until the native call runs, which must not count toward the estimate.
             var transcribeStartedAt = 0L
-            val result = transcriber.transcribe(audioFile) { percent ->
-                val now = System.currentTimeMillis()
-                if (transcribeStartedAt == 0L) {
-                    transcribeStartedAt = now
-                }
-                updateProgress(
-                    phase = PHASE_TRANSCRIBING,
-                    progressPercent = percent,
-                    remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent),
-                )
-            }
+            val result = transcriber.transcribe(
+                episodeAudio = audioFile,
+                onProgress = { percent ->
+                    // -1 until the native call runs; keep showing "Preparing audio" until then.
+                    if (percent >= 0) {
+                        val now = System.currentTimeMillis()
+                        if (transcribeStartedAt == 0L) {
+                            transcribeStartedAt = now
+                        }
+                        updateProgress(
+                            phase = PHASE_TRANSCRIBING,
+                            progressPercent = percent,
+                            remainingMs = estimateRemainingMs(now - transcribeStartedAt, percent),
+                        )
+                    }
+                },
+                onPreparing = { percent ->
+                    if (preparingStartedAt == 0L) {
+                        preparingStartedAt = System.currentTimeMillis()
+                    }
+                    updateProgress(phase = PHASE_PREPARING, progressPercent = percent)
+                },
+            )
             transcriptStore.saveTranscript(episode, result.segments, result.language)
-            LogBuffer.i(LogBuffer.TAG_BACKGROUND_TASKS, "Transcribed episode $episodeUuid (${result.segments.size} segments)")
+            val now = System.currentTimeMillis()
+            // The preparing time ends when the first transcription percent arrives.
+            val preparingSeconds = if (transcribeStartedAt > 0 && preparingStartedAt > 0) (transcribeStartedAt - preparingStartedAt) / 1000 else 0
+            val transcribeSeconds = if (transcribeStartedAt > 0) (now - transcribeStartedAt) / 1000 else 0
+            LogBuffer.i(
+                LogBuffer.TAG_BACKGROUND_TASKS,
+                "Transcribed episode $episodeUuid (${result.segments.size} segments, " +
+                    "preparing ${preparingSeconds}s, transcribing ${transcribeSeconds}s)",
+            )
             notifyResult(episode, context.getString(LR.string.notification_transcription_complete), episode.title)
             Result.success()
         } catch (error: CancellationException) {
@@ -136,6 +177,13 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
                 val percent = progressPercent.coerceAtLeast(0)
                 builder
                     .setContentText(context.getString(LR.string.notification_transcription_model_downloading, percent))
+                    .setProgress(100, percent, false)
+            }
+
+            PHASE_PREPARING -> {
+                val percent = progressPercent.coerceAtLeast(0)
+                builder
+                    .setContentText(context.getString(LR.string.transcription_job_preparing_percent, percent))
                     .setProgress(100, percent, false)
             }
 
@@ -209,17 +257,38 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
     companion object {
         internal const val WORKER_TAG = "TranscribeEpisodeTask"
         internal const val EPISODE_TAG_PREFIX = "$WORKER_TAG:Episode:"
+        internal const val AUTOMATIC_TAG = "$WORKER_TAG:Automatic"
+        internal const val WAITING_FOR_DOWNLOAD_TAG = "$WORKER_TAG:WaitingForDownload"
         const val INPUT_EPISODE_UUID = "episode_uuid"
+        internal const val INPUT_AUTOMATIC = "automatic"
         internal const val KEY_PHASE = "phase"
         internal const val KEY_PROGRESS = "progress"
         internal const val KEY_REMAINING_MS = "remaining_ms"
         internal const val KEY_ERROR = "error"
         internal const val PHASE_MODEL_DOWNLOAD = 0
         internal const val PHASE_TRANSCRIBING = 1
+        internal const val PHASE_WAITING = 2
+        internal const val PHASE_PREPARING = 3
+        internal const val ERROR_MODEL_NOT_READY = "Download the transcription model first"
         private val NOTIFICATION_ID = au.com.shiftyjelly.pocketcasts.preferences.Settings.NotificationId.TRANSCRIPTION.value
         private const val MAX_ATTEMPTS = 3
 
         fun episodeTag(episodeUuid: String) = "$EPISODE_TAG_PREFIX$episodeUuid"
+
+        /**
+         * Automatic transcription must never use the network, so an automatic job
+         * fails when the model is missing instead of downloading it. Returns null
+         * when the job can proceed.
+         */
+        internal suspend fun automaticModelFailure(
+            automatic: Boolean,
+            modelManager: WhisperModelManager,
+        ): ListenableWorker.Result? {
+            if (!automatic || modelManager.modelState() == ModelModelState.READY) {
+                return null
+            }
+            return ListenableWorker.Result.failure(workDataOf(KEY_ERROR to ERROR_MODEL_NOT_READY))
+        }
 
         /**
          * Linear ETA from elapsed time and completed percentage; null when the
@@ -232,20 +301,37 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
             return elapsedMs * (100 - progressPercent) / progressPercent
         }
 
-        fun enqueue(context: Context, episodeUuid: String, constraints: Constraints = Constraints.NONE) {
+        fun enqueue(
+            context: Context,
+            episodeUuid: String,
+            constraints: Constraints = Constraints.NONE,
+            automatic: Boolean = false,
+            waitForDownload: Boolean = false,
+            policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP,
+        ): Operation {
             val data = Data.Builder()
                 .putString(INPUT_EPISODE_UUID, episodeUuid)
+                .putBoolean(INPUT_AUTOMATIC, automatic)
                 .build()
-            val request = OneTimeWorkRequestBuilder<TranscribeEpisodeWorker>()
+            val builder = OneTimeWorkRequestBuilder<TranscribeEpisodeWorker>()
                 .setInputData(data)
                 .addTag(episodeUuid)
                 .addTag(WORKER_TAG)
                 .addTag(episodeTag(episodeUuid))
+            if (automatic) {
+                builder.addTag(AUTOMATIC_TAG)
+            }
+            if (waitForDownload) {
+                builder.addTag(WAITING_FOR_DOWNLOAD_TAG)
+                // A year keeps the job alive until the download completes; onEpisodeDownloaded replaces it without the delay.
+                builder.setInitialDelay(365, TimeUnit.DAYS)
+            }
+            val request = builder
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(episodeTag(episodeUuid), ExistingWorkPolicy.KEEP, request)
+            return WorkManager.getInstance(context)
+                .enqueueUniqueWork(episodeTag(episodeUuid), policy, request)
         }
     }
 }

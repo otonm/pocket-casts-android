@@ -1,0 +1,34 @@
+package au.com.shiftyjelly.pocketcasts.profile.cloud
+
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.asLiveData
+import au.com.shiftyjelly.pocketcasts.models.entity.UserEpisode
+import au.com.shiftyjelly.pocketcasts.preferences.Settings
+import au.com.shiftyjelly.pocketcasts.repositories.file.CloudFilesManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.map
+
+@HiltViewModel
+class CloudFilesViewModel @Inject constructor(
+    private val settings: Settings,
+    cloudFilesManager: CloudFilesManager,
+) : ViewModel() {
+
+    data class UiState(
+        val userEpisodes: List<UserEpisode> = emptyList(),
+    )
+
+    val uiState: LiveData<UiState> = cloudFilesManager.sortedCloudFiles
+        .map(::UiState)
+        .asLiveData()
+
+    fun changeSort(sortOrder: Settings.CloudSortOrder) {
+        settings.cloudSortOrder.set(sortOrder, updateModifiedAt = true)
+    }
+
+    fun getSortOrder(): Settings.CloudSortOrder {
+        return settings.cloudSortOrder.value
+    }
+}

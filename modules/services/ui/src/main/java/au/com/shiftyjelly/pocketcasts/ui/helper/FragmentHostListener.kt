@@ -28,6 +28,7 @@ interface FragmentHostListener {
 
     /** Feature modules cannot depend on each other, so this is how they reach the Discover network page. */
     fun openNetworkPage(listId: String, title: String? = null, sourceView: SourceView? = null)
+    fun openCloudFiles()
     fun snackBarView(): View
     fun setFullScreenDarkOverlayViewVisibility(visible: Boolean)
     fun updateStatusBar()

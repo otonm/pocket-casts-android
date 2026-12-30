@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,16 +52,11 @@ fun ShelfItemRow(
     item: ShelfItem,
     modifier: Modifier = Modifier,
     isEditable: Boolean = true,
-    isTranscriptAvailable: Boolean = false,
     isVideoEnabled: Boolean = true,
     @StringRes badgeTextId: Int? = null,
-    onClick: ((ShelfItem, Boolean) -> Unit)? = null,
+    onClick: ((ShelfItem) -> Unit)? = null,
 ) {
     val subtitleResId = item.subtitleId(episode)
-    val isEnabled = when (item) {
-        ShelfItem.Transcript -> isTranscriptAvailable
-        else -> true
-    }
     val showVideoToggleLabel = item == ShelfItem.StreamSelector && !isEditable
     val titleResId = if (showVideoToggleLabel) {
         if (isVideoEnabled) LR.string.player_action_hide_video else LR.string.player_action_show_video
@@ -88,8 +82,7 @@ fun ShelfItemRow(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
-                .alpha(if (isEnabled || isEditable) 1f else 0.4f)
-                .clickable { onClick?.invoke(item, isEnabled) },
+                .clickable { onClick?.invoke(item) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -167,7 +160,7 @@ private fun ShelfItemWithoutSubtitlePreview(
                 publishedDate = Date(),
             ),
             item = ShelfItem.Star,
-            onClick = { _, _ -> },
+            onClick = { _ -> },
         )
     }
 }
@@ -187,7 +180,7 @@ private fun ShelfItemWithBadgePreview(
             item = ShelfItem.Bookmark,
             isEditable = false,
             badgeTextId = LR.string.bookmark_new_badge,
-            onClick = { _, _ -> },
+            onClick = { _ -> },
         )
     }
 }
@@ -205,7 +198,7 @@ private fun ShelfItemWithSubtitlePreview(
                 publishedDate = Date(),
             ),
             item = ShelfItem.Star,
-            onClick = { _, _ -> },
+            onClick = { _ -> },
         )
     }
 }

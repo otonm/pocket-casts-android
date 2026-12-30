@@ -327,13 +327,14 @@ class MultiSelectEpisodesHelper @Inject constructor(
             return
         }
 
-        val list = selectedSet.filterIsInstance<PodcastEpisode>().filter { it.isDownloaded }
+        val podcastEpisodes = selectedSet.filterIsInstance<PodcastEpisode>()
+        val list = podcastEpisodes.filter { it.isDownloaded || it.isDownloadCancellable }
         list.forEach { transcriptionManager.enqueueTranscription(it.uuid) }
         launch(Dispatchers.Main) {
-            val snackText = if (list.isEmpty()) {
-                resources.getString(LR.string.transcription_download_first)
-            } else {
-                resources.getStringPlural(list.size, LR.string.transcription_queued_singular, LR.string.transcription_queued_plural)
+            val snackText = when {
+                podcastEpisodes.isEmpty() -> resources.getString(LR.string.transcription_podcast_episodes_only)
+                list.isEmpty() -> resources.getString(LR.string.transcription_download_first)
+                else -> resources.getStringPlural(list.size, LR.string.transcription_queued_singular, LR.string.transcription_queued_plural)
             }
             showSnackBar(snackText)
             closeMultiSelect()
@@ -449,17 +450,11 @@ class MultiSelectEpisodesHelper @Inject constructor(
         val episodes = selectedSet.filterIsInstance<UserEpisode>()
         if (episodes.isEmpty()) return
 
-        val onServer = episodes.count { it.isUploaded }
-        val onDevice = episodes.count { it.isDownloaded }
-
-        val deleteState = CloudDeleteHelper.getDeleteState(isDownloaded = onDevice > 0, isBoth = onServer > 0 && onDevice > 0)
+        val deleteState = CloudDeleteHelper.getDeleteState(episodes.first())
         val deleteFunction: (List<UserEpisode>, DeleteState) -> Unit = { episodesToDelete, state ->
             episodesToDelete.forEach {
                 CloudDeleteHelper.deleteEpisode(
                     episode = it,
-                    deleteState = state,
-                    sourceView = source,
-                    downloadQueue = downloadQueue,
                     playbackManager = playbackManager,
                     userEpisodeManager = userEpisodeManager,
                     applicationScope = applicationScope,

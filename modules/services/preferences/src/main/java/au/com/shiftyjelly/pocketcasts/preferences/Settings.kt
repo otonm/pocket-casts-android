@@ -161,6 +161,7 @@ interface Settings {
         RE_ENGAGEMENT(21483660),
         FEATURES_AND_TIPS(21483662),
         TRANSCRIPTION(21483663),
+        TRANSCRIPTION_MODEL(21483664),
     }
 
     enum class UpNextAction(
@@ -395,6 +396,7 @@ interface Settings {
     val autoDownloadUpNext: ReadWriteSetting<Boolean>
     val autoDownloadOnFollowPodcast: UserSetting<Boolean>
     val autoTranscribeDownloads: UserSetting<Boolean>
+    val autoTranscribeOnlyWhenCharging: UserSetting<Boolean>
     val autoDownloadNewEpisodes: ReadWriteSetting<Int>
 
     val artworkConfiguration: UserSetting<ArtworkConfiguration>

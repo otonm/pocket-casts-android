@@ -11,3 +11,7 @@ android {
         consumerProguardFiles("proguard-rules.pro")
     }
 }
+
+dependencies {
+    testImplementation(libs.junit)
+}
