@@ -24,6 +24,10 @@ import kotlinx.coroutines.withContext
  * End-to-end transcription: episode audio file → 16 kHz WAV → whisper.cpp →
  * timestamped [TranscriptSegment]s.
  *
+ * The episode is transcribed in pieces of [PIECE_DURATION_MS]; after every
+ * piece the progress goes to [PartialTranscriptStore], so an interrupted run
+ * continues where it stopped.
+ *
  * The model context is kept alive across episodes (loading costs seconds and
  * RAM). WorkManager may run several transcription workers in parallel, and
  * whisper_full is not safe to run twice at once on one context, so a mutex
@@ -33,23 +37,25 @@ import kotlinx.coroutines.withContext
 class WhisperTranscriber @Inject constructor(
     private val modelManager: WhisperModelManager,
     private val audioPcmExtractor: AudioPcmExtractor,
+    private val partialTranscriptStore: PartialTranscriptStore,
     @ApplicationContext private val context: Context,
 ) {
     private val mutex = Mutex()
     private var modelHandle = 0L
 
     /**
-     * @param language whisper language code such as "en", or null to auto-detect.
-     * @param onProgress receives the native transcription percentage (0-100), or
-     * -1 before the first progress callback; polled while the native call runs.
-     * @param onPreparing receives the audio extraction percentage (0-100); called
-     * with 0 right after the mutex is acquired, before whisper.cpp starts.
+     * @param onProgress receives the progress over the whole episode (0-100),
+     * never decreasing; polled while the native calls run.
+     * @param onPreparing receives the audio extraction progress (0-100) of the
+     * first piece; called with 0 right after the mutex is acquired, before
+     * whisper.cpp starts.
+     * @throws NoSpeechFoundException when no piece produced any segments.
      * @throws IOException when the model fails to load, decoding fails, or
-     * whisper.cpp returns no segments.
+     * whisper.cpp fails.
      */
     suspend fun transcribe(
+        episodeUuid: String,
         episodeAudio: File,
-        language: String? = null,
         onProgress: suspend (Int) -> Unit = {},
         onPreparing: suspend (Int) -> Unit = {},
     ): TranscriptionResult = mutex.withLock {
@@ -58,17 +64,52 @@ class WhisperTranscriber @Inject constructor(
             WhisperNative.load()
             val modelFile = modelManager.ensureModel()
             val tempDir = File(context.cacheDir, "whisper-transcription").apply { mkdirs() }
+            // Drop WAV files a killed run left behind before its finally block ran.
+            tempDir.listFiles { file -> file.name.startsWith("episode-") && file.name.endsWith(".wav") }
+                ?.forEach { it.delete() }
             val wavFile = File.createTempFile("episode-", ".wav", tempDir)
             try {
                 val handle = ensureModelLoaded(modelFile)
-                audioPcmExtractor.extractToWav(episodeAudio, wavFile, onPreparing)
-                coroutineContext.ensureActive()
-                val result = runNativeTranscribe(handle, wavFile.absolutePath, language, onProgress)
-                if (result.isEmpty()) {
-                    throw IOException("Whisper transcription failed for ${episodeAudio.name}")
+                var durationMs: Long? = null
+                var lastOverallPercent = -1
+                var isFirstPiece = true
+                val result = transcribePieces(
+                    saved = partialTranscriptStore.load(episodeUuid, episodeAudio),
+                    extract = { startMs ->
+                        val preparing = isFirstPiece
+                        isFirstPiece = false
+                        audioPcmExtractor
+                            .extractToWav(
+                                episodeAudio,
+                                wavFile,
+                                startMs = startMs,
+                                maxDurationMs = PIECE_DURATION_MS,
+                                onProgress = { percent -> if (preparing) onPreparing(percent) },
+                            )
+                            .also { durationMs = it.durationMs }
+                    },
+                    transcribe = { audio, language ->
+                        coroutineContext.ensureActive()
+                        val nativeResult = runNativeTranscribe(handle, wavFile.absolutePath, language) { piecePercent ->
+                            if (piecePercent >= 0) {
+                                val overall = overallPercent(audio.startMs, audio.endMs, piecePercent, durationMs)
+                                if (overall > lastOverallPercent) {
+                                    lastOverallPercent = overall
+                                    onProgress(overall)
+                                }
+                            }
+                        } ?: throw IOException("Whisper transcription failed for ${episodeAudio.name}")
+                        TranscriptionResult(
+                            segments = parseSegments(nativeResult.toString(Charsets.UTF_8)),
+                            language = WhisperNative.nativeGetDetectedLanguage(handle).takeIf { it.isNotEmpty() },
+                        )
+                    },
+                    save = { partial -> partialTranscriptStore.save(episodeUuid, episodeAudio, partial) },
+                )
+                if (result.segments.isEmpty()) {
+                    throw NoSpeechFoundException()
                 }
-                val detectedLanguage = WhisperNative.nativeGetDetectedLanguage(handle).takeIf { it.isNotEmpty() }
-                TranscriptionResult(segments = parseSegments(result), language = detectedLanguage)
+                result
             } finally {
                 wavFile.delete()
             }
@@ -83,8 +124,8 @@ class WhisperTranscriber @Inject constructor(
         wavPath: String,
         language: String?,
         onProgress: suspend (Int) -> Unit,
-    ): String {
-        val future = CompletableFuture<ByteArray>()
+    ): ByteArray? {
+        val future = CompletableFuture<ByteArray?>()
         thread(isDaemon = true) {
             try {
                 future.complete(WhisperNative.nativeTranscribe(handle, wavPath, language))
@@ -97,7 +138,7 @@ class WhisperTranscriber @Inject constructor(
                 onProgress(WhisperNative.nativeGetTranscribeProgress(handle))
                 delay(PROGRESS_POLL_INTERVAL_MS)
             }
-            return future.get().toString(Charsets.UTF_8)
+            return future.get()
         } catch (error: ExecutionException) {
             // Unwrap so IOException-based retry logic in the worker sees the real failure.
             throw error.cause ?: error
@@ -127,6 +168,20 @@ class WhisperTranscriber @Inject constructor(
 
     companion object {
         private const val PROGRESS_POLL_INTERVAL_MS = 500L
+        internal const val PIECE_DURATION_MS = 5 * 60 * 1000L
+
+        /**
+         * Progress over the whole episode from a piece's progress: the piece's
+         * share of the duration plus its own percent, clamped to 0..100, or 0
+         * when the duration is unknown.
+         */
+        internal fun overallPercent(pieceStartMs: Long, pieceEndMs: Long, piecePercent: Int, durationMs: Long?): Int {
+            if (durationMs == null || durationMs <= 0L) {
+                return 0
+            }
+            val positionMs = pieceStartMs + (pieceEndMs - pieceStartMs) * piecePercent / 100
+            return (positionMs * 100 / durationMs).toInt().coerceIn(0, 100)
+        }
 
         internal fun parseSegments(result: String): List<TranscriptSegment> = result.lineSequence()
             .filter { it.isNotBlank() }
@@ -147,3 +202,9 @@ data class TranscriptionResult(
     val segments: List<TranscriptSegment>,
     val language: String?,
 )
+
+/**
+ * Thrown when no piece produced any segments. A permanent failure, so the
+ * worker fails at once instead of retrying.
+ */
+class NoSpeechFoundException : Exception("No speech found")

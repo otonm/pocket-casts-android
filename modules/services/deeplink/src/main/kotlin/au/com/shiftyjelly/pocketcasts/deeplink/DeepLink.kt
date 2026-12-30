@@ -303,6 +303,13 @@ data object ThemesDeepLink : IntentableDeepLink {
         .setData(Uri.parse("pktc://settings/themes"))
 }
 
+data object TranscriptionSettingsDeepLink : IntentableDeepLink {
+    private val uri = Uri.parse("pktc://settings/transcription")
+
+    override fun toIntent(context: Context): Intent = Intent(ACTION_VIEW, uri)
+        .setPackage(context.packageName)
+}
+
 data object SmartFoldersDeepLink : IntentableDeepLink {
     override fun toIntent(context: Context) = Intent(ACTION_VIEW)
         .setData(Uri.parse("pktc://features/suggestedFolders"))

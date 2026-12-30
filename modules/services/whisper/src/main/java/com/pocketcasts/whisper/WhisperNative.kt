@@ -83,10 +83,10 @@ object WhisperNative {
      * supplementary-plane characters that NewStringUTF's modified UTF-8 cannot carry.
      *
      * @param language whisper language code such as "en" or "fr", or null to auto-detect.
-     * @return newline-delimited TSV rows of `startMs<TAB>endMs<TAB>text`, or an empty
-     * array if transcription failed or was cancelled.
+     * @return newline-delimited TSV rows of `startMs<TAB>endMs<TAB>text`; null when
+     * transcription failed or was cancelled, an empty array when no speech was found.
      */
-    external fun nativeTranscribe(handle: Long, wavPath: String, language: String?): ByteArray
+    external fun nativeTranscribe(handle: Long, wavPath: String, language: String?): ByteArray?
 
     /**
      * Progress (0-100) of the in-flight [nativeTranscribe] call behind [handle],
@@ -98,7 +98,7 @@ object WhisperNative {
     /**
      * Requests cancellation of the in-flight [nativeTranscribe] call behind
      * [handle]. whisper.cpp aborts the computation at the next encoder step and
-     * the call returns an empty array. Thread-safe.
+     * the call returns null. Thread-safe.
      */
     external fun nativeRequestCancelTranscribe(handle: Long)
 

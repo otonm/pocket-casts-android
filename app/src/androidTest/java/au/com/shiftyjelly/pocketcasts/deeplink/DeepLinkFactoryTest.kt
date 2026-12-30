@@ -1116,6 +1116,17 @@ class DeepLinkFactoryTest {
     }
 
     @Test
+    fun transcriptionSettings() {
+        val intent = Intent()
+            .setAction(ACTION_VIEW)
+            .setData(Uri.parse("pktc://settings/transcription"))
+
+        val deepLink = factory.create(intent)
+
+        assertEquals(TranscriptionSettingsDeepLink, deepLink)
+    }
+
+    @Test
     fun smartFolders() {
         val intent = Intent()
             .setAction(ACTION_VIEW)
