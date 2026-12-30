@@ -1,5 +1,8 @@
 package au.com.shiftyjelly.pocketcasts.settings
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -8,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelDownloadState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelModelState
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.TranscriptionSettingsViewModel.UiState
 import au.com.shiftyjelly.pocketcasts.ui.theme.Theme
@@ -25,6 +29,7 @@ class TranscriptionSettingsPageTest {
 
     private val autoTranscribeChanges = mutableListOf<Boolean>()
     private val chargingChanges = mutableListOf<Boolean>()
+    private var cancelModelDownloadClicks = 0
 
     @Test
     fun `shows the automatic transcription switches`() {
@@ -82,10 +87,97 @@ class TranscriptionSettingsPageTest {
         assertEquals(listOf(true), chargingChanges)
     }
 
+    @Test
+    fun `the download button shows while the model is missing and no download runs`() {
+        setContent(modelState = ModelModelState.NOT_DOWNLOADED)
+
+        composeTestRule.onNodeWithText("Download").assertExists()
+        composeTestRule.onNodeWithText("Cancel").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a waiting download shows the waiting text and a cancel button instead of download`() {
+        setContent(
+            modelState = ModelModelState.NOT_DOWNLOADED,
+            downloadState = ModelDownloadState.WaitingForNetwork,
+        )
+
+        composeTestRule.onNodeWithText("Waiting for a connection").assertExists()
+        composeTestRule.onNodeWithText("Cancel").assertExists()
+        composeTestRule.onNodeWithText("Download").assertDoesNotExist()
+    }
+
+    @Test
+    fun `tapping cancel on a waiting download passes the click`() {
+        setContent(
+            modelState = ModelModelState.NOT_DOWNLOADED,
+            downloadState = ModelDownloadState.WaitingForNetwork,
+        )
+
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(1, cancelModelDownloadClicks)
+    }
+
+    @Test
+    fun `a cancellable download shows the percentage, a determinate progress bar and cancel`() {
+        setContent(
+            modelState = ModelModelState.NOT_DOWNLOADED,
+            downloadState = ModelDownloadState.Downloading(percent = 42, isCancellable = true),
+        )
+
+        composeTestRule.onNodeWithText("Downloading transcription model… 42%").assertExists()
+        composeTestRule.onNode(isDeterminateProgressBar()).assertExists()
+        composeTestRule.onNodeWithText("Cancel").assertExists()
+        composeTestRule.onNodeWithText("Download").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a download started by a transcription job shows no cancel button`() {
+        setContent(
+            modelState = ModelModelState.NOT_DOWNLOADED,
+            downloadState = ModelDownloadState.Downloading(percent = 42, isCancellable = false),
+        )
+
+        composeTestRule.onNodeWithText("Downloading transcription model… 42%").assertExists()
+        composeTestRule.onNode(isDeterminateProgressBar()).assertExists()
+        composeTestRule.onNodeWithText("Cancel").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Download").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a failed download shows its message and the download button to try again`() {
+        setContent(
+            modelState = ModelModelState.NOT_DOWNLOADED,
+            downloadState = ModelDownloadState.Failed("boom"),
+        )
+
+        composeTestRule.onNodeWithText("boom").assertExists()
+        composeTestRule.onNodeWithText("Download").assertExists()
+        composeTestRule.onNodeWithText("Cancel").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a stale failed download is not shown once the model is ready`() {
+        setContent(
+            modelState = ModelModelState.READY,
+            downloadState = ModelDownloadState.Failed("boom"),
+        )
+
+        composeTestRule.onNodeWithText("boom").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Download").assertDoesNotExist()
+    }
+
+    private fun isDeterminateProgressBar() = SemanticsMatcher("has a determinate progress bar") {
+        val info = it.config.getOrElseNullable(SemanticsProperties.ProgressBarRangeInfo) { null }
+        info != null && info !== ProgressBarRangeInfo.Indeterminate
+    }
+
     private fun setContent(
         modelState: ModelModelState? = ModelModelState.NOT_DOWNLOADED,
         isAutoTranscribeEnabled: Boolean = false,
         isOnlyWhenChargingEnabled: Boolean = false,
+        downloadState: ModelDownloadState = ModelDownloadState.Idle,
     ) {
         composeTestRule.setContent {
             AppTheme(Theme.ThemeType.LIGHT) {
@@ -94,8 +186,10 @@ class TranscriptionSettingsPageTest {
                         modelState = modelState,
                         isAutoTranscribeEnabled = isAutoTranscribeEnabled,
                         isOnlyWhenChargingEnabled = isOnlyWhenChargingEnabled,
+                        modelDownloadState = downloadState,
                     ),
                     onDownloadModel = {},
+                    onCancelModelDownload = { cancelModelDownloadClicks++ },
                     onDeleteModel = {},
                     onAutoTranscribeChange = { autoTranscribeChanges += it },
                     onOnlyWhenChargingChange = { chargingChanges += it },

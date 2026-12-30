@@ -2559,6 +2559,9 @@
     <string name="notification_transcription_model_downloading">Downloading transcription model… %1$d%%</string>
     <string name="notification_transcription_in_progress">Transcribing audio</string>
     <string name="notification_transcription_complete">Transcription complete</string>
+    <string name="notification_model_download_title">Downloading transcription model</string>
+    <string name="notification_model_download_complete">Transcription model ready</string>
+    <string name="notification_model_download_failed">Model download failed</string>
     <string name="notification_channel_description_daily_reminders">Shows helpful suggestions to support your listening routine.</string>
     <string name="notification_channel_description_trending_and_recommendations">Shows trending podcasts and curated recommendations to help you discover new favorites</string>
     <string name="notification_channel_description_new_features_and_tips">Shows notifications about new features, updates, and handy tips to help you optimize your Pocket Casts experience</string>
@@ -3153,6 +3156,7 @@
     <string name="transcription_model_invalid">Invalid — re-download required</string>
     <string name="transcription_model_checking">Checking…</string>
     <string name="transcription_model_download_failed">Download failed. Check your connection and try again.</string>
+    <string name="transcription_model_waiting_network">Waiting for a connection</string>
     <string name="transcription_download_model">Download</string>
     <string name="transcription_delete_model">Delete</string>
     <string name="transcription_jobs_title">Transcriptions</string>

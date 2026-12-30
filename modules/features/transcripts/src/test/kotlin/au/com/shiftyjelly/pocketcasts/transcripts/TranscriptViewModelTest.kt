@@ -13,6 +13,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackState
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelDownloadState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJob
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionStatus
@@ -810,4 +811,10 @@ private class TestTranscriptionManager : TranscriptionManager {
     override fun observeJobs(): Flow<List<TranscriptionJob>> = emptyFlow()
 
     override fun dismissJob(jobId: UUID) = Unit
+
+    override fun downloadModel() = Unit
+
+    override fun cancelModelDownload() = Unit
+
+    override fun observeModelDownload(): Flow<ModelDownloadState> = emptyFlow()
 }

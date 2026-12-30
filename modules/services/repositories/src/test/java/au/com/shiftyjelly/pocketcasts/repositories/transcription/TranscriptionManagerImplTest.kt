@@ -6,6 +6,7 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
+import androidx.work.workDataOf
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -200,6 +201,75 @@ class TranscriptionManagerImplTest {
         assertEquals("episode-uuid", (update as AutomaticJobUpdate.Cancel).episodeUuid)
     }
 
+    @Test
+    fun `without the unique work and without progress the model download is idle`() {
+        assertEquals(ModelDownloadState.Idle, modelDownloadState(emptyList(), null))
+    }
+
+    @Test
+    fun `progress without the unique work downloads but cannot be cancelled`() {
+        assertEquals(ModelDownloadState.Downloading(percent = 42, isCancellable = false), modelDownloadState(emptyList(), 42))
+    }
+
+    @Test
+    fun `enqueued work waits for the network, also while a retry is pending`() {
+        assertEquals(
+            ModelDownloadState.WaitingForNetwork,
+            modelDownloadState(listOf(mockWorkInfo(state = WorkInfo.State.ENQUEUED)), null),
+        )
+        assertEquals(
+            ModelDownloadState.WaitingForNetwork,
+            modelDownloadState(listOf(mockWorkInfo(state = WorkInfo.State.ENQUEUED, runAttemptCount = 2)), null),
+        )
+        assertEquals(
+            ModelDownloadState.WaitingForNetwork,
+            modelDownloadState(listOf(mockWorkInfo(state = WorkInfo.State.BLOCKED)), null),
+        )
+    }
+
+    @Test
+    fun `a running download reports its percent and can be cancelled`() {
+        val info = mockWorkInfo(state = WorkInfo.State.RUNNING, progress = workDataOf(DownloadModelWorker.KEY_PROGRESS to 30))
+        assertEquals(ModelDownloadState.Downloading(percent = 30, isCancellable = true), modelDownloadState(listOf(info), null))
+    }
+
+    @Test
+    fun `a running download without a percent still downloads`() {
+        val info = mockWorkInfo(state = WorkInfo.State.RUNNING)
+        assertEquals(ModelDownloadState.Downloading(percent = null, isCancellable = true), modelDownloadState(listOf(info), null))
+    }
+
+    @Test
+    fun `failed model download carries its message`() {
+        val output = Data.Builder()
+            .putString(DownloadModelWorker.KEY_ERROR, "boom")
+            .build()
+        val info = mockWorkInfo(state = WorkInfo.State.FAILED, outputData = output)
+        assertEquals(ModelDownloadState.Failed("boom"), modelDownloadState(listOf(info), null))
+    }
+
+    @Test
+    fun `succeeded and cancelled model downloads are idle`() {
+        assertEquals(ModelDownloadState.Idle, modelDownloadState(listOf(mockWorkInfo(state = WorkInfo.State.SUCCEEDED)), null))
+        assertEquals(ModelDownloadState.Idle, modelDownloadState(listOf(mockWorkInfo(state = WorkInfo.State.CANCELLED)), null))
+    }
+
+    @Test
+    fun `progress on finished work means a transcription job is downloading the model`() {
+        // WorkManager keeps finished work for about a day; live progress there is the
+        // transcription job's download, not the finished work's.
+        val failed = mockWorkInfo(state = WorkInfo.State.FAILED, outputData = Data.Builder().putString(DownloadModelWorker.KEY_ERROR, "boom").build())
+        assertEquals(ModelDownloadState.Downloading(percent = 42, isCancellable = false), modelDownloadState(listOf(failed), 42))
+        assertEquals(
+            ModelDownloadState.Downloading(percent = 42, isCancellable = false),
+            modelDownloadState(listOf(mockWorkInfo(state = WorkInfo.State.SUCCEEDED)), 42),
+        )
+        assertEquals(
+            ModelDownloadState.Downloading(percent = 42, isCancellable = false),
+            modelDownloadState(listOf(mockWorkInfo(state = WorkInfo.State.CANCELLED)), 42),
+        )
+    }
+
     private companion object {
         val chargingConstraints = Constraints.Builder()
             .setRequiresCharging(true)
@@ -251,6 +321,7 @@ private fun mockWorkInfo(
     constraints: Constraints = Constraints.NONE,
     runAttemptCount: Int = 0,
     stopReason: Int = WorkInfo.STOP_REASON_NOT_STOPPED,
+    progress: Data = Data.EMPTY,
     outputData: Data = Data.EMPTY,
 ): WorkInfo = mock {
     on { id } doReturn UUID.randomUUID()
@@ -266,6 +337,6 @@ private fun mockWorkInfo(
     on { this.constraints } doReturn constraints
     on { this.runAttemptCount } doReturn runAttemptCount
     on { this.stopReason } doReturn stopReason
-    on { progress } doReturn Data.EMPTY
+    on { this.progress } doReturn progress
     on { this.outputData } doReturn outputData
 }

@@ -4,20 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelDownloadState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelModelState
-import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJob
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJobState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.WhisperModelManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import timber.log.Timber
 
 @HiltViewModel
 class TranscriptionSettingsViewModel @Inject constructor(
@@ -36,6 +34,7 @@ class TranscriptionSettingsViewModel @Inject constructor(
         _uiState.update { it.copy(modelSizeBytes = modelManager.modelSizeBytes) }
         refreshModelState()
         observeJobs()
+        observeModelDownload()
         viewModelScope.launch {
             settings.autoTranscribeDownloads.flow.collect { enabled ->
                 _uiState.update { it.copy(isAutoTranscribeEnabled = enabled) }
@@ -67,11 +66,8 @@ class TranscriptionSettingsViewModel @Inject constructor(
     }
 
     private fun observeJobs() {
-        var previousJobs: List<TranscriptionJob> = emptyList()
         viewModelScope.launch {
             transcriptionManager.observeJobs().collect { jobs ->
-                val hadDownloadingModel = previousJobs.any { it.state == TranscriptionJobState.DOWNLOADING_MODEL }
-                previousJobs = jobs
                 val jobUis = jobs
                     .filter { it.state in VISIBLE_STATES }
                     .map { job ->
@@ -86,10 +82,26 @@ class TranscriptionSettingsViewModel @Inject constructor(
                         )
                     }
                 _uiState.update { it.copy(jobs = jobUis) }
-                // A background job may have downloaded the model while this screen was open.
-                if (hadDownloadingModel && jobs.none { it.state == TranscriptionJobState.DOWNLOADING_MODEL }) {
+            }
+        }
+    }
+
+    private fun observeModelDownload() {
+        var previous: ModelDownloadState = ModelDownloadState.Idle
+        viewModelScope.launch {
+            transcriptionManager.observeModelDownload().collect { state ->
+                _uiState.update { it.copy(modelDownloadState = state) }
+                // The download may have finished or failed after downloading the model inside
+                // a transcription job, so re-read the model state whenever an active download ends.
+                val wasDownloading =
+                    previous is ModelDownloadState.Downloading || previous is ModelDownloadState.WaitingForNetwork
+                if (wasDownloading &&
+                    state !is ModelDownloadState.Downloading &&
+                    state !is ModelDownloadState.WaitingForNetwork
+                ) {
                     refreshModelState()
                 }
+                previous = state
             }
         }
     }
@@ -102,24 +114,15 @@ class TranscriptionSettingsViewModel @Inject constructor(
     }
 
     fun downloadModel() {
-        if (_uiState.value.modelDownloadProgress != null) {
+        val state = _uiState.value.modelDownloadState
+        if (state is ModelDownloadState.Downloading || state is ModelDownloadState.WaitingForNetwork) {
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(modelDownloadProgress = 0, isModelDownloadFailed = false) }
-            try {
-                modelManager.ensureModel { percent ->
-                    _uiState.update { it.copy(modelDownloadProgress = percent) }
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Timber.e(error, "Failed to download the transcription model")
-                _uiState.update { it.copy(isModelDownloadFailed = true) }
-            }
-            _uiState.update { it.copy(modelDownloadProgress = null) }
-            refreshModelState()
-        }
+        transcriptionManager.downloadModel()
+    }
+
+    fun cancelModelDownload() {
+        transcriptionManager.cancelModelDownload()
     }
 
     fun deleteModel() {
@@ -149,24 +152,27 @@ class TranscriptionSettingsViewModel @Inject constructor(
     data class UiState(
         val modelState: ModelModelState? = null,
         val isVerifyingModel: Boolean = false,
-        val modelDownloadProgress: Int? = null,
-        val isModelDownloadFailed: Boolean = false,
+        val modelDownloadState: ModelDownloadState = ModelDownloadState.Idle,
         val modelSizeBytes: Long = 0L,
         val jobs: List<JobUi> = emptyList(),
         val isAutoTranscribeEnabled: Boolean = false,
         val isOnlyWhenChargingEnabled: Boolean = false,
     ) {
+        private val isModelDownloadActive: Boolean
+            get() = modelDownloadState is ModelDownloadState.Downloading ||
+                modelDownloadState is ModelDownloadState.WaitingForNetwork
+
         val isDeleteEnabled: Boolean
             get() {
                 val modelPresent = modelState == ModelModelState.READY || modelState == ModelModelState.INVALID
                 return modelPresent &&
                     !isVerifyingModel &&
-                    modelDownloadProgress == null &&
+                    !isModelDownloadActive &&
                     jobs.none { it.state in ACTIVE_STATES }
             }
 
         val isDownloadEnabled: Boolean
-            get() = modelDownloadProgress == null && jobs.none { it.state == TranscriptionJobState.DOWNLOADING_MODEL }
+            get() = !isModelDownloadActive && jobs.none { it.state == TranscriptionJobState.DOWNLOADING_MODEL }
     }
 
     data class JobUi(

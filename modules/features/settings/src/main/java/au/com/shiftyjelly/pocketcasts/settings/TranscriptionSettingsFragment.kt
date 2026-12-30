@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.compose.AppThemeWithBackground
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
+import au.com.shiftyjelly.pocketcasts.repositories.di.NotificationPermissionChecker
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.TranscriptionSettingsViewModel
 import au.com.shiftyjelly.pocketcasts.utils.extensions.pxToDp
 import au.com.shiftyjelly.pocketcasts.views.fragments.BaseFragment
@@ -35,7 +36,12 @@ class TranscriptionSettingsFragment : BaseFragment() {
             val uiState by viewModel.uiState.collectAsState()
             TranscriptionSettingsPage(
                 uiState = uiState,
-                onDownloadModel = viewModel::downloadModel,
+                onDownloadModel = {
+                    // The download must not wait for the permission answer.
+                    viewModel.downloadModel()
+                    (activity as? NotificationPermissionChecker)?.checkNotificationPermission {}
+                },
+                onCancelModelDownload = viewModel::cancelModelDownload,
                 onDeleteModel = viewModel::deleteModel,
                 onAutoTranscribeChange = viewModel::changeAutoTranscribeDownloads,
                 onOnlyWhenChargingChange = viewModel::changeOnlyWhenCharging,

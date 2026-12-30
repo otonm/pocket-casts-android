@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.Button
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Text
@@ -31,6 +33,7 @@ import au.com.shiftyjelly.pocketcasts.compose.components.SettingRow
 import au.com.shiftyjelly.pocketcasts.compose.components.SettingRowToggle
 import au.com.shiftyjelly.pocketcasts.compose.preview.ThemePreviewParameterProvider
 import au.com.shiftyjelly.pocketcasts.compose.theme
+import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelDownloadState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.ModelModelState
 import au.com.shiftyjelly.pocketcasts.repositories.transcription.TranscriptionJobState
 import au.com.shiftyjelly.pocketcasts.settings.viewmodel.TranscriptionSettingsViewModel.JobUi
@@ -45,6 +48,7 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 internal fun TranscriptionSettingsPage(
     uiState: UiState,
     onDownloadModel: () -> Unit,
+    onCancelModelDownload: () -> Unit,
     onDeleteModel: () -> Unit,
     onAutoTranscribeChange: (Boolean) -> Unit,
     onOnlyWhenChargingChange: (Boolean) -> Unit,
@@ -72,6 +76,7 @@ internal fun TranscriptionSettingsPage(
                 ModelRow(
                     uiState = uiState,
                     onDownloadModel = onDownloadModel,
+                    onCancelModelDownload = onCancelModelDownload,
                     onDeleteModel = onDeleteModel,
                 )
             }
@@ -119,34 +124,65 @@ internal fun TranscriptionSettingsPage(
 private fun ModelRow(
     uiState: UiState,
     onDownloadModel: () -> Unit,
+    onCancelModelDownload: () -> Unit,
     onDeleteModel: () -> Unit,
 ) {
-    val showDownload = uiState.modelState == ModelModelState.NOT_DOWNLOADED || uiState.modelState == ModelModelState.INVALID
+    // A stale failure must not be shown once the model is ready.
+    val downloadState = uiState.modelDownloadState.takeUnless {
+        it is ModelDownloadState.Failed && uiState.modelState == ModelModelState.READY
+    } ?: ModelDownloadState.Idle
+    // While a download is queued or running, Cancel (or nothing, for a transcription
+    // job's download) takes the Download button's place.
+    val isDownloadActive = downloadState is ModelDownloadState.Downloading ||
+        downloadState is ModelDownloadState.WaitingForNetwork
+    val showDownload = (
+        uiState.modelState == ModelModelState.NOT_DOWNLOADED ||
+            uiState.modelState == ModelModelState.INVALID ||
+            downloadState is ModelDownloadState.Failed
+        ) && !isDownloadActive
     val showDelete = uiState.modelState == ModelModelState.READY || uiState.modelState == ModelModelState.INVALID
+    val showCancel = downloadState is ModelDownloadState.WaitingForNetwork ||
+        (downloadState is ModelDownloadState.Downloading && downloadState.isCancellable)
     SettingRow(
         primaryText = stringResource(LR.string.transcription_model_title),
-        secondaryText = modelStateText(uiState),
+        secondaryText = modelStateText(uiState, downloadState),
         icon = painterResource(IR.drawable.ic_transcript_24),
         additionalContent = {
-            if (showDownload || showDelete) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    if (showDownload) {
-                        Button(
-                            onClick = onDownloadModel,
-                            enabled = uiState.isDownloadEnabled,
-                        ) {
-                            Text(text = stringResource(LR.string.transcription_download_model))
+            if (showDownload || showDelete || showCancel || downloadState is ModelDownloadState.Downloading) {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    if (downloadState is ModelDownloadState.Downloading) {
+                        downloadState.percent?.let { percent ->
+                            LinearProgressIndicator(
+                                progress = percent / 100f,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 16.dp),
+                            )
                         }
                     }
-                    if (showDelete) {
-                        OutlinedButton(
-                            onClick = onDeleteModel,
-                            enabled = uiState.isDeleteEnabled,
-                        ) {
-                            Text(text = stringResource(LR.string.transcription_delete_model))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = if (downloadState is ModelDownloadState.Downloading) 8.dp else 0.dp),
+                    ) {
+                        if (showCancel) {
+                            OutlinedButton(onClick = onCancelModelDownload) {
+                                Text(text = stringResource(LR.string.cancel))
+                            }
+                        } else if (showDownload) {
+                            Button(
+                                onClick = onDownloadModel,
+                                enabled = uiState.isDownloadEnabled,
+                            ) {
+                                Text(text = stringResource(LR.string.transcription_download_model))
+                            }
+                        }
+                        if (showDelete) {
+                            OutlinedButton(
+                                onClick = onDeleteModel,
+                                enabled = uiState.isDeleteEnabled,
+                            ) {
+                                Text(text = stringResource(LR.string.transcription_delete_model))
+                            }
                         }
                     }
                 }
@@ -200,12 +236,20 @@ private fun AutomaticRows(
 }
 
 @Composable
-private fun modelStateText(uiState: UiState): String {
-    uiState.modelDownloadProgress?.let { percent ->
-        return stringResource(LR.string.transcript_generating_model, percent)
+private fun modelStateText(uiState: UiState, downloadState: ModelDownloadState): String {
+    if (downloadState is ModelDownloadState.Downloading) {
+        val percent = downloadState.percent
+        return if (percent != null) {
+            stringResource(LR.string.transcript_generating_model, percent)
+        } else {
+            stringResource(LR.string.notification_model_download_title)
+        }
     }
-    if (uiState.isModelDownloadFailed && uiState.modelState != ModelModelState.READY) {
-        return stringResource(LR.string.transcription_model_download_failed)
+    if (downloadState is ModelDownloadState.WaitingForNetwork) {
+        return stringResource(LR.string.transcription_model_waiting_network)
+    }
+    if (downloadState is ModelDownloadState.Failed) {
+        return downloadState.message ?: stringResource(LR.string.transcription_model_download_failed)
     }
     return when (uiState.modelState) {
         null -> stringResource(LR.string.transcription_model_checking)
@@ -316,6 +360,7 @@ private fun TranscriptionSettingsPagePreview(
                 ),
             ),
             onDownloadModel = {},
+            onCancelModelDownload = {},
             onDeleteModel = {},
             onAutoTranscribeChange = {},
             onOnlyWhenChargingChange = {},

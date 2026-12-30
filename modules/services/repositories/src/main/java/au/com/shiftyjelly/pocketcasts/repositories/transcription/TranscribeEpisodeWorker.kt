@@ -65,7 +65,20 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         val episodeUuid = inputData.getString(INPUT_EPISODE_UUID) ?: return Result.failure()
         // Drop the result notification of a previous failed attempt so it doesn't linger.
         context.getSystemService<NotificationManager>()?.cancel(episodeUuid, NOTIFICATION_ID)
-        setForeground(buildForegroundInfo(LR.string.notification_transcription_preparing))
+        val result = try {
+            transcribeEpisode(episodeUuid)
+        } finally {
+            // Nothing else removes the ongoing progress notification when the job ends,
+            // on success, failure, retry and cancellation alike.
+            context.getSystemService<NotificationManager>()?.cancel(NOTIFICATION_ID)
+        }
+        return result
+    }
+
+    private suspend fun transcribeEpisode(episodeUuid: String): Result {
+        // When the app is in the background Android 12+ refuses the foreground service;
+        // the job then continues without it instead of failing.
+        setForegroundSafely { setForeground(buildForegroundInfo(LR.string.notification_transcription_preparing)) }
 
         val episode = episodeManager.findByUuid(episodeUuid) ?: return Result.failure()
 

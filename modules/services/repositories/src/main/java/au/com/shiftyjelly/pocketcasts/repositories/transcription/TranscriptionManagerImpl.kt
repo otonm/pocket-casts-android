@@ -116,6 +116,21 @@ class TranscriptionManagerImpl @Inject constructor(
         dismissedJobIds.update { it + jobId }
     }
 
+    override fun downloadModel() {
+        DownloadModelWorker.enqueue(context)
+    }
+
+    override fun cancelModelDownload() {
+        WorkManager.getInstance(context).cancelUniqueWork(DownloadModelWorker.WORK_NAME)
+    }
+
+    override fun observeModelDownload(): Flow<ModelDownloadState> = combine(
+        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(DownloadModelWorker.WORK_NAME),
+        modelManager.downloadProgress,
+    ) { infos, progress ->
+        modelDownloadState(infos, progress)
+    }
+
     private fun automaticConstraints(): Constraints = automaticConstraints(settings.autoTranscribeOnlyWhenCharging.value)
 }
 
@@ -260,4 +275,32 @@ internal fun mapToJob(info: WorkInfo): TranscriptionJob? {
         remainingMs = info.progress.getLong(TranscribeEpisodeWorker.KEY_REMAINING_MS, -1L).takeIf { it >= 0 },
         errorMessage = info.outputData.getString(TranscribeEpisodeWorker.KEY_ERROR)?.takeIf { state == TranscriptionJobState.FAILED },
     )
+}
+
+/**
+ * The model download state from the unique download work combined with the
+ * live [WhisperModelManager.downloadProgress], which is also set while a
+ * transcription job downloads the model.
+ */
+internal fun modelDownloadState(infos: List<WorkInfo>, progress: Int?): ModelDownloadState {
+    val info = infos.firstOrNull() ?: return progress?.let { ModelDownloadState.Downloading(it, isCancellable = false) } ?: ModelDownloadState.Idle
+    return when (info.state) {
+        WorkInfo.State.RUNNING -> ModelDownloadState.Downloading(
+            percent = progress ?: info.progress.getInt(DownloadModelWorker.KEY_PROGRESS, -1).takeIf { it >= 0 },
+            isCancellable = true,
+        )
+
+        // ENQUEUED also covers waiting for a retry after a failed attempt.
+        WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ModelDownloadState.WaitingForNetwork
+
+        // WorkManager keeps finished work for about a day; non-null progress there means a
+        // transcription job is downloading the model right now.
+        WorkInfo.State.FAILED, WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED ->
+            progress?.let { ModelDownloadState.Downloading(it, isCancellable = false) }
+                ?: if (info.state == WorkInfo.State.FAILED) {
+                    ModelDownloadState.Failed(info.outputData.getString(DownloadModelWorker.KEY_ERROR))
+                } else {
+                    ModelDownloadState.Idle
+                }
+    }
 }

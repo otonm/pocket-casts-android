@@ -161,6 +161,7 @@ interface Settings {
         RE_ENGAGEMENT(21483660),
         FEATURES_AND_TIPS(21483662),
         TRANSCRIPTION(21483663),
+        TRANSCRIPTION_MODEL(21483664),
     }
 
     enum class UpNextAction(

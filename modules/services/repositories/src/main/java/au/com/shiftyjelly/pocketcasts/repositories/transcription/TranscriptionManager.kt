@@ -38,6 +38,18 @@ interface TranscriptionManager {
 
     /** Hides a failed job from [observeJobs]; a later attempt for the same episode shows up again. */
     fun dismissJob(jobId: UUID)
+
+    /** Starts the background download of the transcription model, if it is not already running. */
+    fun downloadModel()
+
+    /** Cancels the background model download, if one is queued or running. */
+    fun cancelModelDownload()
+
+    /**
+     * Emits the state of the model download: its own background job, or a download
+     * started by a transcription job, via [WhisperModelManager.downloadProgress].
+     */
+    fun observeModelDownload(): Flow<ModelDownloadState>
 }
 
 /** A single transcription job as tracked by WorkManager. */
@@ -86,4 +98,26 @@ sealed interface TranscriptionStatus {
     data class Failed(
         val message: String?,
     ) : TranscriptionStatus
+}
+
+/** The state of the transcription model download, for the settings UI. */
+sealed interface ModelDownloadState {
+    /** No download queued, running, or the last one finished or was cancelled. */
+    data object Idle : ModelDownloadState
+
+    /** Queued for the download but not started yet; the device is offline or waiting for a retry. */
+    data object WaitingForNetwork : ModelDownloadState
+
+    /**
+     * A download is running. [isCancellable] is true only when the download's own
+     * background job is running; a download started by a transcription job is false.
+     */
+    data class Downloading(
+        val percent: Int?,
+        val isCancellable: Boolean,
+    ) : ModelDownloadState
+
+    data class Failed(
+        val message: String?,
+    ) : ModelDownloadState
 }
