@@ -249,7 +249,7 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass,
                                                             jstring language) {
     auto *ctx = reinterpret_cast<whisper_context *>(static_cast<intptr_t>(handle));
     if (ctx == nullptr) {
-        return newBytes(env, "");
+        return nullptr;
     }
 
     const char *wav = env->GetStringUTFChars(wavPath, nullptr);
@@ -257,7 +257,7 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass,
     const bool wavOk = readWavSamples(wav, samples);
     env->ReleaseStringUTFChars(wavPath, wav);
     if (!wavOk) {
-        return newBytes(env, "");
+        return nullptr;
     }
 
     // nullptr language makes whisper.cpp auto-detect.
@@ -289,7 +289,7 @@ Java_com_pocketcasts_whisper_WhisperNative_nativeTranscribe(JNIEnv *env, jclass,
         LOGE("whisper_full failed with result %d", result);
     }
     if (cancelled || result != 0) {
-        return newBytes(env, "");
+        return nullptr;
     }
 
     std::string tsv;

@@ -44,8 +44,8 @@ class WhisperTranscriber @Inject constructor(
      * -1 before the first progress callback; polled while the native call runs.
      * @param onPreparing receives the audio extraction percentage (0-100); called
      * with 0 right after the mutex is acquired, before whisper.cpp starts.
-     * @throws IOException when the model fails to load, decoding fails, or
-     * whisper.cpp returns no segments.
+     * @throws IOException when the model fails to load, decoding fails, whisper.cpp
+     * fails, or no speech was found.
      */
     suspend fun transcribe(
         episodeAudio: File,
@@ -61,14 +61,16 @@ class WhisperTranscriber @Inject constructor(
             val wavFile = File.createTempFile("episode-", ".wav", tempDir)
             try {
                 val handle = ensureModelLoaded(modelFile)
-                audioPcmExtractor.extractToWav(episodeAudio, wavFile, onPreparing)
+                audioPcmExtractor.extractToWav(episodeAudio, wavFile, onProgress = onPreparing)
                 coroutineContext.ensureActive()
                 val result = runNativeTranscribe(handle, wavFile.absolutePath, language, onProgress)
-                if (result.isEmpty()) {
-                    throw IOException("Whisper transcription failed for ${episodeAudio.name}")
+                    ?: throw IOException("Whisper transcription failed for ${episodeAudio.name}")
+                val segments = parseSegments(result.toString(Charsets.UTF_8))
+                if (segments.isEmpty()) {
+                    throw IOException("No speech found")
                 }
                 val detectedLanguage = WhisperNative.nativeGetDetectedLanguage(handle).takeIf { it.isNotEmpty() }
-                TranscriptionResult(segments = parseSegments(result), language = detectedLanguage)
+                TranscriptionResult(segments = segments, language = detectedLanguage)
             } finally {
                 wavFile.delete()
             }
@@ -83,8 +85,8 @@ class WhisperTranscriber @Inject constructor(
         wavPath: String,
         language: String?,
         onProgress: suspend (Int) -> Unit,
-    ): String {
-        val future = CompletableFuture<ByteArray>()
+    ): ByteArray? {
+        val future = CompletableFuture<ByteArray?>()
         thread(isDaemon = true) {
             try {
                 future.complete(WhisperNative.nativeTranscribe(handle, wavPath, language))
@@ -97,7 +99,7 @@ class WhisperTranscriber @Inject constructor(
                 onProgress(WhisperNative.nativeGetTranscribeProgress(handle))
                 delay(PROGRESS_POLL_INTERVAL_MS)
             }
-            return future.get().toString(Charsets.UTF_8)
+            return future.get()
         } catch (error: ExecutionException) {
             // Unwrap so IOException-based retry logic in the worker sees the real failure.
             throw error.cause ?: error
