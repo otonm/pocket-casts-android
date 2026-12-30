@@ -21,6 +21,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import au.com.shiftyjelly.pocketcasts.deeplink.ShowEpisodeDeepLink
+import au.com.shiftyjelly.pocketcasts.deeplink.TranscriptionSettingsDeepLink
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.type.EpisodeViewSource
 import au.com.shiftyjelly.pocketcasts.repositories.file.FileStorage
@@ -65,6 +66,16 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
     private val partialTranscriptStore: PartialTranscriptStore,
     private val notificationHelper: NotificationHelper,
 ) : CoroutineWorker(context, params) {
+
+    // The progress builder runs about twice a second; keep one PendingIntent for the whole job.
+    private val settingsPendingIntent: PendingIntent by lazy {
+        PendingIntent.getActivity(
+            context,
+            0,
+            TranscriptionSettingsDeepLink.toIntent(context),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
 
     override suspend fun doWork(): Result {
         val episodeUuid = inputData.getString(INPUT_EPISODE_UUID) ?: return Result.failure()
@@ -233,6 +244,7 @@ class TranscribeEpisodeWorker @AssistedInject constructor(
         // This notification is re-posted about twice a second; on a DEFAULT channel it would alert on every re-post.
         .setSilent(true)
         .setOnlyAlertOnce(true)
+        .setContentIntent(settingsPendingIntent)
 
     private fun notifyResult(episode: PodcastEpisode, title: String, text: String) {
         val manager = context.getSystemService<NotificationManager>() ?: return

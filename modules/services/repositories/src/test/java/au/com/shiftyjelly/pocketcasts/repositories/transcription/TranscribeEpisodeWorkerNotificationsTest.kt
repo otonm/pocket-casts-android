@@ -1,5 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.transcription
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
@@ -17,14 +18,22 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.repositories.file.FileStorage
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
+import com.pocketcasts.whisper.WhisperNative
+import java.io.File
+import java.io.IOException
 import java.util.Date
 import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -47,6 +56,9 @@ class TranscribeEpisodeWorkerNotificationsTest {
 
     private val episode = PodcastEpisode(uuid = "ep-1", publishedDate = Date(), title = "Episode One")
 
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
     @Before
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
@@ -61,6 +73,40 @@ class TranscribeEpisodeWorkerNotificationsTest {
         }
         runBlocking { whenever(episodeManager.findByUuid(episode.uuid)).thenReturn(episode) }
     }
+
+    @After
+    fun tearDown() {
+        // Leave the JVM looking like a device without the native library for the other tests.
+        loadedLibraryField().set(WhisperNative, null)
+    }
+
+    @Test
+    @Suppress("DEPRECATION") // NotificationCompat.getNotificationIntent is gone from androidx.core; the field itself still works.
+    fun `the progress notification opens the transcription settings`() {
+        val audioFile = tempFolder.newFile("episode.mp3")
+        var progressNotification: Notification? = null
+        runBlocking {
+            whenever(fileStorage.getOrCreatePodcastEpisodeFile(episode)).thenReturn(audioFile)
+            whenever(modelManager.ensureModel(any())).thenAnswer { invocation ->
+                val onProgress = invocation.getArgument<suspend (Int) -> Unit>(0)
+                runBlocking { onProgress(50) }
+                progressNotification = notificationManager.getNotification(notificationId)
+                throw IOException("stop after the progress notification is posted")
+            }
+        }
+        // Pretend the native library is loaded so the job gets past the ABI check.
+        loadedLibraryField().set(WhisperNative, "test")
+
+        runWorker()
+
+        val contentIntent = requireNotNull(progressNotification).contentIntent
+        assertNotNull(contentIntent)
+        val savedIntent = shadowOf(requireNotNull(contentIntent)).savedIntent
+        assertEquals("pktc://settings/transcription", savedIntent.dataString)
+        assertEquals(context.packageName, savedIntent.`package`)
+    }
+
+    private fun loadedLibraryField() = WhisperNative::class.java.getDeclaredField("loadedLibrary").apply { isAccessible = true }
 
     @Test
     fun `a finished job posts its tagged result and leaves no untagged notification`() {
