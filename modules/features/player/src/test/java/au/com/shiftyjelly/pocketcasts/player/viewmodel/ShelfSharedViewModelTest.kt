@@ -42,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.Mockito
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
@@ -153,13 +154,13 @@ class ShelfSharedViewModelTest {
     }
 
     @Test
-    fun `given transcript available, when transcript button clicked, it is toggled`() = runTest {
+    fun `when transcript button clicked, then the transcript page is toggled`() = runTest {
         initViewModel()
 
         shelfSharedViewModel.isTranscriptOpen.test {
             assertFalse(awaitItem())
 
-            shelfSharedViewModel.onTranscriptClick(true)
+            shelfSharedViewModel.onTranscriptClick()
             assertTrue(awaitItem())
 
             shelfSharedViewModel.closeTranscript()
@@ -168,12 +169,15 @@ class ShelfSharedViewModelTest {
     }
 
     @Test
-    fun `given transcript not available, when transcript button clicked, then transcript not available snackbar message is shown`() = runTest {
-        initViewModel()
+    fun `given transcript not available, when transcript button clicked, then the transcript page is opened`() = runTest {
+        val episode = PodcastEpisode("episodeUuid", podcastUuid = "podcastUuid", publishedDate = Date())
+        initViewModel(currentEpisode = episode, shelfItems = transcriptOnShelfItems)
 
-        shelfSharedViewModel.snackbarMessages.test {
-            shelfSharedViewModel.onTranscriptClick(false)
-            assertEquals(SnackbarMessage.TranscriptNotAvailable, awaitItem())
+        shelfSharedViewModel.isTranscriptOpen.test {
+            assertFalse(awaitItem())
+
+            shelfSharedViewModel.onTranscriptClick()
+            assertTrue(awaitItem())
         }
     }
 
@@ -464,7 +468,9 @@ class ShelfSharedViewModelTest {
         ).thenReturn(flowOf(upNextState))
 
         if (currentEpisode != null) {
-            whenever(transcriptManager.observeIsTranscriptAvailable(currentEpisode.uuid)).thenReturn(flowOf(isTranscriptAvailable))
+            // Only tests that open the player reach the availability flow, so keep it lenient to
+            // avoid strict unused stub failures elsewhere.
+            Mockito.lenient().`when`(transcriptManager.observeIsTranscriptAvailable(currentEpisode.uuid)).thenReturn(flowOf(isTranscriptAvailable))
         }
 
         val userSetting = mock<UserSetting<List<ShelfItem>>>()

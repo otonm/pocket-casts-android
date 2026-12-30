@@ -2627,6 +2627,7 @@
     <string name="settings_auto_transcribe_downloads_description">Transcribe downloaded episodes on this device</string>
     <string name="transcribe">Transcribe</string>
     <string name="transcription_download_first">Download the episode first</string>
+    <string name="transcription_podcast_episodes_only">Only podcast episodes can be transcribed</string>
     <string name="transcription_queued_singular">Transcription queued</string>
     <string name="transcription_queued_plural">%1$d transcriptions queued</string>
 

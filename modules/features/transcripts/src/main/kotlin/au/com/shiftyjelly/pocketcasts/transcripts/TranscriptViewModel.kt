@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -61,11 +62,18 @@ class TranscriptViewModel @AssistedInject constructor(
     private var episodeUuid: String? = null
     private var podcastUuid: String? = null
 
+    private val _requestedEpisodeUuid = MutableStateFlow<String?>(null)
+
+    /** The episode whose transcript was requested, set as soon as the load starts so callers can
+     * tell which episode the open page belongs to even while there is no transcript yet. */
+    val requestedEpisodeUuid = _requestedEpisodeUuid.asStateFlow()
+
     private var loadTranscriptJob: Job? = null
     private var searchJob: Job? = null
     private var transcriptionStatusJob: Job? = null
 
     fun loadTranscript(episodeUuid: String) {
+        _requestedEpisodeUuid.value = episodeUuid
         loadTranscriptJob?.cancel()
         transcriptionStatusJob?.cancel()
         loadTranscriptJob = viewModelScope.launch {
@@ -81,6 +89,21 @@ class TranscriptViewModel @AssistedInject constructor(
             updateEpisodeMetadata(episodeUuid)
             observeTranscriptionStatus(episodeUuid)
 
+            // Read the download state once before following the flow, so the first NoContent
+            // emission already carries the right flag. findByUuidFlow never emits an episode
+            // that is missing from the database.
+            _uiState.update { state ->
+                state.copy(isEpisodeDownloaded = episodeManager.findByUuid(episodeUuid)?.isDownloaded == true)
+            }
+            launch {
+                episodeManager.findByUuidFlow(episodeUuid)
+                    .map { it.isDownloaded }
+                    .distinctUntilChanged()
+                    .collect { isDownloaded ->
+                        _uiState.update { state -> state.copy(isEpisodeDownloaded = isDownloaded) }
+                    }
+            }
+
             // The load can wait up to a minute for a transcript row, so availability drives the
             // state: no row means NoContent (with the Generate button), and a row arriving later
             // loads as soon as it shows up.
@@ -89,10 +112,7 @@ class TranscriptViewModel @AssistedInject constructor(
                 .collectLatest { isAvailable ->
                     if (!isAvailable) {
                         _uiState.update { state ->
-                            state.copy(
-                                transcriptState = TranscriptState.NoContent,
-                                isEpisodeDownloaded = episodeManager.findByUuid(episodeUuid)?.isDownloaded == true,
-                            )
+                            state.copy(transcriptState = TranscriptState.NoContent)
                         }
                     } else {
                         _uiState.update { state -> state.copy(transcriptState = TranscriptState.Loading) }
@@ -112,10 +132,7 @@ class TranscriptViewModel @AssistedInject constructor(
                             }
                         }
                         _uiState.update { state ->
-                            state.copy(
-                                transcriptState = transcriptState,
-                                isEpisodeDownloaded = episodeManager.findByUuid(episodeUuid)?.isDownloaded == true,
-                            )
+                            state.copy(transcriptState = transcriptState)
                         }
                     }
                 }

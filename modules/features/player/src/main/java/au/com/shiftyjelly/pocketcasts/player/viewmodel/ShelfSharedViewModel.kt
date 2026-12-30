@@ -44,7 +44,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -112,11 +111,6 @@ class ShelfSharedViewModel @Inject constructor(
     val uiState = combine(
         settings.shelfItems.flow,
         shelfUpNextFlow,
-        shelfUpNextFlow
-            .mapNotNull { state -> (state as? UpNextQueue.State.Loaded)?.episode?.uuid }
-            .flatMapLatest { episodeUuid ->
-                transcriptManager.observeIsTranscriptAvailable(episodeUuid)
-            },
         videoStateFlow,
         smartBookmarksPromoActiveFlow,
         ::createUiState,
@@ -159,7 +153,6 @@ class ShelfSharedViewModel @Inject constructor(
     private fun createUiState(
         shelfItems: List<ShelfItem>,
         shelfUpNext: UpNextQueue.State,
-        isTranscriptAvailable: Boolean,
         videoState: VideoState,
         isSmartBookmarksPromoActive: Boolean,
     ): UiState {
@@ -172,7 +165,6 @@ class ShelfSharedViewModel @Inject constructor(
         return uiState.value.copy(
             shelfItems = shelfItems.filter { it.showIf(episode) && (it != ShelfItem.StreamSelector || canToggleVideo) },
             episode = episode,
-            isTranscriptAvailable = isTranscriptAvailable,
             isVideoRenderingEnabled = videoState.renderingEnabled && streamHasVideo,
             isSmartBookmarksPromoActive = isSmartBookmarksPromoActive,
         )
@@ -222,16 +214,8 @@ class ShelfSharedViewModel @Inject constructor(
         }
     }
 
-    fun onTranscriptClick(
-        isTranscriptAvailable: Boolean,
-    ) {
-        viewModelScope.launch {
-            if (isTranscriptAvailable) {
-                openTranscript()
-            } else {
-                _snackbarMessages.emit(SnackbarMessage.TranscriptNotAvailable)
-            }
-        }
+    fun onTranscriptClick() {
+        openTranscript()
     }
 
     fun openTranscript() {
@@ -375,7 +359,6 @@ class ShelfSharedViewModel @Inject constructor(
     data class UiState(
         val shelfItems: List<ShelfItem> = emptyList(),
         val episode: BaseEpisode? = null,
-        val isTranscriptAvailable: Boolean = false,
         val isVideoRenderingEnabled: Boolean = true,
         val isSmartBookmarksPromoActive: Boolean = false,
     ) {
@@ -437,7 +420,6 @@ class ShelfSharedViewModel @Inject constructor(
     sealed interface SnackbarMessage {
         data object EpisodeDownloadStarted : SnackbarMessage
         data object EpisodeRemoved : SnackbarMessage
-        data object TranscriptNotAvailable : SnackbarMessage
         data object ShareNotAvailable : SnackbarMessage
     }
 

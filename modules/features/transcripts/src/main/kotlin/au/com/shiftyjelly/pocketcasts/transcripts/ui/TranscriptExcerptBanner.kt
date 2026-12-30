@@ -1,5 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.transcripts.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,8 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
 fun TranscriptExcerptBanner(
     isGenerated: Boolean,
     modifier: Modifier = Modifier,
+    text: String = stringResource(LR.string.view_transcript),
+    @DrawableRes leadingIcon: Int? = null,
     colors: TranscriptExcerptBannerColors = TranscriptExcerptBannerColors.default(),
     dimensions: TranscriptExcerptBannerDimensions = TranscriptExcerptBannerDimensions.default(),
 ) {
@@ -48,16 +51,17 @@ fun TranscriptExcerptBanner(
             .then(modifier)
             .padding(vertical = dimensions.verticalPadding, horizontal = dimensions.horizontalPadding),
     ) {
-        if (isGenerated) {
+        val iconRes = leadingIcon ?: IR.drawable.ic_ai.takeIf { isGenerated }
+        if (iconRes != null) {
             Image(
-                painter = painterResource(IR.drawable.ic_ai),
+                painter = painterResource(iconRes),
                 colorFilter = ColorFilter.tint(colors.leadingIcon),
                 contentDescription = null,
                 modifier = Modifier.size(dimensions.iconSize),
             )
         }
         Text(
-            text = stringResource(LR.string.view_transcript),
+            text = text,
             color = MaterialTheme.theme.colors.primaryText01,
             fontSize = dimensions.textSize,
             lineHeight = dimensions.textLineHeight,

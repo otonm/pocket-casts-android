@@ -258,7 +258,6 @@ class PlayerHeaderFragment :
         LoadTranscriptEffect(
             isTranscriptOpen = transitionData.isTranscriptOpen,
             playerEpisodeUuid = headerData.episodeUuid,
-            transcriptEpisodeUuid = transcriptUiState.transcriptEpisodeUuid,
         )
     }
 
@@ -447,7 +446,6 @@ class PlayerHeaderFragment :
                     val text = when (message) {
                         SnackbarMessage.EpisodeDownloadStarted -> LR.string.episode_queued_for_download
                         SnackbarMessage.EpisodeRemoved -> LR.string.episode_was_removed
-                        SnackbarMessage.TranscriptNotAvailable -> LR.string.transcript_error_not_available
                         SnackbarMessage.ShareNotAvailable -> LR.string.sharing_is_not_available_for_private_podcasts
                     }
                     showSnackBar(text = getString(text))
@@ -978,10 +976,11 @@ class PlayerHeaderFragment :
     private fun LoadTranscriptEffect(
         isTranscriptOpen: Boolean,
         playerEpisodeUuid: String,
-        transcriptEpisodeUuid: String?,
     ) {
-        LaunchedEffect(isTranscriptOpen, playerEpisodeUuid, transcriptEpisodeUuid) {
-            if (isTranscriptOpen && playerEpisodeUuid != transcriptEpisodeUuid) {
+        LaunchedEffect(isTranscriptOpen, playerEpisodeUuid) {
+            // The requested uuid is set even when no transcript loads, so an episode without one
+            // is not loaded again every time the page opens.
+            if (isTranscriptOpen && playerEpisodeUuid != transcriptViewModel.requestedEpisodeUuid.value) {
                 transcriptViewModel.loadTranscript(playerEpisodeUuid)
             }
         }

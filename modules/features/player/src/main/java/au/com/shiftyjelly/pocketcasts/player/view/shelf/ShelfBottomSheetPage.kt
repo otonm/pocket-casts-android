@@ -76,7 +76,7 @@ fun ShelfBottomSheetPage(
         MenuShelfItems(
             state = uiState,
             isVideoEnabled = shelfUiState.isVideoRenderingEnabled,
-            onClick = { item, enabled ->
+            onClick = { item ->
                 when (item) {
                     ShelfItem.Effects -> shelfSharedViewModel.onEffectsClick()
 
@@ -86,7 +86,7 @@ fun ShelfBottomSheetPage(
 
                     ShelfItem.Star -> shelfSharedViewModel.onStarClick()
 
-                    ShelfItem.Transcript -> shelfSharedViewModel.onTranscriptClick(enabled)
+                    ShelfItem.Transcript -> shelfSharedViewModel.onTranscriptClick()
 
                     ShelfItem.Share -> {
                         val podcast = playerViewModel.podcast ?: return@MenuShelfItems

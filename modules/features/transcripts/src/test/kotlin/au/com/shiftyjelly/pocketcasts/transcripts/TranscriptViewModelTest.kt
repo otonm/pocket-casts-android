@@ -33,6 +33,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -68,6 +69,7 @@ class TranscriptViewModelTest {
 
     @Before
     fun setUp() {
+        whenever(episodeManager.findByUuidFlow(any())).thenReturn(emptyFlow())
         viewModel = createViewModel()
     }
 
@@ -262,6 +264,25 @@ class TranscriptViewModelTest {
             transcriptManager.avaiableTranscript = Transcript.TextPreview.copy(entries = emptyList())
             viewModel.loadTranscript("episode-uuid")
             assertEquals(TranscriptState.NoContent, awaitItem().transcriptState)
+        }
+    }
+
+    @Test
+    fun `requesting an episode without a transcript exposes the requested uuid`() = runTest {
+        transcriptManager.isAvailable.value = false
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            var state = awaitItem()
+            while (state.transcriptState !is TranscriptState.NoContent) {
+                state = awaitItem()
+            }
+
+            assertNull(state.transcriptEpisodeUuid)
+            assertEquals("episode-uuid", viewModel.requestedEpisodeUuid.value)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -570,6 +591,61 @@ class TranscriptViewModelTest {
             val state = expectMostRecentItem()
             assertEquals(TranscriptState.NoContent, state.transcriptState)
             assertTrue(state.isEpisodeDownloaded)
+        }
+    }
+
+    @Test
+    fun `episode downloaded while the transcript page is open updates isEpisodeDownloaded`() = runTest {
+        transcriptManager.isAvailable.value = false
+        val notDownloaded = PodcastEpisode(uuid = "episode-uuid", podcastUuid = "podcast-id", publishedDate = Date())
+        val downloadFlow = MutableStateFlow(notDownloaded)
+        whenever(episodeManager.findByUuid("episode-uuid")).thenReturn(notDownloaded)
+        whenever(episodeManager.findByUuidFlow("episode-uuid")).thenReturn(downloadFlow)
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid")
+            runCurrent()
+            val state = expectMostRecentItem()
+            assertEquals(TranscriptState.NoContent, state.transcriptState)
+            assertFalse(state.isEpisodeDownloaded)
+
+            downloadFlow.value = notDownloaded.copy(downloadStatus = EpisodeDownloadStatus.Downloaded)
+            runCurrent()
+            val downloadedState = expectMostRecentItem()
+            assertTrue(downloadedState.isEpisodeDownloaded)
+            assertEquals(TranscriptState.NoContent, downloadedState.transcriptState)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `loading another episode stops following the previous one`() = runTest {
+        transcriptManager.isAvailable.value = false
+        val firstEpisode = PodcastEpisode(uuid = "episode-uuid-1", podcastUuid = "podcast-id", publishedDate = Date())
+        val firstFlow = MutableStateFlow(firstEpisode)
+        whenever(episodeManager.findByUuid("episode-uuid-1")).thenReturn(firstEpisode)
+        whenever(episodeManager.findByUuidFlow("episode-uuid-1")).thenReturn(firstFlow)
+        whenever(episodeManager.findByUuid("episode-uuid-2")).thenReturn(
+            PodcastEpisode(uuid = "episode-uuid-2", podcastUuid = "podcast-id", publishedDate = Date()),
+        )
+
+        viewModel.uiState.test {
+            skipItems(1)
+
+            viewModel.loadTranscript("episode-uuid-1")
+            runCurrent()
+            assertFalse(viewModel.uiState.value.isEpisodeDownloaded)
+
+            viewModel.loadTranscript("episode-uuid-2")
+            runCurrent()
+            assertFalse(viewModel.uiState.value.isEpisodeDownloaded)
+
+            firstFlow.value = firstEpisode.copy(downloadStatus = EpisodeDownloadStatus.Downloaded)
+            runCurrent()
+            assertFalse(viewModel.uiState.value.isEpisodeDownloaded)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

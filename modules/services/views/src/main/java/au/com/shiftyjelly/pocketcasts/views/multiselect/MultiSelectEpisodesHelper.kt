@@ -327,13 +327,14 @@ class MultiSelectEpisodesHelper @Inject constructor(
             return
         }
 
-        val list = selectedSet.filterIsInstance<PodcastEpisode>().filter { it.isDownloaded }
+        val podcastEpisodes = selectedSet.filterIsInstance<PodcastEpisode>()
+        val list = podcastEpisodes.filter { it.isDownloaded }
         list.forEach { transcriptionManager.enqueueTranscription(it.uuid) }
         launch(Dispatchers.Main) {
-            val snackText = if (list.isEmpty()) {
-                resources.getString(LR.string.transcription_download_first)
-            } else {
-                resources.getStringPlural(list.size, LR.string.transcription_queued_singular, LR.string.transcription_queued_plural)
+            val snackText = when {
+                podcastEpisodes.isEmpty() -> resources.getString(LR.string.transcription_podcast_episodes_only)
+                list.isEmpty() -> resources.getString(LR.string.transcription_download_first)
+                else -> resources.getStringPlural(list.size, LR.string.transcription_queued_singular, LR.string.transcription_queued_plural)
             }
             showSnackBar(snackText)
             closeMultiSelect()

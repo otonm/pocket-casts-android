@@ -38,7 +38,7 @@ fun MenuShelfItems(
     normalBackgroundColor: Color = Color.Transparent,
     includeNavigationBarsPadding: Boolean = true,
     isVideoEnabled: Boolean = true,
-    onClick: ((ShelfItem, Boolean) -> Unit)? = null,
+    onClick: ((ShelfItem) -> Unit)? = null,
 ) {
     val lazyListState = rememberLazyListState()
     val items by rememberUpdatedState(state.shelfRowItems)
@@ -63,7 +63,6 @@ fun MenuShelfItems(
                                     episode = state.episode,
                                     item = listItem,
                                     isEditable = state.isEditable,
-                                    isTranscriptAvailable = state.isTranscriptAvailable,
                                     isVideoEnabled = isVideoEnabled,
                                     badgeTextId = shelfItemBadgeTextId(listItem, state),
                                     onClick = onClick,
@@ -114,7 +113,6 @@ private fun MenuShelfItemsNonEditableContentPreview(
                 },
                 episode = PodcastEpisode("", publishedDate = Date()),
                 isEditable = false,
-                isTranscriptAvailable = false,
             ),
             selectedBackgroundColor = Color.Transparent,
             normalBackgroundColor = Color.Transparent,
@@ -138,7 +136,6 @@ private fun MenuShelfItemsEditableContentPreview(
                 },
                 episode = PodcastEpisode("", publishedDate = Date()),
                 isEditable = true,
-                isTranscriptAvailable = false,
             ),
             selectedBackgroundColor = Color.Transparent,
             normalBackgroundColor = Color.Transparent,

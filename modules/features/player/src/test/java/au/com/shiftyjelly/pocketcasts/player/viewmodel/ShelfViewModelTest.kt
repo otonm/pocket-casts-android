@@ -9,13 +9,11 @@ import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.UserSetting
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfItem
 import au.com.shiftyjelly.pocketcasts.preferences.model.ShelfRowItem
-import au.com.shiftyjelly.pocketcasts.repositories.transcript.TranscriptManager
 import au.com.shiftyjelly.pocketcasts.sharedtest.InMemoryFeatureFlagRule
 import au.com.shiftyjelly.pocketcasts.sharedtest.MainCoroutineRule
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.Feature
 import au.com.shiftyjelly.pocketcasts.utils.featureflag.FeatureFlag
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,9 +41,6 @@ class ShelfViewModelTest {
 
     @get:Rule(order = 1)
     val featureFlagRule = InMemoryFeatureFlagRule()
-
-    @Mock
-    private lateinit var transcriptManager: TranscriptManager
 
     @Mock
     private lateinit var settings: Settings
@@ -217,7 +212,6 @@ class ShelfViewModelTest {
         savedItems: List<ShelfItem> = ShelfItem.entries,
     ) {
         val episodeId = "testEpisodeId"
-        whenever(transcriptManager.observeIsTranscriptAvailable(episodeId)).thenReturn(flowOf(true))
         val userSetting = mock<UserSetting<List<ShelfItem>>>()
         whenever(userSetting.value).thenReturn(savedItems)
         whenever(settings.shelfItems).thenReturn(userSetting)
@@ -226,7 +220,6 @@ class ShelfViewModelTest {
         shelfViewModel = ShelfViewModel(
             episodeId = episodeId,
             isEditable = isEditable,
-            transcriptManager = transcriptManager,
             settings = settings,
         )
     }

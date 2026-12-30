@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -619,7 +618,12 @@ class EpisodeFragment : BaseFragment() {
 
                                 else -> if (episode.isDownloaded) stringResource(LR.string.transcript_generate) else stringResource(LR.string.transcript)
                             }
-                            Column(
+                            TranscriptExcerptBanner(
+                                isGenerated = false,
+                                text = label,
+                                leadingIcon = IR.drawable.ic_transcript_24,
+                                colors = TranscriptExcerptBannerColors.default().copy(leadingIcon = episodeIconColor),
+                                dimensions = TranscriptExcerptBannerDimensions.compact(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(
@@ -630,14 +634,8 @@ class EpisodeFragment : BaseFragment() {
                                             TranscriptFragment.newInstance(episode.uuid, episode.podcastUuid)
                                                 .show(parentFragmentManager, "episode_transcript")
                                         }
-                                    }
-                                    .padding(vertical = 12.dp),
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = episodeIconColor,
-                                )
-                            }
+                                    },
+                            )
                         }
                     }
                 }

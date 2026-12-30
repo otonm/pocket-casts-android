@@ -23,6 +23,7 @@ import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -121,8 +122,10 @@ class MultiSelectToolbarItemsTest {
 
         assertEquals(listOf(R.id.menu_archive, R.id.menu_removefromupnext, R.id.menu_download, R.id.menu_mark_played), items.icons.map { it.actionId })
         assertEquals(toolbar.iconIds(), items.icons.map { it.actionId })
-        assertEquals(toolbar.menuIds() - toolbar.iconIds().toSet(), (items.overflow as MultiSelectToolbarOverflow.Menu).items.map { it.actionId })
-        assertEquals(toolbar.menu.findItem(R.id.menu_movetotop).title.toString(), activity.getString(items.overflow.items.first().title))
+        val overflowItems = (items.overflow as MultiSelectToolbarOverflow.Menu).items
+        assertEquals(toolbar.menuIds() - toolbar.iconIds().toSet(), overflowItems.map { it.actionId })
+        assertEquals(toolbar.menu.findItem(R.id.menu_movetotop).title.toString(), activity.getString(overflowItems.first().title))
+        assertTrue(overflowItems.any { it.actionId == UR.id.menu_transcribe })
     }
 
     private fun <T> toolbarItems(helper: MultiSelectHelper<T>, selection: List<T>, sourceView: SourceView? = null): MultiSelectToolbarItems {
